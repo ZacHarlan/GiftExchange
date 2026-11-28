@@ -45,6 +45,9 @@ test.describe('Countdown to Christmas', () => {
     });
 
     test('the finale link runs the last seconds and arrives at Merry Christmas', async ({ page }) => {
+        // The still scene: this test is about the clock, and fast-forwarding 22 seconds of
+        // drawn frames is too slow on a machine without a graphics card.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.clock.install({ time: new Date(2026, 10, 28, 8, 17, 30) });
         await page.goto('/#countdown=finale');
         await expect(page.locator('#countdownScreen')).toBeVisible();
