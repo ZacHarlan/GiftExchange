@@ -21,8 +21,8 @@ const out = name => path.join(__dirname, 'build', name);
     try {
         const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 2 });
         await page.goto(base);
-        await page.addStyleTag({ content: '.tour-btn, .audio-controls, .snow { display: none !important; } .masthead { min-height: 640px !important; }' });
-        await page.waitForFunction(() => document.querySelector('.hero-scene').complete && document.fonts.status === 'loaded');
+        await page.addStyleTag({ content: '.tour-btn, .audio-controls, .snow, #countdownBtn, #tourInvite { display: none !important; } body { zoom: 1.2; }' });
+        await page.waitForFunction(() => document.querySelector('.hero-christmas').complete && document.fonts.status === 'loaded');
         await page.waitForTimeout(600);
         await page.screenshot({ path: out('share.png') });
 

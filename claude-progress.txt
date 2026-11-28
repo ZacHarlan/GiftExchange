@@ -265,3 +265,12 @@ LESSONS: probe before placing anything in the middle distance (ART_PROBE=1 lists
          <link href="https://..."> in index.html, including rel=canonical: leave it out (og:url is enough).
 TESTS  : unit+arch 291 (new tests/unit/landing.test.js; countdown, sound, music extended);
          e2e: new tests/e2e/landing.spec.js, countdown.spec.js extended.
+
+=== 2026-11-28 (later) — landing hero put back ===
+Zac saw the pictures: "the hero on the home page is weird. i'd rather have the old one back".
+- Restored the old header: tree-and-presents cut-out (assets/hero.webp, art/hero.py + its post.py
+  block) inside the card, lights strung across the card top. Removed the masthead, art/room.py and
+  assets/room.webp. Kept: drawn audio icons, one-line title, countdown strip, demo, lighter form.
+- assets/share.jpg retaken from the restored page (art/share.js hides the strip and invite so the
+  picture carries no date).
+- Still do not merge PR #25 without his go-ahead.

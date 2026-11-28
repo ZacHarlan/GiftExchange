@@ -69,7 +69,7 @@
   {
     "id": "festive-redesign",
     "category": "visual",
-    "description": "Festive stylesheet: wine/evergreen night sky with bokeh + CSS snowfall, string of twinkling lights hung along the top of the page, a Blender-rendered room picture in the masthead (see landing-page), script title, gift-tag name list coloured per family, staggered gift-tag reveal of results. data-theme switches the whole page to a blue/silver/gold Hanukkah palette live from Settings. Mobile layout and prefers-reduced-motion supported.",
+    "description": "Festive stylesheet: wine/evergreen night sky with bokeh + CSS snowfall, string of twinkling lights across the top of the card, a Blender-rendered tree with presents in the header, script title, gift-tag name list coloured per family, staggered gift-tag reveal of results. data-theme switches the whole page to a blue/silver/gold Hanukkah palette live from Settings. Mobile layout and prefers-reduced-motion supported.",
     "verification": "grep -q 'data-theme=\"christmas\"' index.html && grep -q 'body\\[data-theme=\"hanukkah\"\\]' style.css && npx jest tests/unit/UIManager.test.js -t 'Theme' && npm run test:e2e",
     "priority": 11,
     "depends_on": [
@@ -305,7 +305,7 @@
   {
     "id": "landing-page",
     "category": "functional",
-    "description": "Landing page: a full-width Blender-rendered picture of the tree in a firelit room (assets/room.webp) as the masthead, with the title over it on one line at every width; lights hung along the top of the page; drawn icons for the music and sound buttons. In the card: a wide countdown strip showing the Nativity with the sleeps left and a running clock; \"See a demo\" (a pretend family is added and drawn; nothing is saved, and \"Start my own list\" clears it); a lighter name form (first and last name with a plain Add button; family group and wishlist behind \"+ Family group or wishlist\", open by default for a saved list that uses them); a compact empty-list message. og: tags and assets/share.jpg give shared links a preview. Hanukkah theme keeps the menorah and has no room picture.",
+    "description": "Landing page: the header keeps the tree-and-presents picture (assets/hero.webp) above the title (a firelit-room masthead was tried and dropped at the owner's request, 2026-11-28); the title stays on one line at every width; drawn icons for the music and sound buttons. In the card: a wide countdown strip showing the Nativity with the sleeps left and a running clock; \"See a demo\" (a pretend family is added and drawn; nothing is saved, and \"Start my own list\" clears it); a lighter name form (first and last name with a plain Add button; family group and wishlist behind \"+ Family group or wishlist\", open by default for a saved list that uses them); a compact empty-list message. og: tags and assets/share.jpg give shared links a preview. Hanukkah theme keeps the menorah.",
     "verification": "npx jest tests/unit/landing.test.js tests/unit/guided-tour.test.js tests/architecture && npx playwright test tests/e2e/landing.spec.js tests/e2e/app.spec.js tests/e2e/guided-tour.spec.js --workers=2",
     "priority": 44,
     "passes": true

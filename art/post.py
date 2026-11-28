@@ -123,7 +123,7 @@ def exists(*names):
 
 
 def main():
-    # `python3 art/post.py room countdown` rebuilds only those; with no names, everything that
+    # `python3 art/post.py hero countdown` rebuilds only those; with no names, everything that
     # has a render in art/build. (Never rebuild a picture nobody asked for: an old render lying
     # in art/build would silently replace the art on the live page.)
     only = set(sys.argv[1:])
@@ -146,14 +146,26 @@ def main():
             im = load(f"{still}.png")
             save(square_crop(im, content_box([im])), f"{still}.webp", 400 if still != "gelt-coin" else 160)
 
-    if want("room") and exists("room.png"):
-        # The landing page's picture: the tree in a firelit room. Opaque, 16:9.
-        im = load("room.png")
-        im = bloom(im, threshold=228, radius=max(6, im.width // 240), strength=0.75, tint=(255, 196, 120))
-        im = im.convert("RGB").resize((2400, 1350), Image.LANCZOS)
-        path = os.path.join(ASSETS, "room.webp")
-        im.save(path, "WEBP", quality=80, method=6)
-        print(f"[post] room.webp  {im.width}x{im.height}  {os.path.getsize(path) // 1024} KB")
+    if want("hero") and exists("hero.png"):
+        im = load("hero.png")
+        x0, y0, x1, y1 = content_box([im])
+        pad = int((x1 - x0) * 0.06)
+        x0, y0, x1, y1 = x0 - pad, y0 - pad, x1 + pad, y1 + pad
+        # Grow the box to the header's fixed 1000x475 aspect (index.html declares that size).
+        w, h = 1000, 475
+        if (x1 - x0) / (y1 - y0) < w / h:
+            grow = (y1 - y0) * w / h - (x1 - x0)
+            x0, x1 = x0 - grow / 2, x1 + grow / 2
+        else:
+            grow = (x1 - x0) * h / w - (y1 - y0)
+            y0, y1 = y0 - grow / 2, y1 + grow / 2
+        canvas = Image.new("RGBA", (int(x1 - x0), int(y1 - y0)), (0, 0, 0, 0))
+        canvas.paste(im, (int(-x0), int(-y0)))
+        im = bloom(canvas, threshold=235, radius=max(4, canvas.width // 180), strength=0.8)
+        im = edge_fade(im, inner=0.93)
+        im = im.resize((w, h), Image.LANCZOS)
+        im.save(os.path.join(ASSETS, "hero.webp"), "WEBP", quality=86, method=6)
+        print(f"[post] hero.webp  {im.width}x{im.height}  {os.path.getsize(os.path.join(ASSETS, 'hero.webp')) // 1024} KB")
 
     if want("share") and exists("share.png", "share-countdown.png", "countdown-strip.png"):
         # Screenshots taken by art/share.js. Link previews want plain JPEGs, 1200x630.

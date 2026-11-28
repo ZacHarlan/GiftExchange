@@ -1,21 +1,21 @@
 const { test, expect } = require('@playwright/test');
 
 test.describe('Landing page', () => {
-    test('opens on a wide picture of the firelit room with the title over it, on one line even on a phone', async ({ page }) => {
+    test('opens on the tree and its presents above the title, on one line even on a phone', async ({ page }) => {
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));
-        const picture = page.waitForResponse(r => /assets\/room\.webp/.test(r.url()));
+        const picture = page.waitForResponse(r => /assets\/hero\.webp/.test(r.url()));
         await page.goto('/');
         expect((await picture).status()).toBe(200);
-        const scene = page.locator('.hero-scene');
-        await expect(scene).toBeVisible();
-        expect(await scene.evaluate(img => img.naturalWidth)).toBeGreaterThan(1500);
-        const art = await page.locator('.masthead-art').boundingBox();
-        expect(art.x).toBe(0);
-        expect(art.width).toBe(page.viewportSize().width);         // edge to edge
+        const tree = page.locator('.hero-christmas');
+        await expect(tree).toBeVisible();
+        expect(await tree.evaluate(img => img.naturalWidth)).toBe(1000);
+        const art = await tree.boundingBox();
+        const card = await page.locator('.container').boundingBox();
+        expect(art.x).toBeGreaterThanOrEqual(card.x);                         // inside the card, not across the page
+        expect(art.x + art.width).toBeLessThanOrEqual(card.x + card.width);
         const title = await page.locator('header h1').boundingBox();
-        expect(title.y).toBeGreaterThan(art.y);
-        expect(title.y + title.height).toBeLessThanOrEqual(art.y + art.height);     // set over the picture
+        expect(title.y).toBeGreaterThanOrEqual(art.y + art.height - 30);      // the title sits under the picture
 
         await page.setViewportSize({ width: 390, height: 844 });
         const lines = await page.locator('header h1').evaluate(h1 => {
@@ -95,12 +95,12 @@ test.describe('Landing page', () => {
         await expect(page.locator('#countdownScreen')).toBeVisible();
     });
 
-    test('the lights hang from the top of the page, and the audio buttons are drawn icons', async ({ page }) => {
+    test('the lights are strung across the top of the card, and the audio buttons are drawn icons', async ({ page }) => {
         await page.goto('/');
         const lights = await page.locator('.lights').boundingBox();
-        expect(lights.y).toBe(0);
-        const bulb = await page.locator('.swag span').first().boundingBox();
-        expect(bulb.y).toBeGreaterThan(10);                                   // below the wire's pins, not on the edge
+        const card = await page.locator('.container').boundingBox();
+        expect(Math.abs(lights.y - card.y)).toBeLessThan(20);
+        await expect(page.locator('.lights span')).toHaveCount(14);
         await expect(page.locator('#musicToggle svg')).toBeVisible();
         await expect(page.locator('#soundToggle svg')).toBeVisible();
         await page.click('#soundToggle');
@@ -120,13 +120,13 @@ test.describe('Landing page', () => {
         expect((await picture.body()).length).toBeGreaterThan(20000);
     });
 
-    test('the Hanukkah theme keeps its menorah and has no room picture or Christmas countdown', async ({ page }) => {
+    test('the Hanukkah theme keeps its menorah and has no Christmas tree or Christmas countdown', async ({ page }) => {
         await page.goto('/');
         await page.click('#toggleSettingsBtn');
         await page.selectOption('#themeSelect', 'hanukkah');
         await page.click('#saveCoreFamiliesBtn');
         await expect(page.locator('.hero-hanukkah')).toBeVisible();
-        await expect(page.locator('.masthead-art')).toBeHidden();
+        await expect(page.locator('.hero-christmas')).toBeHidden();
         await expect(page.locator('#countdownBtn')).toBeHidden();
         await expect(page.locator('header h1')).toBeVisible();
     });
