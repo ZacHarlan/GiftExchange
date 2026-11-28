@@ -67,9 +67,9 @@ body {
     color: var(--text);
     min-height: 100vh;
     display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    padding: 3.5rem 1rem 4rem;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 0 4rem;
     overflow-x: hidden;
     background: var(--sky-3);
     transition: background 0.6s ease;
@@ -122,9 +122,9 @@ body::before {
 /* --- Card ------------------------------------------------------------------ */
 .container {
     position: relative;
-    width: 100%;
+    width: calc(100% - 2rem);
     max-width: 560px;
-    padding: 2.75rem 2.25rem 2.25rem;
+    padding: 1.5rem 2.25rem 2.25rem;
     background: var(--card);
     backdrop-filter: blur(18px) saturate(1.2);
     -webkit-backdrop-filter: blur(18px) saturate(1.2);
@@ -137,41 +137,57 @@ body::before {
         0 0 60px -10px var(--glow);
 }
 
-/* String of lights draped across the top of the card */
+/* A string of lights hung along the top of the page: each swag of wire is pinned at the top
+   edge and sags between its pins, and the bulbs hang from the wire. */
 .lights {
     position: absolute;
-    top: -14px;
-    left: 18px;
-    right: 18px;
-    height: 34px;
+    top: 0;
+    left: 50%;
+    width: max(100%, 2640px);
+    transform: translateX(-50%);
+    height: 56px;
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
+    justify-content: center;
+    overflow: hidden;
     pointer-events: none;
+    z-index: 1;
 }
 
-.lights::before {
+.swag {
+    position: relative;
+    flex: 0 0 240px;
+    height: 56px;
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-start;
+    padding: 0 14px;
+}
+
+/* The wire: the lower half of an ellipse, so it meets the top edge at both pins. */
+.swag::before {
     content: '';
     position: absolute;
-    left: -6px;
-    right: -6px;
-    top: -6px;
-    height: 26px;
-    border-bottom: 2px solid rgba(30, 40, 30, 0.9);
-    border-radius: 0 0 50% 50% / 0 0 100% 100%;
+    left: 0;
+    right: 0;
+    top: -24px;
+    height: 48px;
+    border: 2px solid rgba(46, 58, 46, 0.95);
+    border-top-color: transparent;
+    border-radius: 50%;
 }
 
-.lights span {
+.swag span {
     position: relative;
     width: 11px;
-    height: 17px;
+    height: 16px;
     border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
     background: var(--c);
     box-shadow: 0 0 10px 3px var(--c), 0 0 22px 6px color-mix(in srgb, var(--c) 45%, transparent);
     animation: bulb 1.8s ease-in-out infinite alternate;
 }
 
-.lights span::before {
+/* The cap that joins each bulb to the wire. */
+.swag span::before {
     content: '';
     position: absolute;
     top: -5px;
@@ -179,19 +195,21 @@ body::before {
     width: 6px;
     height: 6px;
     border-radius: 2px;
-    background: #2c2c2c;
+    background: #1c1c1c;
 }
 
-.lights span:nth-child(4n + 1) { --c: var(--bulb-a); animation-delay: 0s; }
-.lights span:nth-child(4n + 2) { --c: var(--bulb-b); animation-delay: 0.45s; }
-.lights span:nth-child(4n + 3) { --c: var(--bulb-c); animation-delay: 0.9s; }
-.lights span:nth-child(4n + 4) { --c: var(--bulb-d); animation-delay: 1.35s; }
-.lights span:nth-child(1), .lights span:nth-child(14) { margin-top: 4px; }
-.lights span:nth-child(2), .lights span:nth-child(13) { margin-top: 9px; }
-.lights span:nth-child(3), .lights span:nth-child(12) { margin-top: 13px; }
-.lights span:nth-child(4), .lights span:nth-child(11) { margin-top: 16px; }
-.lights span:nth-child(5), .lights span:nth-child(10) { margin-top: 18px; }
-.lights span:nth-child(n + 6):nth-child(-n + 9) { margin-top: 19px; }
+.swag span:nth-child(4n + 1) { --c: var(--bulb-a); animation-delay: 0s; }
+.swag span:nth-child(4n + 2) { --c: var(--bulb-b); animation-delay: 0.45s; }
+.swag span:nth-child(4n + 3) { --c: var(--bulb-c); animation-delay: 0.9s; }
+.swag span:nth-child(4n + 4) { --c: var(--bulb-d); animation-delay: 1.35s; }
+.swag:nth-child(even) span:nth-child(4n + 1) { --c: var(--bulb-c); }
+.swag:nth-child(even) span:nth-child(4n + 2) { --c: var(--bulb-d); }
+.swag:nth-child(even) span:nth-child(4n + 3) { --c: var(--bulb-a); }
+.swag:nth-child(even) span:nth-child(4n + 4) { --c: var(--bulb-b); }
+/* How far the wire has dropped where each bulb hangs. */
+.swag span:nth-child(1), .swag span:nth-child(5) { margin-top: 20px; }
+.swag span:nth-child(2), .swag span:nth-child(4) { margin-top: 26px; }
+.swag span:nth-child(3) { margin-top: 28px; }
 
 @keyframes bulb {
     from { filter: brightness(0.65) saturate(0.8); }
@@ -201,7 +219,7 @@ body::before {
 /* Sound on/off */
 .audio-controls {
     position: absolute;
-    top: 1.4rem;
+    top: 4.1rem;
     right: 1.2rem;
     z-index: 2;
     display: flex;
@@ -210,46 +228,115 @@ body::before {
 
 .sound-toggle {
     position: relative;
-    width: 40px;
-    height: 40px;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    display: grid;
+    place-items: center;
     border-radius: 50%;
-    font-size: 1.15rem;
     line-height: 1;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid var(--card-edge);
-    color: var(--text);
+    background: rgba(20, 8, 12, 0.6);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+    color: var(--gold);
+}
+
+.sound-toggle svg {
+    width: 20px;
+    height: 20px;
 }
 
 .sound-toggle:hover {
-    background: rgba(245, 196, 90, 0.15);
-    transform: rotate(-12deg);
+    background: rgba(245, 196, 90, 0.22);
+    color: #fff3d0;
 }
 
 .sound-toggle.muted {
-    opacity: 0.6;
+    color: var(--text-dim);
+    border-color: var(--card-edge);
 }
 
-/* Music off: the note is crossed out. */
-.music-toggle.muted::after {
+/* Off: the icon is crossed out. */
+.sound-toggle.muted::after {
     content: '';
     position: absolute;
     left: 9px;
     right: 9px;
     top: 50%;
     height: 2px;
-    background: var(--text);
+    background: currentColor;
     transform: rotate(-45deg);
     border-radius: 2px;
 }
 
-/* --- Header ---------------------------------------------------------------- */
-header {
+/* --- Masthead -------------------------------------------------------------
+   Christmas: a wide picture of the tree in a firelit room, the title set over the dark floor
+   at its foot, the card rising over its lower edge. Hanukkah: the menorah over the night sky. */
+.masthead {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;              /* the light string and the picture are wider than a phone */
+    width: 100%;
+    min-height: clamp(400px, min(64vh, 126vw), 720px);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 6.5rem 1rem 3.1rem;
+    margin-bottom: -2.2rem;
     text-align: center;
-    margin-bottom: 1.75rem;
+}
+
+.masthead-art {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    background: var(--sky-3);
+}
+
+/* The whole height of the picture is always shown (star to floor), centred. On a screen wider
+   than the picture its sides melt into the page; on a narrow one they run off the edges and
+   the tree stays in the middle. */
+.hero-scene {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    height: 100%;
+    width: auto;
+    max-width: none;
+    aspect-ratio: 16 / 9;
+    transform: translateX(-50%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 16%, #000 84%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 16%, #000 84%, transparent 100%);
+}
+
+/* Darkened at the top for the buttons, and fading into the page under the title. */
+.masthead-art::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom,
+        rgba(10, 3, 5, 0.5) 0,
+        rgba(10, 3, 5, 0) 16%,
+        rgba(10, 3, 5, 0) 66%,
+        color-mix(in srgb, var(--sky-3) 55%, transparent) 82%,
+        var(--sky-3) 99%);
+}
+
+body[data-theme="hanukkah"] .masthead {
+    min-height: 0;
+}
+
+body[data-theme="hanukkah"] .masthead-art {
+    display: none;
+}
+
+.masthead-text {
+    position: relative;
 }
 
 .hero {
-    margin: -0.5rem -1rem 0.25rem;
     display: flex;
     justify-content: center;
 }
@@ -263,11 +350,10 @@ header {
 }
 
 .hero-hanukkah {
-    width: 62%;
+    width: min(62%, 300px);
 }
 
 body[data-theme="christmas"] .hero-hanukkah,
-body[data-theme="hanukkah"] .hero-christmas,
 body[data-theme="christmas"] .eyebrow-hanukkah,
 body[data-theme="hanukkah"] .eyebrow-christmas {
     display: none;
@@ -284,12 +370,15 @@ body[data-theme="hanukkah"] .eyebrow-christmas {
     text-transform: uppercase;
     color: var(--gold);
     margin-bottom: 0.15rem;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
 }
 
+/* One line at every width: on a phone it shrinks rather than breaking in two. */
 header h1 {
     font-family: var(--font-script);
     font-weight: 400;
-    font-size: clamp(2.6rem, 9vw, 3.6rem);
+    font-size: clamp(2.1rem, 9.4vw, 4.6rem);
+    white-space: nowrap;
     /* Script loops reach well above and below the line. The gradient only paints
        inside the element's box (background-clip: text), so give the glyphs room
        with padding and pull the spacing back in with negative margins. */
@@ -300,13 +389,13 @@ header h1 {
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 2px 10px rgba(245, 196, 90, 0.35));
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85)) drop-shadow(0 2px 14px rgba(245, 196, 90, 0.3));
 }
 
 .tagline {
-    color: var(--text-soft);
-    font-size: 1rem;
-    opacity: 0.9;
+    color: var(--text);
+    font-size: 1.05rem;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
 }
 
 /* Small print at the bottom of the card: what is and is not collected */
@@ -351,10 +440,23 @@ header h1 {
     margin-bottom: 0.25rem;
 }
 
-#firstNameInput { grid-column: 1 / 2; }
-#lastNameInput  { grid-column: 2 / 3; }
-#groupInput     { grid-column: 1 / 2; }
-#wishlistInput  { grid-column: 2 / 3; }
+/* Family group and wishlist: optional, so they wait behind "+ Family group or wishlist". */
+.more-fields {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65rem;
+}
+
+.more-btn {
+    display: inline-block;
+    margin: 0.15rem 0 0.2rem;
+    color: var(--text-soft);
+}
+
+.more-btn:hover {
+    color: var(--gold);
+}
 
 input[type="text"],
 textarea,
@@ -417,12 +519,12 @@ button:focus-visible {
 }
 
 #addBtn {
-    grid-column: 3 / 4;
-    grid-row: 1 / 3;
-    width: 54px;
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 0.35rem;
+    padding: 0 1.15rem;
+    font-weight: 700;
     color: #fff;
     background: linear-gradient(160deg, var(--accent-2), color-mix(in srgb, var(--accent-2) 55%, #000));
     box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent-2) 80%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.25);
@@ -433,7 +535,7 @@ body[data-theme="hanukkah"] #addBtn {
 }
 
 #addBtn:hover:not(:disabled) {
-    transform: translateY(-2px) rotate(90deg);
+    transform: translateY(-2px);
 }
 
 #addBtn:disabled {
@@ -724,10 +826,56 @@ input[type="date"]:focus {
 }
 
 .empty-state {
-    text-align: center;
-    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin-bottom: 1.25rem;
+    padding: 0.85rem 1rem;
+    color: var(--text-soft);
     font-size: 0.95rem;
-    padding: 1rem 0 1.5rem;
+    line-height: 1.45;
+    border: 1px dashed var(--card-edge);
+    border-radius: var(--radius);
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.empty-state img {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    opacity: 0.9;
+}
+
+.empty-state strong {
+    color: var(--text);
+}
+
+/* "This is a demo" — shown with the pretend family's results. */
+.demo-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem 0.9rem;
+    margin: 0 0 1.1rem;
+    padding: 0.7rem 1rem;
+    font-size: 0.92rem;
+    color: var(--text);
+    border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+    border-radius: var(--radius);
+    background: rgba(245, 196, 90, 0.1);
+}
+
+.demo-btn {
+    color: #2a0810;
+    font-weight: 700;
+    background: linear-gradient(180deg, #ffe39a, var(--gold));
+    border-color: transparent;
+}
+
+.demo-btn:hover {
+    color: #2a0810;
+    filter: brightness(1.08);
 }
 
 .name-list {
@@ -1554,24 +1702,35 @@ body.party-mode {
 /* --- Small screens --------------------------------------------------------- */
 @media (max-width: 520px) {
     body {
-        padding: 2.75rem 0.75rem 3rem;
+        padding: 0 0 3rem;
     }
 
     .container {
-        padding: 2.25rem 1.1rem 1.5rem;
+        width: calc(100% - 1.5rem);
+        padding: 1.1rem 1.1rem 1.5rem;
         border-radius: 22px;
     }
 
-    .input-group {
-        grid-template-columns: 1fr auto;
+    .masthead {
+        padding: 6.2rem 0.75rem 3.2rem;
     }
 
-    #firstNameInput, #lastNameInput, #groupInput, #wishlistInput {
-        grid-column: 1 / 2;
+    /* The picture stops a little short, so the tagline sits below the presents. */
+    .masthead-art {
+        bottom: 3.6rem;
+    }
+
+    .input-group {
+        grid-template-columns: 1fr 1fr;
     }
 
     #addBtn {
-        grid-row: 1 / 5;
+        grid-column: 1 / -1;
+        height: 46px;
+    }
+
+    .more-fields {
+        grid-template-columns: 1fr;
     }
 
     .result-actions {
@@ -1582,9 +1741,6 @@ body.party-mode {
         grid-column: 1 / -1;
     }
 
-    .lights span:nth-child(even) {
-        display: none;
-    }
 }
 
 /* --- Motion sensitivity ---------------------------------------------------- */
@@ -1961,16 +2117,18 @@ body.bad-santa-off #modeSwitch {
 /* --- Guided tour ("How it works") ------------------------------------------- */
 .tour-btn {
     position: absolute;
-    top: 1.4rem;
+    top: 4.1rem;
     left: 1.2rem;
     z-index: 2;
-    height: 40px;
-    padding: 0 0.95rem;
+    height: 42px;
+    padding: 0 1rem;
     border-radius: 999px;
-    font-size: 0.85rem;
-    color: var(--text-soft);
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid var(--card-edge);
+    font-size: 0.88rem;
+    color: var(--text);
+    background: rgba(20, 8, 12, 0.6);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
 }
 
 .tour-btn:hover {
@@ -1988,7 +2146,7 @@ body.bad-santa-off #modeSwitch {
     align-items: center;
     justify-content: center;
     gap: 0.5rem 0.75rem;
-    margin-top: 1rem;
+    margin: 0 0 1.25rem;
     padding: 0.75rem 1rem;
     font-size: 0.92rem;
     color: var(--text-soft);
@@ -2113,33 +2271,85 @@ body.bad-santa-off #modeSwitch {
    Sizes hang off --u so the whole screen scales from a phone to a TV.
    ========================================================================== */
 
+/* The way in from the gift picker: a wide strip showing a slice of the Nativity scene, with
+   the sleeps left and a running clock set over the dark hills at its left. */
 .countdown-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-top: 0.9rem;
-    padding: 0.5rem 1.1rem;
-    border-radius: 999px;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 100px;
+    margin: 0 0 1.1rem;
+    padding: 0.85rem 1rem 0.8rem 1.1rem;
+    overflow: hidden;
+    border-radius: 18px;
     font-family: var(--font-body);
-    font-size: 0.92rem;
-    font-weight: 600;
-    color: var(--text);
-    background: linear-gradient(135deg, rgba(40, 70, 150, 0.45), rgba(245, 196, 90, 0.22));
-    border: 1px solid var(--card-edge);
-    box-shadow: 0 0 18px rgba(245, 196, 90, 0.18);
+    text-align: left;
+    color: #fff7ea;
+    background: #050a1f url("assets/countdown-strip.webp") right center / cover no-repeat;
+    border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+    box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.9), 0 0 22px -6px rgba(245, 196, 90, 0.35);
     cursor: pointer;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
+.countdown-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to right, rgba(3, 7, 24, 0.88) 0, rgba(3, 7, 24, 0.62) 42%, rgba(3, 7, 24, 0) 72%);
+}
+
 .countdown-btn:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 0 26px rgba(245, 196, 90, 0.4);
+    transform: translateY(-2px);
+    box-shadow: 0 14px 30px -14px rgba(0, 0, 0, 0.9), 0 0 30px -4px rgba(245, 196, 90, 0.6);
+}
+
+.countdown-btn-copy {
+    position: relative;
+    display: grid;
+    gap: 0.12rem;
+}
+
+.countdown-btn-eyebrow {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+}
+
+.countdown-btn-text {
+    font-family: var(--font-heading);
+    font-style: italic;
+    font-size: 1.28rem;
+    line-height: 1.2;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+
+.countdown-btn-clock {
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums;
+    color: #cfdcff;
+    min-height: 1.2em;
 }
 
 .countdown-btn-go {
-    color: var(--gold);
-    font-size: 1.2em;
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    font-size: 1.35rem;
     line-height: 1;
+    color: #fff7ea;
+    background: rgba(8, 16, 44, 0.6);
+    border: 1px solid rgba(245, 196, 90, 0.6);
 }
 
 body[data-theme="hanukkah"] .countdown-btn {
@@ -2174,12 +2384,13 @@ body.countdown-open {
     display: block;
 }
 
-/* The clock sits to the left, leaving open sky on the right for the star over the stable. */
+/* The clock sits in the open sky on the left, clear of the star and its rays over the stable
+   on the right, and small enough to frame the Nativity rather than compete with it. */
 .countdown-content {
     position: absolute;
     inset: 0 auto auto 0;
-    width: 74%;
-    padding-top: calc(var(--u) * 3.6);
+    width: 50%;
+    padding-top: calc(var(--u) * 4.2);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2198,10 +2409,10 @@ body.countdown-open {
 }
 
 .countdown-title {
-    margin: calc(var(--u) * 0.1) 0 calc(var(--u) * 1.3);
+    margin: calc(var(--u) * 0.1) 0 calc(var(--u) * 1.1);
     font-family: var(--font-script);
     font-weight: 400;
-    font-size: calc(var(--u) * 6.2);
+    font-size: calc(var(--u) * 5.4);
     line-height: 1.15;
     color: #ffe9b0;
     background: linear-gradient(100deg, #f5c45a 0%, #fff6d8 30%, #f5c45a 55%, #fff6d8 80%, #f5c45a 100%);
@@ -2216,7 +2427,7 @@ body.countdown-open {
 .countdown-clock {
     display: flex;
     justify-content: center;
-    gap: calc(var(--u) * 1.5);
+    gap: calc(var(--u) * 1.2);
 }
 
 .cd-unit {
@@ -2228,14 +2439,14 @@ body.countdown-open {
 
 .cd-digits {
     display: flex;
-    gap: calc(var(--u) * 0.45);
-    font-size: calc(var(--u) * 8);
+    gap: calc(var(--u) * 0.36);
+    font-size: calc(var(--u) * 5.6);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
 }
 
 .cd-label {
-    font-size: calc(var(--u) * 1.05);
+    font-size: calc(var(--u) * 0.9);
     font-weight: 600;
     letter-spacing: 0.32em;
     text-transform: uppercase;
@@ -2318,38 +2529,50 @@ body.countdown-open {
 @keyframes cdFadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes cdShimmer { from { background-position: 220% 0; } to { background-position: 0 0; } }
 
+/* "27 sleeps to go" and the date share one line under the clock. */
+.countdown-when {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    gap: 0 calc(var(--u) * 1.2);
+    margin-top: calc(var(--u) * 1.3);
+}
+
 .countdown-sleeps {
-    margin: calc(var(--u) * 1.5) 0 0;
+    margin: 0;
     font-family: var(--font-heading);
     font-style: italic;
-    font-size: calc(var(--u) * 2.1);
+    font-size: calc(var(--u) * 1.9);
     color: #fff7ea;
     text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85), 0 0 calc(var(--u) * 1.5) rgba(10, 20, 60, 0.9);
 }
 
-/* The verse rests on the open snow at the foot of the screen, under the clock. */
-.countdown-verse {
-    position: fixed;
-    left: 0;
-    bottom: calc(var(--u) * 3);
-    width: 60%;
-    margin: 0;
-    padding: 0 2em;
-    font-family: var(--font-heading);
-    font-style: italic;
-    font-size: calc(var(--u) * 1.15);
-    line-height: 1.45;
-    color: #e8dcc0;
-    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
-}
-
 .countdown-date {
-    margin: calc(var(--u) * 0.35) 0 0;
-    font-size: calc(var(--u) * 1.1);
+    margin: 0;
+    font-size: calc(var(--u) * 1);
     letter-spacing: 0.18em;
     text-transform: uppercase;
     color: #cfdcff;
-    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9), 0 0 calc(var(--u) * 1.5) rgba(10, 20, 60, 0.9);
+}
+
+/* Today's verse rests on the dark ground at the foot of the screen, under the clock. */
+.countdown-verse {
+    position: fixed;
+    left: 0;
+    bottom: calc(var(--u) * 2.6);
+    width: 46%;
+    margin: 0;
+    padding: 0 0 0 calc(var(--u) * 3.5);
+    text-align: left;
+    font-family: var(--font-heading);
+    font-style: italic;
+    font-size: calc(var(--u) * 1.2);
+    line-height: 1.5;
+    color: #efe4c8;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95), 0 0 calc(var(--u) * 1.2) rgba(0, 0, 0, 0.8);
+    animation: cdFadeIn 1.6s ease both;
 }
 
 /* The last ten seconds: one enormous number */
@@ -2364,10 +2587,10 @@ body.countdown-open {
 }
 
 .final-ten .countdown-big { display: block; }
+.final-ten .countdown-content { width: 100%; }
 .final-ten .countdown-clock,
-.final-ten .countdown-sleeps,
-.final-ten .countdown-verse,
-.final-ten .countdown-date { display: none; }
+.final-ten .countdown-when,
+.final-ten .countdown-verse { display: none; }
 .countdown-big.pop-a { animation: cdPopA 1s ease-out both; }
 .countdown-big.pop-b { animation: cdPopB 1s ease-out both; }
 @keyframes cdPopA { 0% { transform: scale(1.6); opacity: 0; } 18% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.92); opacity: 0.85; } }
@@ -2387,7 +2610,7 @@ body.countdown-open {
 
 .is-christmas .countdown-title {
     margin-top: calc(var(--u) * 5);
-    font-size: calc(var(--u) * 9.5);
+    font-size: calc(var(--u) * 7.4);
     animation: cdShimmer 4s linear infinite, cdArrive 1.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 
@@ -2431,6 +2654,21 @@ body.countdown-open {
     backdrop-filter: blur(6px);
 }
 
+.countdown-control svg {
+    width: 20px;
+    height: 20px;
+    vertical-align: middle;
+}
+
+.countdown-control.muted {
+    color: rgba(255, 247, 234, 0.45);
+    text-decoration: line-through;
+}
+
+.countdown-control.copied {
+    background: rgba(90, 180, 120, 0.45);
+}
+
 .countdown-control:hover,
 .countdown-control:focus-visible {
     background: rgba(245, 196, 90, 0.25);
@@ -2441,8 +2679,13 @@ body.countdown-open {
 /* Tall, narrow screens: the clock becomes two rows of two */
 @media (max-aspect-ratio: 4/5) {
     .countdown { --u: min(2.3vw, 0.92vh); }
-    .countdown-content { width: 100%; padding-top: calc(var(--u) * 6); }
-    .countdown-verse { position: static; width: auto; max-width: 30em; margin-top: calc(var(--u) * 1.6); font-size: calc(var(--u) * 1.5); }
+    /* The top line starts below the row of round buttons. */
+    .countdown-content { width: 100%; padding-top: calc(var(--u) * 9.5); }
+    .countdown-title { font-size: calc(var(--u) * 6); }
+    .cd-digits { font-size: calc(var(--u) * 7); }
+    .cd-label { font-size: calc(var(--u) * 1.05); }
+    .countdown-verse { position: static; width: auto; max-width: 30em; margin-top: calc(var(--u) * 1.4); padding: 0 1.4em; text-align: center; font-size: calc(var(--u) * 1.5); }
+    .countdown-verse.long { font-size: calc(var(--u) * 1.25); line-height: 1.4; }
     .countdown-clock {
         display: grid;
         grid-template-columns: auto auto;

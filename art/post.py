@@ -7,6 +7,7 @@
 
 Run with system python3 (needs Pillow):  python3 art/post.py
 """
+import json
 import os
 import sys
 
@@ -122,7 +123,7 @@ def exists(*names):
 
 
 def main():
-    # `python3 art/post.py hero countdown` rebuilds only those; with no names, everything that
+    # `python3 art/post.py room countdown` rebuilds only those; with no names, everything that
     # has a render in art/build. (Never rebuild a picture nobody asked for: an old render lying
     # in art/build would silently replace the art on the live page.)
     only = set(sys.argv[1:])
@@ -145,39 +146,75 @@ def main():
             im = load(f"{still}.png")
             save(square_crop(im, content_box([im])), f"{still}.webp", 400 if still != "gelt-coin" else 160)
 
-    if want("hero") and exists("hero.png"):
-        im = load("hero.png")
-        x0, y0, x1, y1 = content_box([im])
-        pad = int((x1 - x0) * 0.06)
-        x0, y0, x1, y1 = x0 - pad, y0 - pad, x1 + pad, y1 + pad
-        # Grow the box to the header's fixed 1000x475 aspect (index.html declares that size).
-        w, h = 1000, 475
-        if (x1 - x0) / (y1 - y0) < w / h:
-            grow = (y1 - y0) * w / h - (x1 - x0)
-            x0, x1 = x0 - grow / 2, x1 + grow / 2
-        else:
-            grow = (x1 - x0) * h / w - (y1 - y0)
-            y0, y1 = y0 - grow / 2, y1 + grow / 2
-        canvas = Image.new("RGBA", (int(x1 - x0), int(y1 - y0)), (0, 0, 0, 0))
-        canvas.paste(im, (int(-x0), int(-y0)))
-        im = bloom(canvas, threshold=235, radius=max(4, canvas.width // 180), strength=0.8)
-        im = edge_fade(im, inner=0.93)
-        im = im.resize((w, h), Image.LANCZOS)
-        im.save(os.path.join(ASSETS, "hero.webp"), "WEBP", quality=86, method=6)
-        print(f"[post] hero.webp  {im.width}x{im.height}  {os.path.getsize(os.path.join(ASSETS, 'hero.webp')) // 1024} KB")
+    if want("room") and exists("room.png"):
+        # The landing page's picture: the tree in a firelit room. Opaque, 16:9.
+        im = load("room.png")
+        im = bloom(im, threshold=228, radius=max(6, im.width // 240), strength=0.75, tint=(255, 196, 120))
+        im = im.convert("RGB").resize((2400, 1350), Image.LANCZOS)
+        path = os.path.join(ASSETS, "room.webp")
+        im.save(path, "WEBP", quality=80, method=6)
+        print(f"[post] room.webp  {im.width}x{im.height}  {os.path.getsize(path) // 1024} KB")
+
+    if want("share") and exists("share.png", "share-countdown.png", "countdown-strip.png"):
+        # Screenshots taken by art/share.js. Link previews want plain JPEGs, 1200x630.
+        for name in ("share", "share-countdown"):
+            im = load(f"{name}.png").convert("RGB").resize((1200, 630), Image.LANCZOS)
+            path = os.path.join(ASSETS, f"{name}.jpg")
+            im.save(path, "JPEG", quality=84, optimize=True, progressive=True)
+            print(f"[post] {name}.jpg  {im.width}x{im.height}  {os.path.getsize(path) // 1024} KB")
+        # The countdown button's background: the band of the picture with the shelter in it.
+        im = load("countdown-strip.png").convert("RGB")
+        w, h = im.size
+        im = im.crop((0, int(h * 0.36), w, int(h * 0.86))).resize((1280, 400), Image.LANCZOS)
+        path = os.path.join(ASSETS, "countdown-strip.webp")
+        im.save(path, "WEBP", quality=78, method=6)
+        print(f"[post] countdown-strip.webp  {im.width}x{im.height}  {os.path.getsize(path) // 1024} KB")
 
     if want("countdown") and exists("countdown-land.png"):
         # Bethlehem for the Christmas countdown: the whole 16:9 frame, sky left transparent
         # (countdown.js draws the sky and the star behind it).
-        im = load("countdown-land.png")
-        if exists("countdown-depth.png"):
-            im = night_haze(im, load("countdown-depth.png").resize(im.size, Image.BILINEAR))
-        # A light bloom lets the lamps, the fire and the lit windows glow.
-        im = bloom(im, threshold=236, radius=max(6, im.width // 260), strength=0.6, tint=(255, 190, 110))
-        im = im.resize((2560, 1440), Image.LANCZOS)
+        raw = load("countdown-land.png")
+        depth = load("countdown-depth.png").resize(raw.size, Image.BILINEAR) if exists("countdown-depth.png") else None
+        W, H = 2560, 1440
+
+        def finish(im):
+            if depth is not None:
+                im = night_haze(im, depth)
+            # A light bloom lets the lamps, the fire and the lit windows glow.
+            im = bloom(im, threshold=236, radius=max(6, im.width // 260), strength=0.6, tint=(255, 190, 110))
+            return im.resize((W, H), Image.LANCZOS)
+
         path = os.path.join(ASSETS, "countdown-land.webp")
-        im.save(path, "WEBP", quality=82, method=6)
-        print(f"[post] countdown-land.webp  {im.width}x{im.height}  {os.path.getsize(path) // 1024} KB")
+        finish(raw).save(path, "WEBP", quality=82, method=6)
+        print(f"[post] countdown-land.webp  {W}x{H}  {os.path.getsize(path) // 1024} KB")
+
+        # The figures that come and go through Advent. Each stage was rendered only inside its
+        # box; it is set into the full picture, finished exactly like it, and cut out again as
+        # a patch with soft edges. Copy the printed boxes into COUNTDOWN_LAND.patches in
+        # countdown.js.
+        stages_file = os.path.join(BUILD, "countdown-stages.json")
+        stages = json.load(open(stages_file)) if os.path.exists(stages_file) else {}
+        for name, (fx0, fy0, fx1, fy1) in stages.items():
+            if not exists(f"countdown-{name}.png"):
+                continue
+            stage = load(f"countdown-{name}.png")
+            inset = 4                                   # stay clear of the border of the rendered region
+            box = (int(fx0 * raw.width) + inset, int(fy0 * raw.height) + inset, int(fx1 * raw.width) - inset, int(fy1 * raw.height) - inset)
+            whole = raw.copy()
+            whole.paste(stage.crop(box), box[:2])
+            whole = finish(whole)
+            k = W / raw.width
+            x0, y0, x1, y1 = int(box[0] * k) + 1, int(box[1] * k) + 1, int(box[2] * k) - 1, int(box[3] * k) - 1
+            patch = whole.crop((x0, y0, x1, y1))
+            feather = 18
+            edge = Image.new("L", patch.size, 0)
+            edge.paste(255, (feather, feather, patch.width - feather, patch.height - feather))
+            edge = edge.filter(ImageFilter.GaussianBlur(feather / 2.2))
+            patch.putalpha(ImageChops.multiply(patch.getchannel("A"), edge))
+            path = os.path.join(ASSETS, f"countdown-{name}.webp")
+            patch.save(path, "WEBP", quality=84, method=6)
+            print(f"[post] countdown-{name}.webp  {patch.width}x{patch.height}  {os.path.getsize(path) // 1024} KB"
+                  f"  box: [{x0 / W:.4f}, {y0 / H:.4f}, {x1 / W:.4f}, {y1 / H:.4f}]")
 
     menorah = [f"menorah_{i}.png" for i in range(10)]
     if want("menorah") and exists(*menorah):

@@ -53,6 +53,18 @@ describe('dev server (scripts/serve.js)', () => {
         expect((await get(port, '/style.css')).type).toMatch(/text\/css/);
     });
 
+    test('serves the shareable countdown page, its script and the link-preview pictures', async () => {
+        const page = await get(port, '/countdown.html');
+        expect(page.status).toBe(200);
+        expect(page.type).toMatch(/text\/html/);
+        expect(page.body).toContain('<script src="countdown-link.js"></script>');
+        expect((await get(port, '/countdown-link.js')).type).toMatch(/javascript/);
+        for (const name of ['share.jpg', 'share-countdown.jpg']) {
+            const res = await get(port, `/assets/${name}`);
+            expect([name, res.status, res.type]).toEqual([name, 200, 'image/jpeg']);
+        }
+    });
+
     test('serves rendered art from assets/ as image/webp', async () => {
         const res = await get(port, '/assets/gift.webp');
         expect(res.status).toBe(200);

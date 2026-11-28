@@ -636,6 +636,30 @@ def pose_elder(rig):
     return {"staff": staff, "staff_top": 1.62}
 
 
+def pose_walking(staff):
+    """Mid-stride, coming down from the fields: with a staff in the right hand, or arms loose."""
+    def pose(rig):
+        pitch(rig, "thigh.L", -21)
+        pitch(rig, "shin.L", 15)
+        pitch(rig, "thigh.R", 15)
+        pitch(rig, "shin.R", 12)
+        bow(rig, chest=5, neck=4)
+        info = {"walk": True}
+        s = shoulder(rig, "R")
+        if staff:
+            w = reach(rig, "R", (s.x - 0.05, s.y - 0.3, s.z - 0.3), (-0.4, 0.5, -1.0))
+            aim(rig, "hand.R", w + Vector((0.05, -0.1, -0.02)))
+            info.update(staff=w + Vector((0.02, -0.075, 0.0)), staff_top=1.8)
+        else:
+            w = reach(rig, "R", (s.x - 0.05, s.y + 0.12, s.z - 0.52), (-0.5, 0.8, 0.0))
+            aim(rig, "hand.R", w + Vector((0.0, 0.03, -0.15)))
+        s = shoulder(rig, "L")
+        w = reach(rig, "L", (s.x + 0.05, s.y - 0.14, s.z - 0.5), (0.5, 0.8, 0.0))
+        aim(rig, "hand.L", w + Vector((0.0, -0.05, -0.15)))
+        return info
+    return pose
+
+
 def figure(name, kind, pose, look, mats, seed=1):
     """One dressed person. `look`: skin, tunic, mantle (None | ("head"|"shoulders", width, length,
     material)), hair / beard (material names or None), wrap
@@ -651,6 +675,8 @@ def figure(name, kind, pose, look, mats, seed=1):
     drop = 0.0
     if info.get("kneel"):
         drop = min((rig.matrix_world @ rig.pose.bones[f"shin.{s}"].head).z for s in ("L", "R")) - 0.055
+    if info.get("walk"):                           # a stride lowers the hips: stand on the lower foot
+        drop = min((rig.matrix_world @ rig.pose.bones[f"foot.{s}"].tail).z for s in ("L", "R")) - 0.01
     finish_body(body, rig, mats[look["skin"]])
     caps = []
     if look.get("hair"):
@@ -743,6 +769,9 @@ CAST = [
     ("Shepherd", "male", pose_praying, dict(skin="skin", tunic="wool_grey", hair="hair_brown", beard="hair_brown"), 13),
     ("Youth", "male", pose_youth, dict(skin="skin_fair", tunic="wool_ochre", hair="hair_dark", wrap="wool_rust"), 14),
     ("Elder", "male", pose_elder, dict(skin="skin_old", tunic="wool_brown", hair="hair_grey", beard="hair_grey", wrap="linen"), 15),
+    # The same two younger shepherds on their way down from the fields (countdown.py's "road" stage).
+    ("ShepherdWalk", "male", pose_walking(True), dict(skin="skin", tunic="wool_grey", hair="hair_brown", beard="hair_brown"), 16),
+    ("YouthWalk", "male", pose_walking(False), dict(skin="skin_fair", tunic="wool_ochre", hair="hair_dark", wrap="wool_rust"), 17),
 ]
 
 
@@ -780,7 +809,7 @@ if __name__ == "__main__":
     bpy.context.scene.render.resolution_x = 1500
     cast = people(only or None)
     spots = {"Mary": (-0.85, 0.2, 55), "Joseph": (0.2, 0.9, -15), "Shepherd": (-1.9, -0.5, 100),
-             "Youth": (1.2, -0.6, -120), "Elder": (1.9, 0.5, -60)}
+             "Youth": (1.2, -0.6, -120), "Elder": (1.9, 0.5, -60), "ShepherdWalk": (-3.0, 0.0, 70), "YouthWalk": (3.0, 0.0, -70)}
     for i, (name, root) in enumerate(cast.items()):
         x, y, yaw = spots[name]
         if only:                                   # a close look: side by side, turned a little

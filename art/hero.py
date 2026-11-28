@@ -1,4 +1,6 @@
-"""Header art: a decorated Christmas tree with wrapped presents underneath -> hero.png (wide)."""
+"""The decorated Christmas tree with wrapped presents underneath. room.py stands it in the
+landing page's firelit room; run this file on its own for a close look at the tree alone
+(art/build/hero.png, on a transparent ground)."""
 import os
 import sys
 

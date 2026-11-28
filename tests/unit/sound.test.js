@@ -39,6 +39,32 @@ describe('SoundService', () => {
         expect(factory).toHaveBeenCalledTimes(1); // one shared AudioContext, created lazily
     });
 
+    test('church bells ring Christmas in: three rounds down the scale and a last deep stroke', () => {
+        const { factory, log } = fakeAudio();
+        const sound = new SoundService(factory);
+        const struck = jest.spyOn(sound, 'churchBell');
+        sound.play('bells');
+        expect(struck).toHaveBeenCalledTimes(16);
+        const rounds = struck.mock.calls.slice(0, 15).map(c => c[1]);
+        expect(rounds.slice(0, 5)).toEqual([...rounds.slice(0, 5)].sort((a, b) => b - a));   // descending
+        expect(struck.mock.calls[15][1]).toBeLessThan(140);                                   // the deep bell
+        expect(log.oscillators).toBe(16 * 7);                                                 // each with its overtones
+    });
+
+    test('a note can be sent to its own output instead of the shared bus (the carol’s fader)', () => {
+        const { factory } = fakeAudio();
+        const sound = new SoundService(factory);
+        sound.context();
+        const out = { name: 'carol fader' };
+        const seen = [];
+        const real = sound.ctx.createOscillator;
+        sound.ctx.createOscillator = () => ({ ...real(), connect(dest) { seen.push(dest); return this; } });
+        sound.bell(0, 440, { out });
+        expect(seen.filter(dest => dest === out)).toHaveLength(4);   // one per partial of the bell
+        sound.bell(0, 440);
+        expect(seen.filter(dest => dest === out)).toHaveLength(4);   // without `out`: the shared bus
+    });
+
     test('when disabled it does nothing (and never creates an AudioContext)', () => {
         const { factory } = fakeAudio();
         const sound = new SoundService(factory);

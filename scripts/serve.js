@@ -17,11 +17,12 @@ const MIME = {
     '.webp': 'image/webp',
     '.mp3': 'audio/mpeg',
     '.png': 'image/png',
+    '.jpg': 'image/jpeg',
     '.ico': 'image/x-icon',
 };
 // Only app files are servable — never tests, configs, art sources, or node_modules.
-const SERVABLE = new Set(['index.html', 'script.js', 'bad-santa.js', 'countdown.js', 'style.css']);
-const ASSET = /^assets\/[a-z0-9-]+\.(webp|mp3)$/;
+const SERVABLE = new Set(['index.html', 'countdown.html', 'script.js', 'bad-santa.js', 'countdown.js', 'countdown-link.js', 'style.css']);
+const ASSET = /^assets\/[a-z0-9-]+\.(webp|mp3|jpg)$/;
 
 function resolveRequest(urlPath) {
     const clean = decodeURIComponent(urlPath.split('?')[0]);

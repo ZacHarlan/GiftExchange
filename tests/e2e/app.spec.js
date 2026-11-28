@@ -33,6 +33,7 @@ test.describe('Gift Exchange App', () => {
 
     test('should shuffle and show results', async ({ page }) => {
         // Add 2 people
+        await page.click('#moreFieldsBtn');              // family group is optional, so it starts tucked away
         await page.fill('#firstNameInput', 'Alice');
         await page.fill('#lastNameInput', 'A');
         await page.fill('#groupInput', 'GroupA');

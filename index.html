@@ -6,6 +6,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#2a0810">
     <title>Holiday Gift Exchange</title>
+    <meta name="description" content="Draw names for your family's Secret Santa in a minute: add everyone, press the button, and each person gets someone to buy for. Free, private, nothing to install.">
+    <!-- What a link to this page looks like when it is texted or posted. -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Holiday Gift Exchange">
+    <meta property="og:title" content="Holiday Gift Exchange — draw names for Secret Santa">
+    <meta property="og:description" content="Add everyone, press the big button, and let the holiday magic pick. Free and private: names never leave your browser.">
+    <meta property="og:url" content="https://zacharlan.github.io/GiftExchange/">
+    <meta property="og:image" content="https://zacharlan.github.io/GiftExchange/assets/share.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="A decorated Christmas tree and presents in a firelit room.">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/webp" href="assets/gift.webp">
     <link rel="stylesheet" href="style.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,6 +25,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Outfit:wght@300;400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
         rel="stylesheet">
+    <link rel="preload" as="image" href="assets/room.webp" fetchpriority="high">
     <link rel="preload" as="image" href="assets/gift-open.webp">
     <link rel="preload" as="image" href="assets/dreidel-sprite.webp">
     <link rel="preload" as="image" href="assets/menorah-sprite.webp">
@@ -22,34 +35,59 @@
     <div class="sky" aria-hidden="true"></div>
     <canvas id="snowCanvas" class="snow" aria-hidden="true"></canvas>
 
-    <main class="container">
+    <!-- Masthead: the firelit room (Christmas) or the menorah (Hanukkah), with the title over it -->
+    <header class="masthead">
+        <div class="masthead-art" aria-hidden="true">
+            <img class="hero-scene" src="assets/room.webp" alt="" width="2400" height="1350">
+        </div>
         <div class="lights" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-            <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            <div class="swag"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="swag"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="swag"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="swag"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="swag"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="swag"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="swag"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="swag"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="swag"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="swag"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="swag"><span></span><span></span><span></span><span></span><span></span></div>
         </div>
 
         <button id="tourBtn" class="tour-btn" type="button" aria-label="How it works — take the tour"><span aria-hidden="true">✦</span> How it works</button>
         <div class="audio-controls">
-        <button id="musicToggle" class="sound-toggle music-toggle" type="button" aria-pressed="true" aria-label="Music on — click to turn it off">🎵</button>
-        <button id="soundToggle" class="sound-toggle" type="button" aria-pressed="true" aria-label="Sound on — click to mute">🔔</button>
+            <button id="musicToggle" class="sound-toggle music-toggle" type="button" aria-pressed="true" aria-label="Music on — click to turn it off"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 4.5v10.1a3.3 3.3 0 1 0 2 3V8.4l7-1.7v6a3.3 3.3 0 1 0 2 3V3L9 4.5z"/></svg></button>
+            <button id="soundToggle" class="sound-toggle" type="button" aria-pressed="true" aria-label="Sound on — click to mute"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5a1.5 1.5 0 0 0-1.5 1.5v.6A6 6 0 0 0 6 10.5v4.2l-1.7 2.6a.75.75 0 0 0 .63 1.2h14.14a.75.75 0 0 0 .63-1.2L18 14.7v-4.2a6 6 0 0 0-4.5-5.9V4A1.5 1.5 0 0 0 12 2.5zM9.6 19.7a2.5 2.5 0 0 0 4.8 0H9.6z"/></svg></button>
         </div>
 
-        <header>
+        <div class="masthead-text">
             <div class="hero">
-                <img class="hero-img hero-christmas" src="assets/hero.webp" alt="" width="1000" height="475">
                 <img class="hero-img hero-hanukkah" src="assets/menorah.webp" alt="" width="360" height="360">
             </div>
             <p class="eyebrow"><span class="eyebrow-christmas">✦ Secret Santa ✦</span><span class="eyebrow-hanukkah">✦ Hanukkah Swap ✦</span></p>
             <h1>Holiday Gift Exchange</h1>
             <p class="tagline">Add everyone, press the big button, and let the holiday magic pick.</p>
             <p id="eventBanner" class="event-banner hidden" aria-live="polite"></p>
-            <button id="countdownBtn" class="countdown-btn" type="button"><span aria-hidden="true">✨</span> <span class="countdown-btn-text">Countdown to Christmas</span> <span class="countdown-btn-go" aria-hidden="true">›</span></button>
-            <div id="tourInvite" class="tour-invite hidden">
-                <span>New here? A one-minute tour shows you around.</span>
-                <button id="tourInviteStart" class="chip-btn" type="button">Show me around</button>
-                <button id="tourInviteDismiss" class="link-btn" type="button">No thanks</button>
-            </div>
-        </header>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- A window onto the Christmas countdown: a slice of the Nativity scene with a running clock -->
+        <button id="countdownBtn" class="countdown-btn" type="button">
+            <span class="countdown-btn-copy">
+                <span class="countdown-btn-eyebrow">✦ Christmas countdown</span>
+                <span class="countdown-btn-text">Countdown to Christmas</span>
+                <span class="countdown-btn-clock" aria-hidden="true"></span>
+            </span>
+            <span class="countdown-btn-go" aria-hidden="true">›</span>
+        </button>
+
+        <div id="tourInvite" class="tour-invite hidden">
+            <span>New here? Watch a pretend family draw names.</span>
+            <button id="demoBtn" class="chip-btn demo-btn" type="button"><span aria-hidden="true">▶</span> See a demo</button>
+            <button id="tourInviteStart" class="link-btn" type="button">Take the tour</button>
+            <button id="tourInviteDismiss" class="link-btn" type="button">No thanks</button>
+        </div>
 
         <div id="modeSwitch" class="mode-switch" role="group" aria-label="Game mode">
             <button type="button" data-mode="secret-santa" class="active" aria-pressed="true">🎁 Secret Santa</button>
@@ -60,14 +98,19 @@
             <div class="input-group">
                 <input type="text" id="firstNameInput" placeholder="First name" autocomplete="off" aria-label="First name">
                 <input type="text" id="lastNameInput" placeholder="Last name" autocomplete="off" aria-label="Last name">
-                <input type="text" id="groupInput" placeholder="Family group (optional)" autocomplete="off" aria-label="Family group">
-                <input type="text" id="wishlistInput" placeholder="Wishlist / note (optional)" autocomplete="off" aria-label="Wishlist or note">
                 <button id="addBtn" aria-label="Add name">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
+                    <span>Add</span>
                 </button>
+                <!-- The optional fields stay out of the way until asked for -->
+                <div id="moreFields" class="more-fields hidden">
+                    <input type="text" id="groupInput" placeholder="Family group (optional)" autocomplete="off" aria-label="Family group">
+                    <input type="text" id="wishlistInput" placeholder="Wishlist / note (optional)" autocomplete="off" aria-label="Wishlist or note">
+                </div>
             </div>
+            <button id="moreFieldsBtn" class="link-btn more-btn" type="button" aria-expanded="false" aria-controls="moreFields">+ Family group or wishlist</button>
             <p id="errorMsg" class="error-msg" role="status" aria-live="polite"></p>
 
             <div class="toolbar">
@@ -150,7 +193,10 @@
                 <button id="clearListBtn" class="link-btn hidden">Clear list</button>
             </div>
             <ul id="nameList" class="name-list"></ul>
-            <p id="emptyState" class="empty-state">No one yet — add the first name above. 🎅</p>
+            <div id="emptyState" class="empty-state">
+                <img src="assets/gift.webp" alt="" width="64" height="64">
+                <p><strong>Your list is empty.</strong> Add the first name above, or paste everyone at once with Bulk import.</p>
+            </div>
         </section>
 
         <section class="action-section">
@@ -160,6 +206,10 @@
 
         <section id="resultsSection" class="results-section hidden">
             <h2>The Big Reveal</h2>
+            <p id="demoNote" class="demo-note hidden">
+                <span>This is a demo with a pretend family. Nothing here is saved.</span>
+                <button id="demoEndBtn" class="chip-btn" type="button">Start my own list</button>
+            </p>
             <p id="repeatNote" class="repeat-note hidden">✨ Nobody has the same person as last year.</p>
             <div id="resultsList" class="results-grid"></div>
             <button id="partyBtn" class="party-btn" type="button">🎉 Party reveal <span>— one at a time, for the big screen</span></button>
@@ -250,11 +300,15 @@
             <h2 id="countdownTitle" class="countdown-title">Christmas is coming</h2>
             <div id="countdownClock" class="countdown-clock" role="timer"></div>
             <p id="countdownBig" class="countdown-big" aria-hidden="true"></p>
-            <p id="countdownSleeps" class="countdown-sleeps" aria-live="polite"></p>
-            <p id="countdownDate" class="countdown-date"></p>
+            <div class="countdown-when">
+                <p id="countdownSleeps" class="countdown-sleeps" aria-live="polite"></p>
+                <p id="countdownDate" class="countdown-date"></p>
+            </div>
             <p id="countdownVerse" class="countdown-verse"></p>
         </div>
         <div class="countdown-controls">
+            <button id="countdownMusic" class="countdown-control" type="button" aria-pressed="true" aria-label="Carol playing — click to turn the music off" title="Music on">♪</button>
+            <button id="countdownShare" class="countdown-control" type="button" aria-label="Copy a link to this countdown" title="Copy link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg></button>
             <button id="countdownFullscreen" class="countdown-control" type="button" aria-label="Full screen (F)" title="Full screen (F)">⛶</button>
             <button id="countdownClose" class="countdown-control" type="button" aria-label="Close the countdown (Esc)" title="Close (Esc)">✕</button>
         </div>
