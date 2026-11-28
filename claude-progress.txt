@@ -274,3 +274,7 @@ Zac saw the pictures: "the hero on the home page is weird. i'd rather have the o
 - assets/share.jpg retaken from the restored page (art/share.js hides the strip and invite so the
   picture carries no date).
 - Still do not merge PR #25 without his go-ahead.
+- Zac: "mary and joseph are unnaturally short. maybe their feet are below the ground?" Feet were
+  on the ground; the shelter was too tall (eaves 2.75 m). art/countdown.py: ROOF 2.15, walls
+  1.7-1.95, manger 10 cm lower, floor straw shorter. Base + six stages re-rendered; patch boxes
+  unchanged; COUNTDOWN_LAND roof/manger anchors updated; share-countdown.jpg and strip retaken.

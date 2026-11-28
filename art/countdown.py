@@ -39,7 +39,7 @@ from mathutils import Euler, Matrix, noise  # noqa: E402
 OUT = out_dir()
 CAM = Vector((0.0, -15.6, 1.45))
 LOOK = Vector((-3.24, -0.34, 2.68))        # a little left of the shelter, which sits right of centre
-ROOF = 2.75                                 # height of the shelter's eaves at the front
+ROOF = 2.15                                 # height of the shelter's eaves at the front: a low byre, a little over head height
 
 
 # ---------------------------------------------------------------------------
@@ -530,16 +530,16 @@ def shelter(mats, rng):
     and a roof of poles, brushwood and reed."""
     before = set(bpy.data.objects)
     W, front, back = 5.3, -0.85, 2.7
-    stone_wall(mats, rng, (-W / 2, front + 0.7, 0), (-W / 2, back, 0), 2.2)
-    stone_wall(mats, rng, (W / 2, front + 0.3, 0), (W / 2, back, 0), 2.35)
+    stone_wall(mats, rng, (-W / 2, front + 0.7, 0), (-W / 2, back, 0), 1.7)
+    stone_wall(mats, rng, (W / 2, front + 0.3, 0), (W / 2, back, 0), 1.8)
     stone_wall(mats, rng, (W / 2 - 0.2, front + 0.3, 0), (W / 2 + 1.9, front + 0.55, 0), 0.9)                   # a low fold wall
     # The back is built up in stone against the rock, which shows above it.
-    stone_wall(mats, rng, (-W / 2 + 0.2, back - 0.12, 0), (W / 2 - 0.2, back - 0.12, 0), 2.5, thickness=0.36)
-    assign(cube("Packing", (W - 0.3, 0.3, 2.4), (0, back + 0.16, 1.2)), mats["earth"])     # earth and rubble behind it
+    stone_wall(mats, rng, (-W / 2 + 0.2, back - 0.12, 0), (W / 2 - 0.2, back - 0.12, 0), 1.95, thickness=0.36)
+    assign(cube("Packing", (W - 0.3, 0.3, 1.9), (0, back + 0.16, 0.95)), mats["earth"])     # earth and rubble behind it
     # Forked posts at the front, a beam across them, another on the rock behind.
     for sx in (-1, 1):
         x = sx * (W / 2 - 0.15)
-        tube("Post", [(x, front, -0.1), (x + 0.04 * sx, front + 0.03, 1.1), (x - 0.02 * sx, front, 2.0), (x, front, ROOF - 0.12)], 0.085, mats["timber"])
+        tube("Post", [(x, front, -0.1), (x + 0.04 * sx, front + 0.03, ROOF * 0.4), (x - 0.02 * sx, front, ROOF * 0.73), (x, front, ROOF - 0.12)], 0.085, mats["timber"])
         for fork in (-1, 1):
             tube("Fork", [(x, front, ROOF - 0.3), (x + fork * 0.13, front, ROOF + 0.12)], 0.05, mats["timber"])
     tube("Beam", [(-W / 2 - 0.5, front, ROOF), (-0.8, front + 0.03, ROOF - 0.04), (1.0, front - 0.02, ROOF + 0.02), (W / 2 + 0.5, front, ROOF)], 0.085, mats["timber"])
@@ -610,7 +610,7 @@ def shelter(mats, rng):
     # Trodden earth and straw underfoot, a heap of hay in the corner.
     floor = sphere("Floor", 1.0, (0, 0.75, -0.02), scale=(W / 2 + 0.3, 2.1, 0.05), segments=48)
     assign(floor, mats["earth"])
-    strands(floor, mats["straw"], 22000, 0.16, seed=5, children=3)
+    strands(floor, mats["straw"], 22000, 0.09, seed=5, children=3)     # short, trodden: feet must show
     hay = sphere("Hay", 0.7, (-1.95, 2.0, 0.2), scale=(1.0, 0.8, 0.55))
     assign(hay, mats["straw"])
     strands(hay, mats["straw"], 6000, 0.22, seed=6, children=3)
@@ -637,7 +637,7 @@ def manger(mats, rng):
     """A feeding trough cut from a block of limestone, filled with straw; the child wrapped in
     swaddling bands, as Luke describes."""
     before = set(bpy.data.objects)
-    L, Wd, base, wall = 1.2, 0.6, 0.34, 0.26
+    L, Wd, base, wall = 1.2, 0.6, 0.27, 0.22
     for sx in (-1, 1):
         s = cube("Footing", (0.3, Wd + 0.1, base - 0.08), (sx * 0.38, 0, (base - 0.08) / 2), bevel=0.04)
         turn(s, (sx * 0.38, 0, 0), (0, 0, deg(rng.uniform(-6, 6))))
@@ -750,7 +750,7 @@ def anchors(scene, cam):
     hangs the Star of Bethlehem over the roof and lets sparks rise from the watch fire, so copy
     these into COUNTDOWN_LAND there."""
     from bpy_extras.object_utils import world_to_camera_view
-    for label, p in [("roof", Vector((0, 0.9, ROOF + 0.75))), ("manger", Vector((0.1, 0.55, 0.75))),
+    for label, p in [("roof", Vector((0, 0.9, ROOF + 0.75))), ("manger", Vector((0.1, 0.55, 0.64))),
                      ("fire", Vector((FIRE.x, FIRE.y, FIRE_LEVEL + 0.5)))]:
         v = world_to_camera_view(scene, cam, p)
         print(f"[art] anchor {label} x={v.x:.4f} y={1 - v.y:.4f}")
@@ -833,8 +833,8 @@ def land():
     # --- The shelter and everyone in it -------------------------------------
     shelter(mats, rng)
     group(manger(mats, rng), (0.1, 0.55, 0.0), yaw=4)
-    for name, (loc, yaw) in {"Mary": ((-0.82, 0.78, 0.0), 58),         # kneeling at the child's head
-                             "Joseph": ((0.92, 1.28, 0.0), -26)}.items():   # standing behind, watching over them
+    for name, (loc, yaw) in {"Mary": ((-0.82, 0.78, 0.03), 58),         # kneeling at the child's head
+                             "Joseph": ((0.92, 1.28, 0.03), -26)}.items():   # standing behind, watching over them
         cast[name].location = loc
         cast[name].rotation_euler = (0, 0, deg(yaw))
     # Lamps: one on a stone by the manger, one on a ledge of the wall; and the gentle light
@@ -849,10 +849,10 @@ def land():
     bpy.context.collection.objects.link(ember)
     ember.location = (-3.5, -9.5, 2.6)
     look_at(ember, (0.2, 0.3, 0.8))
-    assign(cube("Ledge", (0.34, 0.4, 0.09), (2.3, 1.55, 1.36), bevel=0.03), mats["limestone"])
-    oil_lamp(mats, (2.24, 1.55, 1.41), 170)
+    assign(cube("Ledge", (0.34, 0.4, 0.09), (2.3, 1.55, 1.22), bevel=0.03), mats["limestone"])
+    oil_lamp(mats, (2.24, 1.55, 1.27), 170)
     oil_lamp(mats, (-2.2, 1.9, 1.02), 120)         # a third, set on the hay-side wall
-    point_light("MangerLight", (0.05, 0.2, 1.2), 11, (1.0, 0.84, 0.62), radius=0.1)
+    point_light("MangerLight", (0.05, 0.2, 1.05), 11, (1.0, 0.84, 0.62), radius=0.1)
 
     # Sheep come in with the shepherds: a lamb near the manger, two ewes at the edge.
     for kind, loc, yaw in ((dict(lamb=True), (0.55, -1.5, 0.0), 118),

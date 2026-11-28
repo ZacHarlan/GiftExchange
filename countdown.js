@@ -165,8 +165,8 @@ function countdownSeeded(seed) {
 const COUNTDOWN_LAND = {
     src: 'assets/countdown-land.webp',
     aspect: 16 / 9,
-    roof: [0.7050, 0.4176],
-    manger: [0.7141, 0.7137],
+    roof: [0.7050, 0.4811],
+    manger: [0.7142, 0.7259],
     fire: [0.2133, 0.6610],
     patches: {
         'shepherds-field': { src: 'assets/countdown-shepherds-field.webp', box: [0.1445, 0.5951, 0.2793, 0.7271] },
