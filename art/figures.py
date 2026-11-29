@@ -146,6 +146,22 @@ def skeleton(body):
              and not (v.co.z > 0.888 * H and abs(v.co.x) < 0.03 and v.co.y < mid_y - 0.055)]
     body.vertex_groups.new(name="Scalp").add(scalp, 1.0, "REPLACE")
     body.vertex_groups.new(name="Beard").add(beard, 1.0, "REPLACE")
+    # Eyebrows and lips are painted, not modelled: at the size these people are seen, a dark
+    # line over each eye and a little colour at the mouth are what make a face read as a face.
+    eyes = [body.data.vertices[i].co for i in eye_verts]
+    ez = sum(v.z for v in eyes) / len(eyes)
+    ex = sum(abs(v.x) for v in eyes) / len(eyes)
+    ey = min(v.y for v in eyes)
+    brow_at = body.data.attributes.new("Brow", "FLOAT", "POINT")
+    lip_at = body.data.attributes.new("Lip", "FLOAT", "POINT")
+    mouth = [v for v in head if ez - 0.082 < v.co.z < ez - 0.058 and abs(v.co.x) < 0.026]
+    lip_y = min(v.co.y for v in mouth) if mouth else ey
+    for v in head:
+        if ez + 0.016 < v.co.z < ez + 0.027 and 0.014 < abs(v.co.x) < ex + 0.028 and v.co.y < ey + 0.02:
+            brow_at.data[v.index].value = 1.0
+    for v in mouth:
+        if v.co.y < lip_y + 0.012:
+            lip_at.data[v.index].value = 1.0
     return rig, j
 
 
@@ -472,6 +488,24 @@ def skin_material(name, color):
     b.inputs["Subsurface Radius"].default_value = (0.9, 0.35, 0.2)
     b.inputs["Subsurface Scale"].default_value = 0.012
     add_bump(m, scale=420.0, strength=0.05, detail=2.0)
+    # Painted eyebrows and lips (see skeleton()).
+    nt = m.node_tree
+    out = None
+    for attr_name, paint, amount in (("Brow", (0.03, 0.018, 0.012), 0.7), ("Lip", (color[0] * 0.8, color[1] * 0.5, color[2] * 0.5), 0.6)):
+        attr = nt.nodes.new("ShaderNodeAttribute")
+        attr.attribute_name = attr_name
+        gain = nt.nodes.new("ShaderNodeMath")
+        gain.operation = "MULTIPLY"
+        gain.inputs[1].default_value = amount
+        mix = nt.nodes.new("ShaderNodeMixRGB")
+        mix.inputs["Color1"].default_value = (*color, 1)
+        mix.inputs["Color2"].default_value = (*paint, 1)
+        nt.links.new(attr.outputs["Fac"], gain.inputs[0])
+        nt.links.new(gain.outputs["Value"], mix.inputs["Fac"])
+        if out is not None:
+            nt.links.new(out, mix.inputs["Color1"])
+        out = mix.outputs["Color"]
+    nt.links.new(out, b.inputs["Base Color"])
     return m
 
 
@@ -636,6 +670,63 @@ def pose_elder(rig):
     return {"staff": staff, "staff_top": 1.62}
 
 
+def pose_offering(rig):
+    """One of the Magi on his knees, holding out a casket in both hands."""
+    kneel(rig)
+    bow(rig, spine=7, chest=6, neck=9, head=10)
+    for side, sx in (("L", 1), ("R", -1)):
+        s = shoulder(rig, side)
+        w = reach(rig, side, (sx * 0.1, s.y - 0.3, s.z - 0.25), (sx * 0.6, 0.3, -1.0))
+        aim(rig, f"hand.{side}", w + Vector((-sx * 0.03, -0.12, 0.0)))
+    return {"kneel": True, "gift": ("casket", Vector((0.0, s.y - 0.4, w.z - 0.01)))}
+
+
+def pose_bearing(rig):
+    """One of the Magi standing, head bowed, a jar of incense carried before him in both hands."""
+    bow(rig, chest=6, neck=11, head=13)
+    for side, sx in (("L", 1), ("R", -1)):
+        s = shoulder(rig, side)
+        w = reach(rig, side, (sx * 0.085, s.y - 0.27, s.z - 0.34), (sx * 0.6, 0.4, -1.0))
+        aim(rig, f"hand.{side}", w + Vector((-sx * 0.04, -0.12, 0.0)))
+    return {"gift": ("jar", Vector((0.0, s.y - 0.36, w.z - 0.07)))}
+
+
+def pose_adoring(rig):
+    """One of the Magi bowed low on his knees, his gift set down on the ground before him."""
+    kneel(rig)
+    bow(rig, spine=15, chest=11, neck=10, head=8)
+    for side, sx in (("L", 1), ("R", -1)):
+        s = shoulder(rig, side)
+        w = reach(rig, side, (sx * 0.1, s.y - 0.17, s.z - 0.45), (sx * 0.6, 0.6, -0.6))
+        aim(rig, f"hand.{side}", w + Vector((0.0, -0.1, -0.1)))
+    return {"kneel": True, "gift": ("flask", Vector((0.08, s.y - 0.78, 0.0))), "gift_on_ground": True}
+
+
+def gift(kind, at, mats):
+    """What the Magi brought: a casket of gold, a jar of frankincense, a flask of myrrh."""
+    x, y, z = at
+    if kind == "casket":
+        box = cube("Casket", (0.17, 0.12, 0.085), (x, y, z + 0.0425), bevel=0.012)
+        assign(box, mats["gold"])
+        lid = cube("CasketLid", (0.18, 0.13, 0.03), (x, y, z + 0.1), bevel=0.014)
+        assign(lid, mats["gold"])
+        return [box, lid]
+    made = []
+    wide = 0.058 if kind == "jar" else 0.062
+    for name, r, dz, sc, mat in (("Body", wide, wide * 1.15, (1, 1, 1.15), "alabaster" if kind == "jar" else "bronze"),
+                                 ("Neck", wide * 0.42, wide * 2.35, (1, 1, 1.5), "alabaster" if kind == "jar" else "bronze"),
+                                 ("Stopper", wide * 0.5, wide * 2.95, (1, 1, 0.7), "gold")):
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=(x, y, z + dz), segments=24, ring_count=14)
+        o = bpy.context.object
+        o.name = f"Gift{name}"
+        o.scale = sc
+        for p in o.data.polygons:
+            p.use_smooth = True
+        assign(o, mats[mat])
+        made.append(o)
+    return made
+
+
 def pose_walking(staff):
     """Mid-stride, coming down from the fields: with a staff in the right hand, or arms loose."""
     def pose(rig):
@@ -698,7 +789,7 @@ def figure(name, kind, pose, look, mats, seed=1):
     make_cloth(skirt, stiffness=7.5, bending=0.1 if kneeling else 0.28)
     settle([skirt], 55)
     assign(skirt, mats[look["tunic"]])
-    rope_belt(ring, mats["rope"])
+    rope_belt(ring, mats[look.get("belt", "rope")])
 
     mantle = None
     if look.get("mantle"):
@@ -725,6 +816,14 @@ def figure(name, kind, pose, look, mats, seed=1):
     # size turned into bushes, and a strand "fleece" into spikes.
     if look.get("wrap"):
         head_wrap(body, mats[look["wrap"]], rng)
+    if info.get("gift"):
+        kind, at = info["gift"]
+        gift(kind, at if info.get("gift_on_ground") else at - Vector((0, 0, drop)), mats)
+    if look.get("circlet"):                        # a band of gold round the turban
+        crown, _ = brow(body)
+        ring = curve_tube("Circlet", [(crown.x + 0.105 * math.cos(a), crown.y + 0.012 + 0.118 * math.sin(a), crown.z - 0.075)
+                                      for a in [2 * math.pi * i / 20 for i in range(20)]], 0.011, resolution=6, closed=True)
+        ring.data.materials.append(mats["gold"])
     if info.get("staff") is not None:
         p = info["staff"] - Vector((0, 0, drop))
         top_z = info.get("staff_top", 1.85)
@@ -754,6 +853,17 @@ def figure_materials():
         "wool_dark": cloth_material("WoolDark", (0.1, 0.075, 0.055), stripe=(0.3, 0.24, 0.16)),
         "fleece": principled("Fleece", (0.56, 0.5, 0.4), roughness=0.9),
         "rope": principled("Rope", (0.3, 0.22, 0.12), roughness=0.8),
+        # The Magi: men of rank from the east, in deep-dyed cloth, belted and crowned with gold.
+        "skin_dark": skin_material("SkinDark", (0.17, 0.09, 0.055)),
+        "robe_crimson": cloth_material("RobeCrimson", (0.13, 0.008, 0.013)),
+        "robe_indigo": cloth_material("RobeIndigo", (0.022, 0.02, 0.11)),
+        "robe_green": cloth_material("RobeGreen", (0.012, 0.065, 0.04)),
+        "silk_gold": cloth_material("SilkGold", (0.5, 0.33, 0.07)),
+        "silk_white": cloth_material("SilkWhite", (0.62, 0.6, 0.55)),
+        "silk_purple": cloth_material("SilkPurple", (0.2, 0.04, 0.2)),
+        "gold": gold("GiftGold"),
+        "alabaster": principled("Alabaster", (0.5, 0.44, 0.34), roughness=0.3),
+        "bronze": principled("Bronze", (0.3, 0.17, 0.06), metallic=1.0, roughness=0.35),
         "staff": principled("Staff", (0.1, 0.055, 0.025), roughness=0.75),
     }
 
@@ -772,6 +882,13 @@ CAST = [
     # The same two younger shepherds on their way down from the fields (countdown.py's "road" stage).
     ("ShepherdWalk", "male", pose_walking(True), dict(skin="skin", tunic="wool_grey", hair="hair_brown", beard="hair_brown"), 16),
     ("YouthWalk", "male", pose_walking(False), dict(skin="skin_fair", tunic="wool_ochre", hair="hair_dark", wrap="wool_rust"), 17),
+    # The Magi at the manger on Epiphany (countdown.py's "magi-manger" stage), each with his gift.
+    ("Melchior", "male", pose_offering, dict(skin="skin_old", tunic="robe_crimson", hair="hair_grey", beard="hair_grey",
+                                             wrap="silk_gold", circlet=True, belt="gold"), 21),
+    ("Caspar", "male", pose_bearing, dict(skin="skin", tunic="robe_indigo", hair="hair_dark", beard="hair_dark",
+                                          wrap="silk_white", circlet=True, belt="gold"), 22),
+    ("Balthasar", "male", pose_adoring, dict(skin="skin_dark", tunic="robe_green", hair="hair_dark", beard="hair_dark",
+                                             wrap="silk_purple", circlet=True, belt="gold"), 23),
 ]
 
 
@@ -809,7 +926,8 @@ if __name__ == "__main__":
     bpy.context.scene.render.resolution_x = 1500
     cast = people(only or None)
     spots = {"Mary": (-0.85, 0.2, 55), "Joseph": (0.2, 0.9, -15), "Shepherd": (-1.9, -0.5, 100),
-             "Youth": (1.2, -0.6, -120), "Elder": (1.9, 0.5, -60), "ShepherdWalk": (-3.0, 0.0, 70), "YouthWalk": (3.0, 0.0, -70)}
+             "Youth": (1.2, -0.6, -120), "Elder": (1.9, 0.5, -60), "ShepherdWalk": (-3.0, 0.0, 70), "YouthWalk": (3.0, 0.0, -70),
+             "Melchior": (-1.0, -1.6, 150), "Caspar": (0.0, -1.9, 180), "Balthasar": (1.0, -1.6, -150)}
     for i, (name, root) in enumerate(cast.items()):
         x, y, yaw = spots[name]
         if only:                                   # a close look: side by side, turned a little
@@ -821,7 +939,10 @@ if __name__ == "__main__":
     point_light("Lamp", (-0.2, -0.7, 0.35), 260, (1.0, 0.6, 0.25), radius=0.06)
     area_light("Fill", (-3.0, -5.0, 3.0), (0, 0, 1.0), 220, 4.0, (0.7, 0.8, 1.0))
     area_light("Warm", (2.0, -3.0, 1.2), (0, 0.3, 1.0), 260, 2.0, (1.0, 0.72, 0.42))
-    if only:
+    if os.environ.get("ART_CAM"):                  # ART_CAM="x,y,z, tx,ty,tz, lens": e.g. a close look at a face
+        c = [float(v) for v in os.environ["ART_CAM"].split(",")]
+        camera(tuple(c[0:3]), tuple(c[3:6]), lens=c[6])
+    elif only:
         camera((0, -3.6, 1.25), (0, 0, 0.95), lens=42)
     else:
         camera((0, -6.4, 1.3), (0, 0.2, 0.9), lens=40)

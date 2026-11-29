@@ -619,7 +619,6 @@ class MusicService {
         this.tracks = tracks || MusicService.TRACKS;
         this.enabled = true;
         this.started = false;
-        this.held = false;
         this.theme = 'christmas';
         this.audio = null;
         this.src = null;
@@ -637,19 +636,12 @@ class MusicService {
     setEnabled(on) {
         this.enabled = Boolean(on);
         if (!this.enabled) this.fadeOut(this.audio);
-        else if (this.started && !this.held) this.play();
+        else if (this.started) this.play();
     }
 
     start() {
         this.started = true;
-        if (this.enabled && !this.held) this.play();
-    }
-
-    // Held while the Christmas countdown is showing: it plays its own carol instead.
-    hold(on) {
-        this.held = Boolean(on);
-        if (this.held) this.fadeOut(this.audio);
-        else if (this.started && this.enabled) this.play();
+        if (this.enabled) this.play();
     }
 
     setTheme(theme) {
@@ -657,7 +649,7 @@ class MusicService {
         if (!this.audio || this.src === this.tracks[this.theme]) return;
         this.fadeOut(this.audio);
         this.audio = null;
-        if (this.started && this.enabled && !this.held) this.play();
+        if (this.started && this.enabled) this.play();
     }
 
     play() {
@@ -2488,10 +2480,17 @@ if (typeof document !== 'undefined') {
                 music: ui.music ? {
                     isOn: () => ui.music.isEnabled(),
                     toggle: () => ui.toggleMusic(),
-                    hold: on => ui.music.hold(on),
                 } : null,
                 onSnowLevel: level => pageSnow.setLevel(level),
             });
+        }
+
+        // Offline: sw.js keeps a copy of the page so it opens without a connection once it has
+        // been visited (and can be added to the home screen). Not on a developer's machine,
+        // where a kept copy would hide fresh edits — unless the address asks for it with ?sw=1.
+        const local = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
+        if ('serviceWorker' in navigator && (!local || /[?&]sw=1\b/.test(window.location.search))) {
+            navigator.serviceWorker.register('sw.js').catch(() => { });
         }
     });
 }

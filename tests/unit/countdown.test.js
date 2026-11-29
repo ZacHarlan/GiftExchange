@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 
-const { ChristmasCountdown, CountdownScene, CarolPlayer, CountdownUI, COUNTDOWN_LAND } = require('../../countdown.js');
+const { ChristmasCountdown, CountdownScene, CountdownUI, COUNTDOWN_LAND } = require('../../countdown.js');
 
 const at = (...args) => ChristmasCountdown.at(new Date(...args));
 
@@ -93,14 +93,49 @@ describe('ChristmasCountdown', () => {
             expect(days).toEqual([13, 14, 15, 16, 17, 18]);          // Luke 2:9-14
         });
 
-        test('the caravan draws nearer through December and is seen until Epiphany', () => {
+        test('the caravan draws nearer through December and arrives on Epiphany', () => {
             expect(story(2026, 10, 30, 12, 0, 0).magi).toBeNull();
             expect(story(2026, 11, 1, 12, 0, 0).magi).toBe('far');
             expect(story(2026, 11, 12, 12, 0, 0).magi).toBe('mid');
             expect(story(2026, 11, 21, 12, 0, 0).magi).toBe('near');
             expect(story(2026, 11, 25, 12, 0, 0).magi).toBe('near');
-            expect(story(2027, 0, 6, 12, 0, 0)).toMatchObject({ magi: 'near', shepherds: 'manger' });
+            expect(story(2027, 0, 5, 12, 0, 0).magi).toBe('near');
+            expect(story(2027, 0, 6, 12, 0, 0).magi).toBe('manger');
             expect(story(2027, 0, 7, 12, 0, 0)).toMatchObject({ magi: null, shepherds: 'field' });
+        });
+
+        test('after Christmas the shepherds have returned and the Magi\'s journey is read, a verse a day, to Epiphany', () => {
+            const boxing = story(2026, 11, 26, 9, 0, 0);
+            expect(boxing).toMatchObject({ shepherds: 'field', magi: 'near', star: 1, host: false });
+            expect(boxing.verse.ref).toBe('John 1:14');
+            const refs = [];
+            for (let d = 27; d <= 31; d++) refs.push(story(2026, 11, d, 9, 0, 0).verse.ref);
+            for (let d = 1; d <= 6; d++) refs.push(story(2027, 0, d, 9, 0, 0).verse.ref);
+            expect(refs).toEqual(Array.from({ length: 11 }, (_, i) => `Matthew 2:${i + 1}`));
+            expect(story(2027, 0, 6, 9, 0, 0).verse.text).toMatch(/gold, and frankincense, and myrrh\.$/);
+            expect(ChristmasCountdown.AFTER_VERSES).toHaveLength(12);
+        });
+
+        test('the season: Advent, Christmas Day, the twelve days, Epiphany, and the rest of the year', () => {
+            const season = (...args) => ChristmasCountdown.season(new Date(...args));
+            expect(season(2026, 10, 30)).toEqual({ name: null, day: 0 });
+            expect(season(2026, 11, 1)).toEqual({ name: 'advent', day: 1 });
+            expect(season(2026, 11, 24)).toEqual({ name: 'advent', day: 24 });
+            expect(season(2026, 11, 25)).toEqual({ name: 'christmas', day: 1 });
+            expect(season(2026, 11, 26)).toEqual({ name: 'twelve', day: 2 });
+            expect(season(2026, 11, 31)).toEqual({ name: 'twelve', day: 7 });
+            expect(season(2027, 0, 1)).toEqual({ name: 'twelve', day: 8 });
+            expect(season(2027, 0, 5)).toEqual({ name: 'twelve', day: 12 });
+            expect(season(2027, 0, 6)).toEqual({ name: 'epiphany', day: 13 });
+            expect(season(2027, 0, 7)).toEqual({ name: null, day: 0 });
+            expect(ChristmasCountdown.seasonLine(season(2026, 11, 27))).toBe('The third day of Christmas');
+            expect(ChristmasCountdown.seasonLine(season(2027, 0, 5))).toBe('The twelfth day of Christmas');
+            expect(ChristmasCountdown.seasonLine(season(2027, 0, 6))).toBe('Epiphany');
+            expect(ChristmasCountdown.seasonLine(season(2026, 11, 10))).toBe('');
+            expect(ChristmasCountdown.magiLine(season(2026, 11, 27))).toBe('The wise men are 10 days away');
+            expect(ChristmasCountdown.magiLine(season(2027, 0, 5))).toBe('The wise men arrive tomorrow');
+            expect(ChristmasCountdown.magiLine(season(2027, 0, 6))).toBe('The wise men have come');
+            expect(ChristmasCountdown.magiLine(season(2026, 11, 10))).toBe('');
         });
 
         test('the star grows brighter every day of the last month', () => {
@@ -110,6 +145,30 @@ describe('ChristmasCountdown', () => {
             expect(new Set(levels).size).toBe(levels.length);
             expect(story(2026, 11, 25, 12, 0, 0).star).toBe(1);
         });
+    });
+});
+
+describe('the light of the hour', () => {
+    const sky = (h, m = 0) => ChristmasCountdown.sky(new Date(2026, 11, 10, h, m, 0));
+
+    test('deep night in the small hours and late evening', () => {
+        expect(sky(0).light).toBe(0);
+        expect(sky(4, 59).light).toBe(0);
+        expect(sky(19).light).toBe(0);
+        expect(sky(23, 30).light).toBe(0);
+    });
+
+    test('first light grows from five to half past seven, and is marked as dawn', () => {
+        expect(sky(6, 15)).toEqual({ light: 0.5, dawn: true });
+        expect(sky(7, 30).light).toBe(1);
+        expect(sky(6).light).toBeLessThan(sky(7).light);
+    });
+
+    test('by day it holds as a long dusk, then fades between four and seven in the evening', () => {
+        expect(sky(12)).toEqual({ light: 1, dawn: false });
+        expect(sky(16).light).toBe(1);
+        expect(sky(17, 30).light).toBeCloseTo(0.5, 6);
+        expect(sky(18).light).toBeLessThan(sky(17).light);
     });
 });
 
@@ -133,6 +192,7 @@ describe('CountdownScene', () => {
         expect(CountdownScene.patchNames({ shepherds: 'field', magi: null })).toEqual(['shepherds-field']);
         expect(CountdownScene.patchNames({ shepherds: 'road', magi: 'mid' })).toEqual(['magi-mid', 'shepherds-road']);
         expect(CountdownScene.patchNames({ shepherds: 'manger', magi: 'near' })).toEqual(['magi-near', 'shepherds-manger']);
+        expect(CountdownScene.patchNames({ shepherds: 'field', magi: 'manger' })).toEqual(['magi-manger', 'shepherds-field']);
         expect(CountdownScene.patchNames({ shepherds: 'nowhere', magi: 'lost' })).toEqual([]);
     });
 
@@ -140,7 +200,9 @@ describe('CountdownScene', () => {
         const fs = require('fs');
         const path = require('path');
         const { patches, fire } = COUNTDOWN_LAND;
-        expect(Object.keys(patches).sort()).toEqual(['magi-far', 'magi-mid', 'magi-near', 'shepherds-field', 'shepherds-manger', 'shepherds-road']);
+        expect(Object.keys(patches).sort()).toEqual(['magi-far', 'magi-manger', 'magi-mid', 'magi-near', 'shepherds-field', 'shepherds-manger', 'shepherds-road']);
+        // Those in the shelter ride on the near layer; those out in the country on the far one.
+        expect(Object.keys(patches).filter(name => patches[name].near).sort()).toEqual(['magi-manger', 'shepherds-manger']);
         for (const [name, patch] of Object.entries(patches)) {
             expect(fs.existsSync(path.join(__dirname, '../..', patch.src))).toBe(true);
             const [x0, y0, x1, y1] = patch.box;
@@ -148,6 +210,69 @@ describe('CountdownScene', () => {
         }
         expect(fire[0]).toBeGreaterThan(0);
         expect(fire[0]).toBeLessThan(COUNTDOWN_LAND.roof[0]);       // the watch fire is out in the fields, left of the shelter
+    });
+
+    test('the picture comes in two layers, with places marked for its lamps and village windows', () => {
+        const fs = require('fs');
+        const path = require('path');
+        const inside = ([x, y]) => x > 0 && x < 1 && y > 0 && y < 1;
+        for (const src of [COUNTDOWN_LAND.src, COUNTDOWN_LAND.near]) {
+            expect(fs.existsSync(path.join(__dirname, '../..', src))).toBe(true);
+        }
+        expect(COUNTDOWN_LAND.lamps).toHaveLength(3);
+        expect(COUNTDOWN_LAND.lamps.every(inside)).toBe(true);
+        expect(COUNTDOWN_LAND.lamps.every(([x]) => x > 0.5)).toBe(true);                 // in the shelter
+        expect(COUNTDOWN_LAND.windows.length).toBeGreaterThanOrEqual(4);
+        expect(COUNTDOWN_LAND.windows.every(inside)).toBe(true);
+        expect(COUNTDOWN_LAND.windows.every(([x]) => x < 0.52)).toBe(true);              // in the village, left of the shelter
+        expect(COUNTDOWN_LAND.field).toBeGreaterThan(COUNTDOWN_LAND.fire[0]);
+        expect(COUNTDOWN_LAND.field).toBeLessThan(COUNTDOWN_LAND.roof[0]);
+    });
+
+    test('where the screen is too narrow for the whole picture, the view can turn to the shepherds\' field', () => {
+        const home = CountdownScene.place(390, 844, 0);
+        const away = CountdownScene.place(390, 844, 1);
+        expect(home.roof.x).toBeCloseTo(195, 3);                              // the shelter in the middle
+        expect(away.x + COUNTDOWN_LAND.field * away.dw).toBeCloseTo(195, 3);  // the field in the middle
+        expect(away.fire.x).toBeGreaterThan(0);
+        expect(away.fire.x).toBeLessThan(390);                                // the watch fire is on the screen
+        expect(home.fire.x).toBeLessThan(0);                                  // ...which it was not before
+        expect(away.star.x).toBe(away.roof.x);                                // the star stays over the shelter
+        expect(away.x).toBeLessThanOrEqual(0);
+        expect(away.x + away.dw).toBeGreaterThanOrEqual(390);
+        const half = CountdownScene.place(390, 844, 0.5);
+        expect(half.x).toBeGreaterThan(home.x);
+        expect(half.x).toBeLessThan(away.x);
+        // A wide screen shows everything already: turning changes nothing.
+        expect(CountdownScene.place(1600, 900, 1)).toEqual(CountdownScene.place(1600, 900, 0));
+    });
+
+    test('left alone the view rests on the shelter and visits the fields every so often; a turn by hand holds for a while', () => {
+        const scene = new CountdownScene(null);
+        expect(scene.lookGoal(5)).toBe(0);
+        expect(scene.lookGoal(40)).toBe(1);
+        expect(scene.lookGoal(60)).toBe(0);
+        expect(scene.lookGoal(76 + 40)).toBe(1);
+        scene.lastT = 10;
+        scene.lookTo(0.7, 25);
+        expect(scene.lookGoal(12)).toBe(0.7);
+        expect(scene.lookGoal(34)).toBe(0.7);
+        expect(scene.lookGoal(36)).toBe(1);                 // released: back to its own round
+        scene.lookTo(5);
+        expect(scene.lookGoal(11)).toBe(1);                 // never past the field
+        scene.drift = false;                                // reduced motion: it does not travel by itself
+        expect(scene.lookGoal(200)).toBe(0);
+        expect(scene.canLook()).toBe(false);                // nothing to draw on, nowhere to look
+    });
+
+    test('takes the light of the hour, within bounds', () => {
+        const scene = new CountdownScene(null);
+        scene.setSky({ light: 0.4, dawn: true });
+        expect([scene.light, scene.dawn]).toEqual([0.4, true]);
+        scene.setSky({ light: 7 });
+        expect([scene.light, scene.dawn]).toEqual([1, false]);
+        scene.setSky(null);
+        expect(scene.light).toBe(0);
     });
 
     test('the celebration builds from the moment Christmas arrives; opened on the day it is already complete', () => {
@@ -190,78 +315,6 @@ describe('CountdownScene', () => {
     });
 });
 
-describe('CarolPlayer', () => {
-    const fakeSound = () => {
-        const gain = { gain: { value: 1, setValueAtTime: jest.fn(), linearRampToValueAtTime: jest.fn(), cancelScheduledValues: jest.fn() }, connect: jest.fn(), disconnect: jest.fn() };
-        const ctx = { currentTime: 10, state: 'running', createGain: () => gain };
-        return { ctx, gain, context: () => ctx, bus: () => ({}), bell: jest.fn(), tone: jest.fn() };
-    };
-
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
-
-    test('the score is Silent Night: 24 bars of three, opening G A G E and ending on the home note', () => {
-        expect(CarolPlayer.SCORE).toHaveLength(24);
-        for (const [chord, tune] of CarolPlayer.SCORE.slice(0, 23)) {
-            expect(['C', 'F', 'G']).toContain(chord);
-            expect(tune.reduce((sum, [, beats]) => sum + beats, 0)).toBe(3);
-        }
-        const tune = CarolPlayer.events().filter(e => e.voice === 'tune');
-        const N = CarolPlayer.NOTES;
-        expect(tune.slice(0, 4).map(e => e.freq)).toEqual([N.G4, N.A4, N.G4, N.E4]);
-        expect(tune[tune.length - 1]).toMatchObject({ freq: N.C4, beat: 66, beats: 3 });
-        expect(Math.max(...tune.map(e => e.freq))).toBe(N.F5);       // "sleep in heavenly peace"
-        expect(CarolPlayer.events().every(e => Number.isFinite(e.freq) && e.freq > 100)).toBe(true);
-    });
-
-    test('plays the tune on bells with a soft accompaniment, a second ahead, and comes round again', () => {
-        const sound = fakeSound();
-        const carol = new CarolPlayer(sound, window);
-        carol.start();
-        expect(carol.isPlaying()).toBe(true);
-        expect(sound.bell).toHaveBeenCalledTimes(1);                 // only the first note is due yet
-        expect(sound.bell.mock.calls[0][0]).toBeCloseTo(10.6, 5);
-        expect(sound.bell.mock.calls[0][2].out).toBe(sound.gain);    // through its own fader
-        expect(sound.tone).toHaveBeenCalledTimes(1);
-        const pass = CarolPlayer.LENGTH * CarolPlayer.BEAT;
-        for (let t = 0; t < pass + 3; t += 0.2) {
-            sound.ctx.currentTime = 10 + t;
-            jest.advanceTimersByTime(200);
-        }
-        const tuneNotes = CarolPlayer.events().filter(e => e.voice === 'tune').length;
-        expect(sound.bell.mock.calls.length).toBeGreaterThan(tuneNotes);        // into the second time through
-        expect(sound.bell.mock.calls[tuneNotes][0]).toBeCloseTo(10.6 + pass, 5);
-        const times = sound.bell.mock.calls.map(c => c[0]);
-        expect([...times].sort((a, b) => a - b)).toEqual(times);
-    });
-
-    test('waits for the browser to allow audio, and stops with a fade', () => {
-        const sound = fakeSound();
-        sound.ctx.state = 'suspended';
-        const carol = new CarolPlayer(sound, window);
-        carol.start();
-        jest.advanceTimersByTime(1000);
-        expect(sound.bell).not.toHaveBeenCalled();
-        sound.ctx.state = 'running';
-        jest.advanceTimersByTime(200);
-        expect(sound.bell).toHaveBeenCalled();
-        carol.stop();
-        expect(carol.isPlaying()).toBe(false);
-        expect(sound.gain.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(0.0001, expect.any(Number));
-        const calls = sound.bell.mock.calls.length;
-        jest.advanceTimersByTime(5000);
-        expect(sound.bell.mock.calls.length).toBe(calls);
-        expect(sound.gain.disconnect).toHaveBeenCalled();
-    });
-
-    test('is silent, safely, without Web Audio', () => {
-        const carol = new CarolPlayer({ context: () => null }, window);
-        expect(() => { carol.start(); carol.stop(); }).not.toThrow();
-        expect(carol.isPlaying()).toBe(false);
-        expect(() => new CarolPlayer(null, window).start()).not.toThrow();
-    });
-});
-
 describe('CountdownUI', () => {
     const DOM = `
         <button id="countdownBtn"><span class="countdown-btn-text"></span><span class="countdown-btn-clock"></span></button>
@@ -272,6 +325,11 @@ describe('CountdownUI', () => {
             <p id="countdownSleeps"></p>
             <p id="countdownDate"></p>
             <p id="countdownVerse"></p>
+            <span id="countdownEyebrow"></span>
+            <p id="countdownViewing" hidden><span id="countdownViewingText"></span><button id="countdownToday"></button></p>
+            <nav id="countdownCalendar" hidden></nav>
+            <button id="countdownInstall" hidden></button>
+            <button id="countdownLayout"></button>
             <button id="countdownMusic"></button>
             <button id="countdownShare"></button>
             <button id="countdownFullscreen"></button>
@@ -421,37 +479,218 @@ describe('CountdownUI', () => {
         expect(ui.scene.story.shepherds).toBe('manger');
     });
 
-    test('the carol follows the music setting, and the page’s own music is held while the screen is open', () => {
+    test('the music button is the page\'s own music switch: the same music plays on here', () => {
         let on = true;
-        const music = { isOn: () => on, toggle: jest.fn(() => { on = !on; return on; }), hold: jest.fn() };
-        const { ui, btn } = make([2026, 10, 28, 8, 17, 30], { music });
-        ui.carol.start = jest.fn();
-        ui.carol.stop = jest.fn();
+        const music = { isOn: () => on, toggle: jest.fn(() => { on = !on; return on; }) };
+        const { btn } = make([2026, 10, 28, 8, 17, 30], { music });
         btn.click();
-        expect(music.hold).toHaveBeenLastCalledWith(true);
-        expect(ui.carol.start).toHaveBeenCalledTimes(1);
         const musicBtn = document.getElementById('countdownMusic');
         expect(musicBtn.getAttribute('aria-pressed')).toBe('true');
+        expect(musicBtn.getAttribute('aria-label')).toMatch(/^Music playing/);
+        expect(music.toggle).not.toHaveBeenCalled();                 // opening the screen does not touch the music
         musicBtn.click();
         expect(music.toggle).toHaveBeenCalledTimes(1);
-        expect(ui.carol.stop).toHaveBeenCalledTimes(1);
         expect(musicBtn.getAttribute('aria-pressed')).toBe('false');
         expect(musicBtn.classList.contains('muted')).toBe(true);
         musicBtn.click();
-        expect(ui.carol.start).toHaveBeenCalledTimes(2);
+        expect(musicBtn.getAttribute('aria-pressed')).toBe('true');
         document.getElementById('countdownClose').click();
-        expect(ui.carol.stop).toHaveBeenCalledTimes(2);
-        expect(music.hold).toHaveBeenLastCalledWith(false);
+        expect(music.toggle).toHaveBeenCalledTimes(2);               // nor does closing it
     });
 
-    test('with the music off it opens silently; without a music setting there is no music button', () => {
-        const music = { isOn: () => false, toggle: jest.fn(), hold: jest.fn() };
-        const { ui, btn } = make([2026, 10, 28, 8, 17, 30], { music });
-        ui.carol.start = jest.fn();
-        btn.click();
-        expect(ui.carol.start).not.toHaveBeenCalled();
+    test('without a music setting there is no music button', () => {
         make([2026, 10, 28, 8, 17, 30]);
         expect(document.getElementById('countdownMusic').hidden).toBe(true);
+    });
+
+    describe('the Advent calendar', () => {
+        const doors = () => [...document.querySelectorAll('#countdownCalendar .cd-door')];
+        const open = () => doors().filter(d => d.classList.contains('open')).map(d => Number(d.dataset.day));
+
+        test('twenty-five doors; those up to today are open, and today\'s is marked', () => {
+            const { btn } = make([2026, 11, 12, 20, 0, 0]);
+            btn.click();
+            expect(document.getElementById('countdownCalendar').hidden).toBe(false);
+            expect(doors()).toHaveLength(25);
+            expect(open()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+            expect(doors()[11].classList.contains('today')).toBe(true);
+            expect(doors()[11].getAttribute('aria-label')).toBe('12 December, today');
+            expect(doors()[12].getAttribute('aria-disabled')).toBe('true');
+            expect(doors()[12].title).toBe('Opens on 13 December');
+        });
+
+        test('behind an open door are that day\'s verse and scene; “Back to today” returns', () => {
+            const { ui, btn, sound } = make([2026, 11, 22, 20, 0, 0]);
+            btn.click();
+            const verse = document.getElementById('countdownVerse');
+            expect(verse.textContent).toMatch(/Luke 2:18$/);
+            expect(document.getElementById('countdownViewing').hidden).toBe(true);
+            doors()[12].click();                                           // the 13th: the angel appears
+            expect(verse.textContent).toMatch(/Luke 2:9$/);
+            expect(ui.scene.story).toMatchObject({ shepherds: 'field', magi: 'mid', host: true });
+            expect(document.getElementById('countdownViewing').hidden).toBe(false);
+            expect(document.getElementById('countdownViewingText').textContent).toBe('13 December');
+            expect(doors()[12].classList.contains('looking')).toBe(true);
+            expect(ui.scene.lookTarget).toBe(1);                           // the view turns to the fields
+            expect(sound.play).toHaveBeenLastCalledWith('chime');
+            expect(shown('days')).toBe('2');                               // the clock still counts to this Christmas
+            document.getElementById('countdownToday').click();
+            expect(verse.textContent).toMatch(/Luke 2:18$/);
+            expect(ui.scene.story).toMatchObject({ shepherds: 'manger', magi: 'near' });
+            expect(document.getElementById('countdownViewing').hidden).toBe(true);
+            doors()[4].click();
+            doors()[4].click();                                            // the same door again closes it
+            expect(verse.textContent).toMatch(/Luke 2:18$/);
+            doors()[4].click();
+            doors()[21].click();                                           // today's own door is "today"
+            expect(ui.viewDay).toBeNull();
+        });
+
+        test('a door whose day has not come stays shut', () => {
+            const { ui, btn } = make([2026, 11, 5, 20, 0, 0]);
+            btn.click();
+            const verse = document.getElementById('countdownVerse').textContent;
+            doors()[9].click();
+            expect(ui.viewDay).toBeNull();
+            expect(document.getElementById('countdownVerse').textContent).toBe(verse);
+            expect(doors()[9].classList.contains('rattle')).toBe(true);
+        });
+
+        test('a new door opens at midnight', () => {
+            const { ui, btn } = make([2026, 11, 5, 23, 59, 58]);
+            btn.click();
+            expect(open()).toHaveLength(5);
+            advance(ui, 3);
+            expect(open()).toHaveLength(6);
+            expect(doors()[5].classList.contains('today')).toBe(true);
+        });
+
+        test('in November it waits, all shut; every door is open from Christmas to Epiphany; then it is put away', () => {
+            make([2026, 10, 28, 8, 0, 0]).btn.click();
+            expect(document.getElementById('countdownCalendar').hidden).toBe(false);
+            expect(open()).toEqual([]);
+            document.getElementById('countdownClose').click();
+            make([2026, 11, 25, 8, 0, 0]).btn.click();
+            expect(open()).toHaveLength(25);
+            expect(doors()[24].classList.contains('today')).toBe(true);
+            document.getElementById('countdownClose').click();
+            const { ui, btn } = make([2027, 0, 3, 8, 0, 0]);
+            btn.click();
+            expect(open()).toHaveLength(25);
+            doors()[18].click();                                           // the December just gone
+            expect(ui.storyDate().getFullYear()).toBe(2026);
+            expect(document.getElementById('countdownVerse').textContent).toMatch(/Luke 2:15$/);
+            document.getElementById('countdownClose').click();
+            make([2027, 0, 7, 8, 0, 0]).btn.click();
+            expect(document.getElementById('countdownCalendar').hidden).toBe(true);
+            document.getElementById('countdownClose').click();
+            make([2026, 6, 4, 8, 0, 0]).btn.click();
+            expect(document.getElementById('countdownCalendar').hidden).toBe(true);
+        });
+
+        test('looking behind a door on Christmas Day sets the celebration aside until you come back', () => {
+            const { ui, btn } = make([2026, 11, 25, 9, 0, 0]);
+            btn.click();
+            expect(ui.scene.glory).toBe(true);
+            doors()[0].click();
+            expect(ui.scene.glory).toBe(false);
+            expect(document.getElementById('countdownVerse').textContent).toMatch(/Isaiah 9:2$/);
+            document.getElementById('countdownToday').click();
+            expect(ui.scene.glory).toBe(true);
+        });
+    });
+
+    describe('the twelve days of Christmas', () => {
+        test('from 26 December the clock gives way to the day of Christmas and how far off the wise men are', () => {
+            const { ui, btn, root } = make([2026, 11, 27, 10, 0, 0]);
+            expect(btn.querySelector('.countdown-btn-text').textContent).toBe('The third day of Christmas');
+            expect(btn.querySelector('.countdown-btn-clock').textContent).toBe('The wise men are 10 days away');
+            btn.click();
+            expect(root.classList.contains('is-after')).toBe(true);
+            expect(root.classList.contains('is-christmas')).toBe(false);
+            expect(document.getElementById('countdownEyebrow').textContent).toBe('The twelve days of Christmas');
+            expect(document.getElementById('countdownTitle').textContent).toBe('Merry Christmas');
+            expect(document.getElementById('countdownSleeps').textContent).toBe('The third day of Christmas');
+            expect(document.getElementById('countdownDate').textContent).toBe('The wise men are 10 days away');
+            expect(document.getElementById('countdownVerse').textContent).toMatch(/Matthew 2:1$/);
+            expect(ui.scene.story).toMatchObject({ shepherds: 'field', magi: 'near' });
+        });
+
+        test('on Epiphany the wise men are at the manger; the day after, the count to next Christmas begins', () => {
+            const { ui, btn, root } = make([2027, 0, 6, 10, 0, 0]);
+            btn.click();
+            expect(document.getElementById('countdownSleeps').textContent).toBe('Epiphany');
+            expect(document.getElementById('countdownDate').textContent).toBe('The wise men have come');
+            expect(ui.scene.story.magi).toBe('manger');
+            clock = new Date(2027, 0, 7, 0, 0, 1);
+            ui.tick(false);
+            expect(root.classList.contains('is-after')).toBe(false);
+            expect(document.getElementById('countdownEyebrow').textContent).toBe('Counting down to Christmas');
+            expect(document.getElementById('countdownTitle').textContent).toBe('Christmas is coming');
+            expect(document.getElementById('countdownSleeps').textContent).toBe('352 sleeps to go');
+            expect(shown('days')).toBe('351');
+        });
+
+        test('no final-ten countdown or ticking during the twelve days', () => {
+            const { ui, btn, root, sound } = make([2026, 11, 30, 23, 59, 55]);
+            btn.click();
+            sound.play.mockClear();
+            advance(ui, 1);
+            expect(root.classList.contains('final-ten')).toBe(false);
+            expect(sound.play).not.toHaveBeenCalledWith('tick');
+        });
+    });
+
+    test('picture mode puts the clock in a corner and back (button or P)', () => {
+        const { btn, root } = make([2026, 11, 12, 20, 0, 0]);
+        btn.click();
+        const layout = document.getElementById('countdownLayout');
+        layout.click();
+        expect(root.classList.contains('picture-mode')).toBe(true);
+        expect(layout.getAttribute('aria-pressed')).toBe('true');
+        root.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true }));
+        expect(root.classList.contains('picture-mode')).toBe(false);
+        expect(layout.getAttribute('aria-pressed')).toBe('false');
+    });
+
+    test('the scene is told the light of the hour', () => {
+        const { ui, btn } = make([2026, 11, 12, 6, 15, 0]);
+        btn.click();
+        expect([ui.scene.light, ui.scene.dawn]).toEqual([0.5, true]);
+        clock = new Date(2026, 11, 12, 22, 0, 0);
+        ui.tick(false);
+        expect(ui.scene.light).toBe(0);
+    });
+
+    test('while open, the page installs as the Christmas Countdown; closed, as the gift exchange again', () => {
+        const { btn } = make([2026, 11, 12, 20, 0, 0]);
+        document.head.innerHTML = '<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icon-192.png"><meta name="apple-mobile-web-app-title" content="Gift Exchange">';
+        const manifest = document.querySelector('link[rel="manifest"]');
+        btn.click();
+        expect(manifest.getAttribute('href')).toBe('countdown.webmanifest');
+        expect(document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href')).toBe('assets/icon-countdown-192.png');
+        expect(document.querySelector('meta[name="apple-mobile-web-app-title"]').content).toBe('Christmas');
+        document.getElementById('countdownClose').click();
+        expect(manifest.getAttribute('href')).toBe('manifest.webmanifest');
+        expect(document.querySelector('meta[name="apple-mobile-web-app-title"]').content).toBe('Gift Exchange');
+        document.head.innerHTML = '';
+    });
+
+    test('the install button appears only when the browser offers, and asks once', () => {
+        const { btn } = make([2026, 11, 12, 20, 0, 0]);
+        btn.click();
+        const install = document.getElementById('countdownInstall');
+        expect(install.hidden).toBe(true);
+        const offer = new Event('beforeinstallprompt', { cancelable: true });
+        offer.prompt = jest.fn();
+        window.dispatchEvent(offer);
+        expect(offer.defaultPrevented).toBe(true);
+        expect(install.hidden).toBe(false);
+        install.click();
+        expect(offer.prompt).toHaveBeenCalledTimes(1);
+        expect(install.hidden).toBe(true);
+        install.click();
+        expect(offer.prompt).toHaveBeenCalledTimes(1);
     });
 
     test('the link button copies the address of the shareable countdown page', async () => {
@@ -556,5 +795,16 @@ describe('CountdownUI', () => {
         expect(CountdownUI.clockFor('#countdown=Dec-3', real)().getDate()).toBe(3);
         expect(CountdownUI.clockFor('#countdown=dec40', real)).toBe(real);
         expect(CountdownUI.clockFor('#countdown=dec0', real)).toBe(real);
+    });
+
+    test('#countdown=dec27 and #countdown=jan6 preview the twelve days and Epiphany', () => {
+        const real = () => new Date(2026, 10, 28, 12, 30, 0);
+        const boxing = CountdownUI.clockFor('#countdown=dec27', real)();
+        expect([boxing.getFullYear(), boxing.getMonth(), boxing.getDate()]).toEqual([2026, 11, 27]);
+        const epiphany = CountdownUI.clockFor('#countdown=jan6', real)();
+        expect([epiphany.getFullYear(), epiphany.getMonth(), epiphany.getDate(), epiphany.getHours()]).toEqual([2027, 0, 6, 12]);
+        expect(CountdownUI.clockFor('#countdown=jan7', real)).toBe(real);
+        const inJanuary = () => new Date(2027, 0, 2, 9, 0, 0);
+        expect(CountdownUI.clockFor('#countdown=jan6', inJanuary)().getFullYear()).toBe(2027);
     });
 });

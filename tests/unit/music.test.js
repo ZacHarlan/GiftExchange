@@ -82,40 +82,6 @@ describe('MusicService', () => {
         expect(music.isEnabled()).toBe(false);
     });
 
-    test('held (while the Christmas countdown plays its carol) it fades out and stays out until released', () => {
-        const { factory, made } = fakeAudio();
-        const music = new MusicService(factory);
-        music.start();
-        jest.advanceTimersByTime(5000);
-        music.hold(true);
-        jest.advanceTimersByTime(2000);
-        expect(made[0].paused).toBe(true);
-        music.setEnabled(false);
-        music.setEnabled(true);                 // toggled from the countdown's own button: still held
-        music.setTheme('hanukkah');
-        jest.advanceTimersByTime(2000);
-        expect(made[0].paused).toBe(true);
-        music.hold(false);
-        jest.advanceTimersByTime(5000);
-        expect(made[0].paused).toBe(false);
-        expect(made[0].volume).toBeCloseTo(MusicService.VOLUME, 5);
-    });
-
-    test('held before the first click, it does not start; released, it does', () => {
-        const { factory, made } = fakeAudio();
-        const music = new MusicService(factory);
-        music.hold(true);
-        music.start();
-        expect(made).toHaveLength(0);
-        music.hold(false);
-        expect(made).toHaveLength(1);
-        music.setEnabled(false);
-        music.hold(true);
-        music.hold(false);                      // music is off: releasing the hold starts nothing
-        jest.advanceTimersByTime(3000);
-        expect(made[0].paused).toBe(true);
-    });
-
     test('safe when the browser blocks playback, the file is missing, or audio is unsupported', () => {
         expect(() => new MusicService(fakeAudio({ rejectPlay: true }).factory).start()).not.toThrow();
         expect(() => new MusicService(() => null).start()).not.toThrow();

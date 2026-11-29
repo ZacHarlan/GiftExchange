@@ -3,16 +3,19 @@
 //   ChristmasCountdown  pure date maths (no browser APIs; held to the domain rules)
 //                       and the Advent story: which verse is read today, where the shepherds
 //                       and the Magi are, how bright the star is
-//   CountdownScene      the night: a starry sky and the Star of Bethlehem, drawn live, over a
-//                       rendered picture of Bethlehem — an animal shelter of stone and timber
-//                       with Mary, Joseph and the child in a stone manger, and the village and
-//                       Judean hills behind. The shepherds and the Magi's caravan are separate
-//                       patches laid over it, so they can move as Christmas comes nearer.
-//                       Sparks from the watch fire, valley mist, the host of angels as light.
+//   CountdownScene      the night: a sky drawn live (stars, the Star of Bethlehem, and the light
+//                       of the hour: dusk, deep night, first light) over a rendered picture of
+//                       Bethlehem in two layers — the village and hills behind, the shelter
+//                       with Mary, Joseph and the child in front — which shift a little against
+//                       each other as the view drifts. The shepherds and the Magi are separate
+//                       patches laid over it, so they can move as the story goes on. Sparks
+//                       from the watch fire, wavering lamps, windows that light and go dark,
+//                       valley mist, the host of angels as light. On a screen too narrow for
+//                       the whole picture the view travels between the shelter and the fields.
 //                       No snow falls here.
-//   CarolPlayer         "Silent Night", played softly on the app's own bells
-//   CountdownUI         the screen itself: flip clock, final-ten countdown, Christmas Day,
-//                       open/close, full screen, music, link to share, keeping the display awake.
+//   CountdownUI         the screen itself: flip clock, final-ten countdown, Christmas Day, the
+//                       twelve days to Epiphany, the Advent calendar, open/close, full screen,
+//                       picture mode, music, link to share, keeping the display awake.
 //
 // Loaded after script.js, which wires it up (it shares the app's SoundService).
 
@@ -64,33 +67,58 @@ class ChristmasCountdown {
         return `${state.sleeps} sleeps to go`;
     }
 
-    // The Christmas story as it unfolds through December, for the date on `now`'s own calendar:
-    //   verse      what is read under the picture today ({ text, ref }). From 1 December a new
-    //              one each day: four of promise, then Luke 2:1-20, ending on Christmas Eve.
-    //   shepherds  'field' (keeping watch by their fire), 'road' (the day they say "Let us now
-    //              go even unto Bethlehem") or 'manger' (from the day they find the child)
-    //   magi       null, or how near the caravan has come: 'far', 'mid', 'near'. They are still
-    //              on the road at Christmas; they are seen until Epiphany, 6 January.
-    //   host       true on the days the angel and the heavenly host appear to the shepherds
-    //   star       0..1, how bright the star has grown (it grows through the last 30 days)
-    static story(now) {
+    // Where `now` falls in the season, on its own calendar:
+    //   advent     1-24 December (day = the date)
+    //   christmas  25 December, the first day of Christmas
+    //   twelve     26 December - 5 January (day = 2..12, as in "the twelve days of Christmas")
+    //   epiphany   6 January, when the Magi arrive
+    //   null       the rest of the year
+    static season(now) {
         const month = now.getMonth();
         const day = now.getDate();
-        const state = ChristmasCountdown.at(now);
+        if (month === 11 && day < 25) return { name: 'advent', day };
+        if (month === 11 && day === 25) return { name: 'christmas', day: 1 };
+        if (month === 11) return { name: 'twelve', day: day - 24 };
+        if (month === 0 && day <= 5) return { name: 'twelve', day: day + 7 };
+        if (month === 0 && day === 6) return { name: 'epiphany', day: 13 };
+        return { name: null, day: 0 };
+    }
+
+    // The Christmas story as it unfolds, for the date on `now`'s own calendar:
+    //   verse      what is read under the picture today ({ text, ref }). From 1 December a new
+    //              one each day: four of promise, then Luke 2:1-20, ending on Christmas Eve.
+    //              After Christmas: John 1:14, then the Magi's journey, Matthew 2:1-11.
+    //   shepherds  'field' (keeping watch by their fire), 'road' (the day they say "Let us now
+    //              go even unto Bethlehem") or 'manger' (from the day they find the child until
+    //              Christmas Day; then "the shepherds returned")
+    //   magi       null, or how near the caravan has come: 'far', 'mid', 'near' — and 'manger'
+    //              on Epiphany, 6 January, when they kneel with their gifts
+    //   host       true on the days the angel and the heavenly host appear to the shepherds
+    //   star       0..1, how bright the star has grown (it grows through the last 30 days)
+    //   season     see season()
+    static story(now) {
+        const season = ChristmasCountdown.season(now);
         const story = {
             verse: ChristmasCountdown.VERSES[0],
             shepherds: 'field',
             magi: null,
             host: false,
-            star: ChristmasCountdown.snowLevel(state),
+            star: ChristmasCountdown.snowLevel(ChristmasCountdown.at(now)),
+            season,
         };
-        if (month === 0 && day <= 6) {
-            return { ...story, shepherds: 'manger', magi: 'near', star: 1 };
-        }
-        if (month !== 11) return story;
-        if (day >= 25) {
+        if (season.name === 'christmas') {
             return { ...story, verse: ChristmasCountdown.CHRISTMAS_VERSE, shepherds: 'manger', magi: 'near', star: 1 };
         }
+        if (season.name === 'twelve' || season.name === 'epiphany') {
+            return {
+                ...story,
+                verse: ChristmasCountdown.AFTER_VERSES[Math.min(season.day, 13) - 2],
+                magi: season.name === 'epiphany' ? 'manger' : 'near',
+                star: 1,
+            };
+        }
+        if (season.name !== 'advent') return story;
+        const day = season.day;
         story.verse = ChristmasCountdown.VERSES[day];
         story.shepherds = day <= 18 ? 'field' : day === 19 ? 'road' : 'manger';
         story.magi = day <= 11 ? 'far' : day <= 20 ? 'mid' : 'near';
@@ -98,8 +126,54 @@ class ChristmasCountdown {
         return story;
     }
 
+    // "The third day of Christmas" — the line shown from 26 December to Epiphany, and '' otherwise.
+    static seasonLine(season) {
+        const nth = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
+        if (season.name === 'epiphany') return 'Epiphany';
+        if (season.name === 'twelve' || season.name === 'christmas') return `The ${nth[season.day]} day of Christmas`;
+        return '';
+    }
+
+    // How far off the Magi are, in the same days.
+    static magiLine(season) {
+        if (season.name === 'epiphany') return 'The wise men have come';
+        if (season.name !== 'twelve') return '';
+        const days = 13 - season.day;
+        return days === 1 ? 'The wise men arrive tomorrow' : `The wise men are ${days} days away`;
+    }
+
+    // The light of the hour, by the viewer's own clock. It is always night in the picture, but
+    // the sky is not always the same night: `light` is 0 in the small hours and rises to 1
+    // through first light (5 to 7.30) — where it stays through the day, as a long blue dusk —
+    // then falls away again from 4 to 7 in the evening. `dawn` says which end of the day it is.
+    static sky(now) {
+        const hour = now.getHours() + now.getMinutes() / 60;
+        const ramp = (from, to) => Math.max(0, Math.min(1, (hour - from) / (to - from)));
+        const light = hour < 12 ? ramp(5, 7.5) : 1 - ramp(16, 19);
+        return { light, dawn: hour < 12 };
+    }
+
     static get CHRISTMAS_VERSE() {
         return { text: 'For unto us a child is born, unto us a son is given.', ref: 'Isaiah 9:6' };
+    }
+
+    // 26 December (index 0) to Epiphany, 6 January (index 11). King James Version.
+    static get AFTER_VERSES() {
+        const v = (ref, text) => ({ ref, text });
+        return [
+            v('John 1:14', 'And the Word was made flesh, and dwelt among us, (and we beheld his glory, the glory as of the only begotten of the Father,) full of grace and truth.'),
+            v('Matthew 2:1', 'Now when Jesus was born in Bethlehem of Judaea in the days of Herod the king, behold, there came wise men from the east to Jerusalem,'),
+            v('Matthew 2:2', 'Saying, Where is he that is born King of the Jews? for we have seen his star in the east, and are come to worship him.'),
+            v('Matthew 2:3', 'When Herod the king had heard these things, he was troubled, and all Jerusalem with him.'),
+            v('Matthew 2:4', 'And when he had gathered all the chief priests and scribes of the people together, he demanded of them where Christ should be born.'),
+            v('Matthew 2:5', 'And they said unto him, In Bethlehem of Judaea: for thus it is written by the prophet,'),
+            v('Matthew 2:6', 'And thou Bethlehem, in the land of Juda, art not the least among the princes of Juda: for out of thee shall come a Governor, that shall rule my people Israel.'),
+            v('Matthew 2:7', 'Then Herod, when he had privily called the wise men, enquired of them diligently what time the star appeared.'),
+            v('Matthew 2:8', 'And he sent them to Bethlehem, and said, Go and search diligently for the young child; and when ye have found him, bring me word again, that I may come and worship him also.'),
+            v('Matthew 2:9', 'When they had heard the king, they departed; and, lo, the star, which they saw in the east, went before them, till it came and stood over where the young child was.'),
+            v('Matthew 2:10', 'When they saw the star, they rejoiced with exceeding great joy.'),
+            v('Matthew 2:11', 'And when they were come into the house, they saw the young child with Mary his mother, and fell down, and worshipped him: and when they had opened their treasures, they presented unto him gifts; gold, and frankincense, and myrrh.'),
+        ];
     }
 
     // King James Version (public domain). Index 0 is shown outside December; 1-24 on that day.
@@ -156,25 +230,35 @@ function countdownSeeded(seed) {
     };
 }
 
-// The rendered scene (art/countdown.py -> assets/countdown-land.webp): a 16:9 picture with a
-// transparent sky. `roof`, `manger` and `fire` are where the shelter's roof, the manger and the
-// shepherds' watch fire sit in it, as fractions of its width and height — the script prints
-// them; the star hangs above the roof. `patches` are the figures that come and go through
-// Advent (see ChristmasCountdown.story): each is a small picture laid over its `box`
-// (x0, y0, x1, y1, as fractions) — art/post.py prints the boxes.
+// The rendered scene (art/countdown.py -> art/post.py), a 16:9 picture with a transparent sky,
+// in two layers so that the near things can move a little against the far ones:
+//   src    the village, the fields and the hills (what lies behind the shelter is filled in)
+//   near   the shelter, the people in it and the ground at our feet
+// `roof`, `manger`, `fire` and `lamps` are where the shelter's roof, the manger, the shepherds'
+// watch fire and the three oil lamps sit, as fractions of the picture's width and height — the
+// script prints them; the star hangs above the roof. `windows` are places in the village where
+// a lamp is lit behind a window now and then. `field` is where the view rests when it travels
+// out to the shepherds. `patches` are the figures that come and go with the story (see
+// ChristmasCountdown.story): each is a small picture laid over its `box` (x0, y0, x1, y1, as
+// fractions; art/post.py prints the boxes), on the `near` layer if it says so.
 const COUNTDOWN_LAND = {
     src: 'assets/countdown-land.webp',
+    near: 'assets/countdown-near.webp',
     aspect: 16 / 9,
     roof: [0.7050, 0.4811],
     manger: [0.7142, 0.7259],
     fire: [0.2133, 0.6610],
+    field: 0.34,
+    lamps: [[0.6525, 0.7838], [0.8486, 0.6470], [0.5863, 0.6710]],
+    windows: [[0.032, 0.525], [0.18, 0.468], [0.295, 0.515], [0.325, 0.452], [0.345, 0.532], [0.415, 0.455], [0.455, 0.5]],
     patches: {
         'shepherds-field': { src: 'assets/countdown-shepherds-field.webp', box: [0.1445, 0.5951, 0.2793, 0.7271] },
         'shepherds-road': { src: 'assets/countdown-shepherds-road.webp', box: [0.2469, 0.5424, 0.4762, 0.7528] },
-        'shepherds-manger': { src: 'assets/countdown-shepherds-manger.webp', box: [0.5355, 0.5563, 0.8918, 0.8431] },
+        'shepherds-manger': { src: 'assets/countdown-shepherds-manger.webp', box: [0.5355, 0.5563, 0.8918, 0.8431], near: true },
         'magi-far': { src: 'assets/countdown-magi-far.webp', box: [0.3832, 0.4799, 0.5652, 0.6403] },
         'magi-mid': { src: 'assets/countdown-magi-mid.webp', box: [0.3324, 0.5361, 0.5449, 0.6979] },
         'magi-near': { src: 'assets/countdown-magi-near.webp', box: [0.3063, 0.5618, 0.5359, 0.7368] },
+        'magi-manger': { src: 'assets/countdown-magi-manger.webp', box: [0.5355, 0.5535, 0.8922, 0.8431], near: true },
     },
 };
 
@@ -187,13 +271,20 @@ class CountdownScene {
         this.h = 0;
         this.glory = false;        // Christmas Day: the star at its brightest
         this.drift = true;         // a very slow move in and out, like a held camera shot
-        this.land = null;
+        this.land = null;          // the far layer
+        this.near = null;          // the near layer
+        this.light = 0;            // the light of the hour (ChristmasCountdown.sky)
+        this.dawn = false;
+        this.look = 0;             // where the view rests: 0 the shelter .. 1 the shepherds' field
+        this.lookTarget = null;    // set by a drag or a glance; null lets the view travel by itself
+        this.lookUntil = 0;        // scene seconds until which lookTarget holds
         this.lastT = 0;
         this.onReady = null;       // called when a picture arrives, so a still scene can repaint
         this.story = { shepherds: 'field', magi: null, host: false, star: 0 };
         this.patches = {};         // name -> loaded picture
         this.burstAt = null;       // when Christmas arrived while the screen was open (scene seconds)
         this.load(COUNTDOWN_LAND.src, img => { this.land = img; });
+        this.load(COUNTDOWN_LAND.near, img => { this.near = img; });
     }
 
     load(src, done) {
@@ -246,26 +337,56 @@ class CountdownScene {
         this.glory = Boolean(on);
     }
 
+    // The light of the hour: { light: 0..1, dawn } from ChristmasCountdown.sky.
+    setSky(sky) {
+        this.light = Math.max(0, Math.min(1, Number(sky && sky.light) || 0));
+        this.dawn = Boolean(sky && sky.dawn);
+    }
+
+    // True when the screen is too narrow to show the whole picture, so there is somewhere to look.
+    canLook() {
+        return this.ready() && this.at.dw > this.w * 1.04;
+    }
+
+    // Turns the view: 0 rests on the shelter, 1 on the shepherds' field. It stays there for
+    // `seconds`, then goes back to travelling by itself.
+    lookTo(look, seconds = 25) {
+        this.lookTarget = Math.max(0, Math.min(1, look));
+        this.lookUntil = this.lastT + seconds;
+    }
+
+    // Where the view should be heading at scene time t. Left alone it rests on the shelter,
+    // travels out to the fields for a while every minute and a quarter, and comes back.
+    lookGoal(t) {
+        if (this.lookTarget !== null && t < this.lookUntil) return this.lookTarget;
+        this.lookTarget = null;
+        if (!this.drift) return 0;
+        const phase = t % 76;
+        return phase >= 34 && phase < 56 ? 1 : 0;
+    }
+
     // Where the picture is drawn: it spans the screen and stands on its bottom edge. Its own
-    // sky is transparent, so on a tall screen it is kept smaller and the shelter is centred,
-    // leaving the top of the screen to the clock and the star.
-    static place(w, h) {
-        const { aspect, roof, manger } = COUNTDOWN_LAND;
+    // sky is transparent, so on a tall screen it is kept smaller, leaving the top of the screen
+    // to the clock and the star. Where the screen is too narrow for all of it, `look` chooses
+    // the part shown: 0 centres the shelter, 1 the shepherds' field.
+    static place(w, h, look = 0) {
+        const { aspect, roof, manger, field } = COUNTDOWN_LAND;
         const wide = w / h >= 1.15;
         const dh = Math.max(w / aspect, h * (wide ? 1 : 0.62));   // drawn height
         const dw = dh * aspect;
-        const x = Math.min(0, Math.max(w - dw, w / 2 - roof[0] * dw));
-        const centred = x + roof[0] * dw;
+        const centre = roof[0] + (field - roof[0]) * Math.max(0, Math.min(1, look));
+        const x = Math.min(0, Math.max(w - dw, w / 2 - centre * dw));
+        const roofX = x + roof[0] * dw;
         const y = h - dh;
         const roofY = y + roof[1] * dh;
         return {
             x, y, dw, dh,
-            roof: { x: centred, y: roofY },
+            roof: { x: roofX, y: roofY },
             manger: { x: x + manger[0] * dw, y: y + manger[1] * dh },
             fire: { x: x + COUNTDOWN_LAND.fire[0] * dw, y: y + COUNTDOWN_LAND.fire[1] * dh },
             // The star stands high over the shelter where there is open sky beside the clock,
             // and just above the roof on a tall screen, where the clock fills the top.
-            star: { x: centred, y: wide ? Math.max(h * 0.13, roofY - h * 0.27) : roofY - h * 0.085 },
+            star: { x: roofX, y: wide ? Math.max(h * 0.13, roofY - h * 0.27) : roofY - h * 0.085 },
         };
     }
 
@@ -285,7 +406,7 @@ class CountdownScene {
         const { w, h } = this;
         const rnd = countdownSeeded(20261225);
         this.unit = Math.min(w, h * 1.7);
-        this.at = CountdownScene.place(w, h);
+        this.at = CountdownScene.place(w, h, this.look);
 
         // The stars that twinkle: a few hundred, most of them faint, a handful bright.
         this.stars = [];
@@ -412,6 +533,8 @@ class CountdownScene {
                 delay: rnd() * 5,
             });
         }
+        // Village windows: each is lit for part of a long, slow round of its own.
+        this.windows = COUNTDOWN_LAND.windows.map(([x, y]) => ({ x, y, round: 80 + rnd() * 140, lit: 0.35 + rnd() * 0.4, offset: rnd() * 200 }));
         // Sparks from the watch fire: each lives a few seconds, over and over.
         this.sparks = [];
         for (let i = 0; i < 16; i++) {
@@ -435,44 +558,108 @@ class CountdownScene {
 
     draw(t) {
         if (!this.ready()) return;
+        const dt = Math.max(0, Math.min(0.25, t - this.lastT));
         this.lastT = t;
-        const { b, w, h, at } = this;
+        const { b, w, h } = this;
+        // The view turns gently towards where it is heading (at once, when nothing moves).
+        const goal = this.lookGoal(t);
+        this.look = this.drift ? this.look + (goal - this.look) * (1 - Math.exp(-dt * 0.45)) : goal;
+        const at = this.at = CountdownScene.place(w, h, this.look);
         b.globalAlpha = 1;
         b.globalCompositeOperation = 'source-over';
         b.drawImage(this.sky, 0, 0, w, h);
+        this.drawHour(b);
         this.drawStars(b, t);
         this.drawShootingStar(b, t);
         this.drawHost(b, t);
         // The star and the land drift in and out together, a few percent over a minute and a
         // half, centred on the manger — so the picture breathes without anyone noticing why.
-        const zoom = this.drift ? 1 + 0.035 * (0.5 - 0.5 * Math.cos((t * 2 * Math.PI) / 90)) : 1;
+        // And the view sways a hand's breadth from side to side: the shelter, being near,
+        // moves more than the village behind it, and the star not at all.
+        const zoom = this.drift ? 1.02 + 0.035 * (0.5 - 0.5 * Math.cos((t * 2 * Math.PI) / 90)) : 1;
+        const sway = this.drift ? at.dw * 0.004 * Math.sin((t * 2 * Math.PI) / 64) : 0;
+        const far = sway * 0.2;
         b.save();
         b.translate(at.manger.x, at.manger.y);
         b.scale(zoom, zoom);
         b.translate(-at.manger.x, -at.manger.y);
         this.drawStar(b, t);
-        if (this.land) {
-            b.drawImage(this.land, at.x, at.y, at.dw, at.dh);
-            for (const name of CountdownScene.patchNames(this.story)) {
-                const img = this.patches[name];
-                const [x0, y0, x1, y1] = COUNTDOWN_LAND.patches[name].box;
-                if (img && x1 > x0) b.drawImage(img, at.x + x0 * at.dw, at.y + y0 * at.dh, (x1 - x0) * at.dw, (y1 - y0) * at.dh);
-            }
+        if (this.land && this.near) {
+            const patches = CountdownScene.patchNames(this.story).map(name => ({ ...COUNTDOWN_LAND.patches[name], img: this.patches[name] }));
+            const lay = (img, box, dx) => {
+                const [x0, y0, x1, y1] = box;
+                if (img && x1 > x0) b.drawImage(img, at.x + dx + x0 * at.dw, at.y + y0 * at.dh, (x1 - x0) * at.dw, (y1 - y0) * at.dh);
+            };
+            const whole = [0, 0, 1, 1];
+            lay(this.land, whole, far);
+            patches.filter(p => !p.near).forEach(p => lay(p.img, p.box, far));
+            b.save();
+            b.translate(far, 0);
+            this.drawWindows(b, t);
             this.drawMist(b, t);
             this.drawFieldGlory(b, t);
             this.drawFire(b, t);
+            b.restore();
+            lay(this.near, whole, sway);
+            patches.filter(p => p.near).forEach(p => lay(p.img, p.box, sway));
+            b.save();
+            b.translate(sway, 0);
             this.drawLamplight(b, t);
+            b.restore();
         }
         b.restore();
         b.drawImage(this.shade, 0, 0, w, h);
     }
 
+    // The light of the hour, laid over the night sky: a paler blue climbing from the hills, and
+    // low down the last warmth of the day gone or the first of the one coming.
+    drawHour(ctx) {
+        const light = this.glory ? Math.max(this.light, 0.4) : this.light;
+        if (light <= 0) return;
+        const { w, at } = this;
+        const horizon = at.roof.y + (at.manger.y - at.roof.y) * 0.25;
+        const warm = this.dawn ? '255,190,132' : '236,142,96';
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        const g = ctx.createLinearGradient(0, 0, 0, horizon);
+        g.addColorStop(0, `rgba(40,70,140,${0.16 * light})`);
+        g.addColorStop(0.55, `rgba(66,104,176,${0.42 * light})`);
+        g.addColorStop(0.86, `rgba(128,146,196,${0.55 * light})`);
+        g.addColorStop(1, `rgba(${warm},${0.72 * light})`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, horizon);
+        ctx.restore();
+    }
+
+    // Lamps behind village windows: now one is lit, now another goes dark.
+    drawWindows(ctx, t) {
+        const { at } = this;
+        const size = at.dw * 0.0075;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const win of this.windows) {
+            const phase = ((t + win.offset) % win.round) / win.round;
+            // Lit for the first part of its round, with four seconds to kindle and to die.
+            const edge = 4 / win.round;
+            const lit = Math.max(0, Math.min(1, phase / edge, (win.lit - phase) / edge));
+            if (lit <= 0) continue;
+            const x = at.x + win.x * at.dw;
+            const y = at.y + win.y * at.dh;
+            ctx.globalAlpha = 0.85 * lit * (0.9 + 0.1 * Math.sin(t * 5.1 + win.offset));
+            ctx.drawImage(this.warm, x - size / 2, y - size / 2, size, size);
+            ctx.globalAlpha = 0.18 * lit;
+            ctx.drawImage(this.warm, x - size * 2, y - size * 2, size * 4, size * 4);
+        }
+        ctx.restore();
+    }
+
     drawStars(ctx, t) {
         const quick = this.glory ? 1.6 : 1;
+        const veil = 1 - 0.5 * this.light;                         // fewer stars show in a paler sky
         for (const s of this.stars) {
             const twinkle = 0.6 + 0.4 * Math.sin(t * s.speed * quick + s.phase);
             const lift = this.glory && s.festive ? 1.8 : 1;
-            ctx.globalAlpha = Math.min(1, s.a * twinkle * lift);
+            ctx.globalAlpha = Math.min(1, s.a * twinkle * lift * veil);
             ctx.fillStyle = this.glory && s.festive ? '#ffe6a8' : s.tint;
             ctx.beginPath();
             ctx.arc(s.x, s.y, s.r * (lift > 1 ? 1.3 : 1), 0, Math.PI * 2);
@@ -696,144 +883,24 @@ class CountdownScene {
         ctx.restore();
     }
 
-    // The oil lamps breathe very slightly, like real flames.
+    // The oil lamps breathe very slightly, like real flames: the whole lit shelter with them,
+    // and each small flame a little faster, in its own time.
     drawLamplight(ctx, t) {
-        const { x, y } = this.at.manger;
+        const { at } = this;
+        const { x, y } = at.manger;
         const flicker = 0.5 + 0.5 * Math.sin(t * 2.1) * Math.sin(t * 0.83 + 1.2);
-        const size = this.at.dw * 0.16;
+        const size = at.dw * 0.16;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.05 + 0.06 * flicker + (this.glory ? 0.06 : 0);
         ctx.drawImage(this.warm, x - size / 2, y - size * 0.62, size, size);
-        ctx.restore();
-    }
-}
-
-// --- The carol ---
-
-// "Silent Night" (Franz Gruber, 1818; public domain), played softly on SoundService's own
-// music-box bells with a slow harp-like accompaniment — so there is no recording to download
-// or license. Notes are scheduled a moment ahead on the audio clock and the tune comes round
-// again after a pause. It follows the music button, not the sound-effects one.
-class CarolPlayer {
-    // sound: the app's SoundService; view: window (timers; injected in tests)
-    constructor(sound, view) {
-        this.sound = sound || null;
-        this.view = view || (typeof window !== 'undefined' ? window : null);
-        this.timer = null;
-        this.out = null;
-        this.startAt = null;       // audio-clock time at which the current pass began
-        this.next = 0;             // index of the next event to schedule
-        this.events = CarolPlayer.events();
-    }
-
-    static get BEAT() { return 0.95; }                 // seconds per beat: a lullaby's pace
-    static get REST() { return 4; }                    // beats of silence before it comes round again
-
-    // One bar per entry: the chord under it, then the tune as [note, beats] pairs.
-    static get SCORE() {
-        const lull = [['G4', 1.5], ['A4', 0.5], ['G4', 1]];
-        const calm = [['A4', 2], ['A4', 1]];
-        const bright = [['C5', 1.5], ['B4', 0.5], ['A4', 1]];
-        return [
-            ['C', lull], ['C', [['E4', 3]]], ['C', lull], ['C', [['E4', 3]]],
-            ['G', [['D5', 2], ['D5', 1]]], ['G', [['B4', 3]]], ['C', [['C5', 2], ['C5', 1]]], ['C', [['G4', 3]]],
-            ['F', calm], ['F', bright], ['C', lull], ['C', [['E4', 3]]],
-            ['F', calm], ['F', bright], ['C', lull], ['C', [['E4', 3]]],
-            ['G', [['D5', 2], ['D5', 1]]], ['G', [['F5', 1.5], ['D5', 0.5], ['B4', 1]]], ['C', [['C5', 3]]], ['C', [['E5', 3]]],
-            ['C', [['C5', 1], ['G4', 1], ['E4', 1]]], ['G', [['G4', 1.5], ['F4', 0.5], ['D4', 1]]], ['C', [['C4', 3]]], ['C', []],
-        ];
-    }
-
-    static get NOTES() {
-        return {
-            C3: 130.81, F3: 174.61, G3: 196.0, A3: 220.0, B3: 246.94, C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23,
-            G4: 392.0, A4: 440.0, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46,
-        };
-    }
-
-    // The score flattened to [{ beat, freq, beats, voice }], in order of time.
-    static events() {
-        const chords = { C: ['C3', 'G3', 'E4'], G: ['G3', 'D4', 'B3'], F: ['F3', 'C4', 'A3'] };
-        const N = CarolPlayer.NOTES;
-        const events = [];
-        CarolPlayer.SCORE.forEach(([chord, tune], bar) => {
-            chords[chord].forEach((note, i) => events.push({ beat: bar * 3 + i, freq: N[note], beats: 3 - i, voice: 'harp' }));
-            let beat = bar * 3;
-            for (const [note, beats] of tune) {
-                events.push({ beat, freq: N[note], beats, voice: 'tune' });
-                beat += beats;
-            }
+        COUNTDOWN_LAND.lamps.forEach(([lx, ly], i) => {
+            const waver = 0.5 + 0.5 * Math.sin(t * (5.3 + i * 1.7) + i * 2.1) * Math.sin(t * (2.2 + i * 0.6) + i);
+            const glow = at.dw * 0.022;
+            ctx.globalAlpha = 0.1 + 0.2 * waver;
+            ctx.drawImage(this.warm, at.x + lx * at.dw - glow / 2, at.y + ly * at.dh - glow * 0.56, glow, glow);
         });
-        return events.sort((a, b) => a.beat - b.beat);
-    }
-
-    static get LENGTH() { return CarolPlayer.SCORE.length * 3 + CarolPlayer.REST; }    // beats in one pass
-
-    isPlaying() {
-        return this.timer !== null;
-    }
-
-    start() {
-        if (this.isPlaying() || !this.sound || !this.view) return;
-        const ctx = this.sound.context();
-        if (!ctx) return;
-        try {
-            this.out = ctx.createGain();
-            this.out.gain.setValueAtTime(0.0001, ctx.currentTime);
-            this.out.gain.linearRampToValueAtTime(1, ctx.currentTime + 2.5);
-            this.out.connect(this.sound.bus());
-        } catch (_) {
-            this.out = null;
-            return;
-        }
-        this.startAt = null;
-        this.next = 0;
-        this.timer = this.view.setInterval(() => this.schedule(), 200);
-        this.schedule();
-    }
-
-    stop() {
-        if (!this.isPlaying()) return;
-        this.view.clearInterval(this.timer);
-        this.timer = null;
-        const out = this.out;
-        this.out = null;
-        try {
-            const now = this.sound.ctx.currentTime;
-            out.gain.cancelScheduledValues(now);
-            out.gain.setValueAtTime(out.gain.value, now);
-            out.gain.linearRampToValueAtTime(0.0001, now + 0.8);
-            this.view.setTimeout(() => { try { out.disconnect(); } catch (_) { } }, 1200);
-        } catch (_) { }
-    }
-
-    // Queues every note due in the next second. Does nothing until the browser lets audio run
-    // (after the first click or key press).
-    schedule() {
-        const ctx = this.sound.context();
-        if (!ctx || ctx.state === 'suspended' || !this.out) return;
-        const beat = CarolPlayer.BEAT;
-        const now = ctx.currentTime;
-        if (this.startAt === null) this.startAt = now + 0.6;
-        try {
-            for (;;) {
-                if (this.next >= this.events.length) {
-                    this.startAt += CarolPlayer.LENGTH * beat;
-                    this.next = 0;
-                }
-                const e = this.events[this.next];
-                const at = this.startAt + e.beat * beat;
-                if (at > now + 1) break;
-                this.next++;
-                if (at < now - 0.05) continue;                      // the tab was asleep: skip what was missed
-                if (e.voice === 'tune') {
-                    this.sound.bell(at, e.freq, { gain: 0.05, dur: e.beats * beat + 1.6, out: this.out });
-                } else {
-                    this.sound.tone(at, { freq: e.freq, dur: e.beats * beat + 1.2, gain: 0.02, attack: 0.03, out: this.out });
-                }
-            }
-        } catch (_) { }
+        ctx.restore();
     }
 }
 
@@ -843,10 +910,9 @@ class CountdownUI {
     // options: root (the #countdownScreen element), openers (buttons that open it and show the
     // "N sleeps" teaser and a small running clock), sound (the app's SoundService), now
     // (() => Date), onOpen (called when opened), onSnowLevel (told how hard it should be snowing
-    // on the gift picker behind; this screen itself has no snow), music ({ isOn(), toggle(),
-    // hold(on) }: the page's music setting — the carol follows it, and the page's own music
-    // is held while this screen is open), onShare (called when the link is copied), view
-    // (window; injected in tests).
+    // on the gift picker behind; this screen itself has no snow), music ({ isOn(), toggle() }:
+    // the page's own music, which plays on here; the ♪ button is its switch), onShare (called
+    // when the link is copied), view (window; injected in tests).
     constructor(options) {
         this.root = options.root;
         this.openers = options.openers || [];
@@ -865,6 +931,10 @@ class CountdownUI {
         this.wakeLock = null;
         this.returnFocus = null;
         this.flipTurn = 0;
+        this.viewDay = null;       // a door of the Advent calendar being looked at (1-25), or null for today
+        this.calendarKey = '';
+        this.drag = null;
+        this.installPrompt = null;
 
         const find = id => this.root.querySelector(`#${id}`);
         this.clock = find('countdownClock');
@@ -877,27 +947,46 @@ class CountdownUI {
         this.verse = find('countdownVerse');
         this.musicBtn = find('countdownMusic');
         this.shareBtn = find('countdownShare');
-        this.carol = new CarolPlayer(this.sound && typeof this.sound.context === 'function' ? this.sound : null, this.view);
+        this.eyebrow = find('countdownEyebrow');
+        this.calendar = find('countdownCalendar');
+        this.viewing = find('countdownViewing');
+        this.viewingText = find('countdownViewingText');
+        this.todayBtn = find('countdownToday');
+        this.layoutBtn = find('countdownLayout');
+        this.installBtn = find('countdownInstall');
+        this.doors = [];
         this.scene = new CountdownScene(find('countdownSky'));
         this.scene.onReady = () => { if (this.isOpen() && this.stillScene()) this.scene.draw(30); };
         this.scene.drift = !this.stillScene();
 
         this.units = {};
         this.buildClock();
+        this.buildCalendar();
 
         this.openers.forEach(btn => btn.addEventListener('click', () => this.open()));
         if (this.closeBtn) this.closeBtn.addEventListener('click', () => this.close());
         if (this.fullBtn) this.fullBtn.addEventListener('click', () => this.toggleFullscreen());
         if (this.musicBtn) this.musicBtn.addEventListener('click', () => this.toggleMusic());
         if (this.shareBtn) this.shareBtn.addEventListener('click', () => this.share());
+        if (this.todayBtn) this.todayBtn.addEventListener('click', () => this.showDay(null));
+        if (this.layoutBtn) this.layoutBtn.addEventListener('click', () => this.togglePictureMode());
+        if (this.installBtn) this.installBtn.addEventListener('click', () => this.install());
         this.root.addEventListener('keydown', e => {
             if (e.key === 'Escape') this.close();
             if (e.key === 'f' || e.key === 'F') this.toggleFullscreen();
+            if (e.key === 'p' || e.key === 'P') this.togglePictureMode();
         });
+        this.watchDrag();
         ['pointermove', 'pointerdown', 'keydown'].forEach(type => this.root.addEventListener(type, () => this.wake()));
         if (this.view) {
             this.view.addEventListener('resize', () => this.fit());
             this.view.addEventListener('hashchange', () => this.followHash());
+            // Browsers that can install the page as an app say so; the button appears then.
+            this.view.addEventListener('beforeinstallprompt', e => {
+                e.preventDefault();
+                this.installPrompt = e;
+                if (this.installBtn) this.installBtn.hidden = false;
+            });
         }
 
         this.updateTeaser();
@@ -909,18 +998,22 @@ class CountdownUI {
     // The real clock — or a preview clock:
     //   #countdown=finale   starts 20 seconds before Christmas, so the final countdown and
     //                       Christmas Day can be seen any day
-    //   #countdown=dec19    shows the screen as it will be on that day of December (1-25),
-    //                       at the present time of day
+    //   #countdown=dec19    shows the screen as it will be on that day of December (1-31) or,
+    //   #countdown=jan6     of the January after (1-6), at the present time of day
     static clockFor(hash, realNow = () => new Date()) {
         const text = String(hash || '');
         const started = realNow();
         let offset = 0;
-        const day = /^#countdown=dec-?(\d{1,2})\b/i.exec(text);
+        const day = /^#countdown=(dec|jan)-?(\d{1,2})\b/i.exec(text);
+        const january = Boolean(day) && day[1].toLowerCase() === 'jan';
+        const date = day ? Number(day[2]) : 0;
         if (/^#countdown=finale\b/.test(text)) {
             offset = ChristmasCountdown.at(started).target.getTime() - 20000 - started.getTime();
-        } else if (day && Number(day[1]) >= 1 && Number(day[1]) <= 25) {
+        } else if (day && date >= 1 && date <= (january ? 6 : 31)) {
             const then = new Date(started.getTime());
-            then.setMonth(11, Number(day[1]));
+            // The January meant is the one that follows this Christmas.
+            if (january) then.setFullYear(started.getFullYear() + (started.getMonth() === 0 ? 0 : 1), 0, date);
+            else then.setMonth(11, date);
             offset = then.getTime() - started.getTime();
         } else {
             return realNow;
@@ -961,6 +1054,146 @@ class CountdownUI {
         };
     }
 
+    // The Advent calendar: twenty-five doors along the foot of the screen. A door opens on its
+    // day of December and stays open until Epiphany; behind it are that day's verse and the
+    // scene as it stood.
+    buildCalendar() {
+        if (!this.calendar) return;
+        this.calendar.replaceChildren();
+        this.doors = [];
+        for (let day = 1; day <= 25; day++) {
+            const door = document.createElement('button');
+            door.type = 'button';
+            door.className = 'cd-door';
+            door.dataset.day = String(day);
+            door.textContent = String(day);
+            door.addEventListener('click', () => this.pickDoor(day));
+            this.calendar.append(door);
+            this.doors.push(door);
+        }
+    }
+
+    // How many doors are open on `now`'s date, and which one is today's (0 = none).
+    static doorsOn(now) {
+        const season = ChristmasCountdown.season(now);
+        if (season.name === 'advent') return { open: season.day, today: season.day, shown: true };
+        if (season.name) return { open: 25, today: season.name === 'christmas' ? 25 : 0, shown: true };
+        return { open: 0, today: 0, shown: now.getMonth() === 10 };             // in November it waits, all shut
+    }
+
+    renderCalendar(now) {
+        if (!this.calendar) return;
+        const { open, today, shown } = CountdownUI.doorsOn(now);
+        const key = `${open}/${today}/${shown}/${this.viewDay}`;
+        if (key === this.calendarKey) return;
+        const first = this.calendarKey === '';
+        this.calendarKey = key;
+        this.calendar.hidden = !shown;
+        this.doors.forEach((door, i) => {
+            const day = i + 1;
+            const isOpen = day <= open;
+            const looking = this.viewDay === day || (this.viewDay === null && day === today);
+            door.classList.toggle('open', isOpen);
+            door.classList.toggle('today', day === today);
+            door.classList.toggle('looking', looking);
+            door.setAttribute('aria-disabled', String(!isOpen));
+            door.setAttribute('aria-pressed', String(looking));
+            door.setAttribute('aria-label', isOpen ? `${day} December${day === today ? ', today' : ''}` : `${day} December, not open yet`);
+            door.title = isOpen ? `${day} December` : `Opens on ${day} December`;
+        });
+        // On a narrow screen the row scrolls: start it on today's door.
+        const focus = this.doors[(this.viewDay || today || 1) - 1];
+        if (first && focus && typeof focus.scrollIntoView === 'function') {
+            try { focus.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (_) { }
+        }
+    }
+
+    pickDoor(day) {
+        const { open, today } = CountdownUI.doorsOn(this.now());
+        const door = this.doors[day - 1];
+        if (day > open) {                                   // still shut: it rattles and stays shut
+            if (door) {
+                door.classList.remove('rattle');
+                void door.offsetWidth;
+                door.classList.add('rattle');
+            }
+            return;
+        }
+        if (this.sound) this.sound.play('chime');
+        this.showDay(day === today || day === this.viewDay ? null : day);
+    }
+
+    // Looks behind a door (a day of December), or back at today with null.
+    showDay(day) {
+        this.viewDay = day;
+        this.lastKey = '';
+        this.tick(true);
+        // Turn to where that day's story is: out in the fields, or at the manger.
+        const story = ChristmasCountdown.story(this.storyDate());
+        if (day !== null) this.scene.lookTo(story.shepherds === 'manger' ? 0 : 1, 14);
+        else this.scene.lookTo(0, 1);
+        if (this.stillScene()) this.scene.draw(30);
+    }
+
+    // The date whose story is on the screen: today's, or the calendar door being looked at.
+    storyDate() {
+        const now = this.now();
+        if (this.viewDay === null) return now;
+        // In January the doors belong to the December just gone.
+        return new Date(now.getFullYear() - (now.getMonth() === 0 ? 1 : 0), 11, this.viewDay, now.getHours(), now.getMinutes());
+    }
+
+    // Picture mode: the clock steps back into a corner and the scene has the screen (P).
+    togglePictureMode() {
+        const on = this.root.classList.toggle('picture-mode');
+        if (this.layoutBtn) {
+            this.layoutBtn.setAttribute('aria-pressed', String(on));
+            this.layoutBtn.title = on ? 'Show the big clock (P)' : 'Picture mode: small clock (P)';
+        }
+    }
+
+    // Offers to add the page to the home screen, where the browser lets a page ask.
+    install() {
+        if (!this.installPrompt) return;
+        try {
+            this.installPrompt.prompt();
+        } catch (_) { }
+        this.installPrompt = null;
+        if (this.installBtn) this.installBtn.hidden = true;
+    }
+
+    // While this screen is open the page installs as "Christmas Countdown", opening here.
+    setAppIdentity(countdown) {
+        const set = (selector, attr, value) => {
+            const node = document.querySelector(selector);
+            if (!node) return;
+            if (!node.dataset.home) node.dataset.home = node.getAttribute(attr) || '';
+            node.setAttribute(attr, countdown ? value : node.dataset.home);
+        };
+        set('link[rel="manifest"]', 'href', 'countdown.webmanifest');
+        set('link[rel="apple-touch-icon"]', 'href', 'assets/icon-countdown-192.png');
+        set('meta[name="apple-mobile-web-app-title"]', 'content', 'Christmas');
+    }
+
+    // Dragging the picture sideways turns the view between the shelter and the fields, where
+    // the screen is too narrow to show both.
+    watchDrag() {
+        const end = () => { this.drag = null; this.root.classList.remove('dragging'); };
+        this.root.addEventListener('pointerdown', e => {
+            // Not from a button or the calendar; and only where there is somewhere to turn to.
+            if (!this.scene.canLook() || (e.target && e.target.closest && e.target.closest('button, nav'))) return;
+            this.drag = { x: e.clientX, look: this.scene.look };
+            this.root.classList.add('dragging');
+        });
+        this.root.addEventListener('pointermove', e => {
+            if (!this.drag) return;
+            const span = this.scene.at.dw * (COUNTDOWN_LAND.roof[0] - COUNTDOWN_LAND.field);
+            this.scene.lookTo(this.drag.look + (e.clientX - this.drag.x) / span);
+            if (this.stillScene()) this.scene.draw(30);
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(type => this.root.addEventListener(type, end));
+    }
+
     isOpen() {
         return !this.root.classList.contains('hidden');
     }
@@ -982,19 +1215,15 @@ class CountdownUI {
         this.wake();
         if (this.closeBtn) this.closeBtn.focus();
         if (this.sound) this.sound.play('chime');
-        if (this.music) {
-            this.music.hold(true);
-            if (this.music.isOn()) this.carol.start();
-        }
+        this.setAppIdentity(true);
         this.renderMusic();
         this.onOpen();
     }
 
-    // The 🎵 button here is the page's music setting: on, the carol plays.
+    // The ♪ button here is the page's own music switch: the same music plays on this screen.
     toggleMusic() {
         if (!this.music) return;
-        if (this.music.toggle()) this.carol.start();
-        else this.carol.stop();
+        this.music.toggle();
         this.renderMusic();
     }
 
@@ -1003,7 +1232,7 @@ class CountdownUI {
         const on = Boolean(this.music && this.music.isOn());
         this.musicBtn.hidden = !this.music;
         this.musicBtn.setAttribute('aria-pressed', String(on));
-        this.musicBtn.setAttribute('aria-label', on ? 'Carol playing — click to turn the music off' : 'Music off — click to hear the carol');
+        this.musicBtn.setAttribute('aria-label', on ? 'Music playing — click to turn it off' : 'Music off — click to turn it on');
         this.musicBtn.title = on ? 'Music on' : 'Music off';
         this.musicBtn.classList.toggle('muted', !on);
     }
@@ -1048,8 +1277,8 @@ class CountdownUI {
         }
         this.timer = null;
         this.frame = null;
-        this.carol.stop();
-        if (this.music) this.music.hold(false);
+        this.viewDay = null;
+        this.setAppIdentity(false);
         this.keepAwake(false);
         if (document.fullscreenElement && document.exitFullscreen) {
             Promise.resolve(document.exitFullscreen()).catch(() => { });
@@ -1066,7 +1295,7 @@ class CountdownUI {
         } catch (_) { }
     }
 
-    // Controls and the mouse pointer fade away after a few still seconds.
+    // Controls, the calendar and the mouse pointer fade away after a few still seconds.
     wake() {
         this.root.classList.remove('idle');
         if (!this.view) return;
@@ -1150,17 +1379,33 @@ class CountdownUI {
     }
 
     render(state) {
-        const finalTen = !state.christmas && state.totalSeconds <= 10;
+        const now = this.now();
+        const today = ChristmasCountdown.season(now);
+        const after = today.name === 'twelve' || today.name === 'epiphany';     // the twelve days: no clock
+        const looking = this.viewDay !== null;
+        const finalTen = !state.christmas && !after && state.totalSeconds <= 10;
+        const glory = state.christmas && !looking;
         this.root.classList.toggle('is-christmas', state.christmas);
+        this.root.classList.toggle('is-after', after);
         this.root.classList.toggle('final-ten', finalTen);
-        this.root.classList.toggle('final-minute', !state.christmas && state.totalSeconds <= 60);
-        this.scene.setGlory(state.christmas);
-        const story = ChristmasCountdown.story(this.now());
+        this.root.classList.toggle('final-minute', !state.christmas && !after && state.totalSeconds <= 60);
+        this.scene.setGlory(glory);
+        this.scene.setSky(ChristmasCountdown.sky(now));
+        const story = ChristmasCountdown.story(this.storyDate());
         this.scene.setStory(story);
+        this.renderCalendar(now);
+        if (this.viewing) {
+            this.viewing.hidden = !looking;
+            if (looking && this.viewingText) this.viewingText.textContent = `${this.viewDay} December`;
+        }
 
-        if (this.title) this.title.textContent = state.christmas ? 'Merry Christmas!' : 'Christmas is coming';
+        if (this.eyebrow) this.eyebrow.textContent = after ? 'The twelve days of Christmas' : 'Counting down to Christmas';
+        if (this.title) {
+            this.title.textContent = state.christmas ? 'Merry Christmas!' : after ? 'Merry Christmas' : 'Christmas is coming';
+        }
         if (this.sleeps) {
-            this.sleeps.textContent = state.christmas ? 'Joy to the world, the Lord is come' : ChristmasCountdown.sleepsLine(state);
+            this.sleeps.textContent = state.christmas ? 'Joy to the world, the Lord is come'
+                : after ? ChristmasCountdown.seasonLine(today) : ChristmasCountdown.sleepsLine(state);
         }
         if (this.verse) {
             const text = `“${story.verse.text}” — ${story.verse.ref}`;
@@ -1168,7 +1413,8 @@ class CountdownUI {
             this.verse.classList.toggle('long', story.verse.text.length > 150);
         }
         if (this.date) {
-            this.date.textContent = state.target.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            this.date.textContent = after ? ChristmasCountdown.magiLine(today)
+                : state.target.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
         }
         if (this.clock) this.clock.setAttribute('aria-label', ChristmasCountdown.spoken(state));
 
@@ -1226,9 +1472,13 @@ class CountdownUI {
         if (this.isOpen()) return;
         const state = ChristmasCountdown.at(this.now());
         this.onSnowLevel(ChristmasCountdown.snowLevel(state));
+        const season = ChristmasCountdown.season(this.now());
         let text = 'Merry Christmas!';
         let clock = '';
-        if (!state.christmas) {
+        if (season.name === 'twelve' || season.name === 'epiphany') {
+            text = ChristmasCountdown.seasonLine(season);
+            clock = ChristmasCountdown.magiLine(season);
+        } else if (!state.christmas) {
             text = state.sleeps <= 0 ? 'Christmas is tonight' : `${state.sleeps} ${state.sleeps === 1 ? 'sleep' : 'sleeps'} until Christmas`;
             const two = n => String(n).padStart(2, '0');
             clock = `${state.days}d ${two(state.hours)}h ${two(state.minutes)}m ${two(state.seconds)}s`;
@@ -1243,5 +1493,5 @@ class CountdownUI {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { ChristmasCountdown, CountdownScene, CarolPlayer, CountdownUI, COUNTDOWN_LAND };
+    module.exports = { ChristmasCountdown, CountdownScene, CountdownUI, COUNTDOWN_LAND };
 }

@@ -30,7 +30,7 @@ const out = name => path.join(__dirname, 'build', name);
         const scene = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 2 });
         await scene.emulateMedia({ reducedMotion: 'reduce' });         // a still picture: no drift, no flip
         await scene.goto(`${base}#countdown=dec22`);
-        await scene.addStyleTag({ content: '.countdown-controls, .countdown-clock, .countdown-when, .countdown-verse { display: none !important; } .countdown-content { padding-top: 90px !important; }' });
+        await scene.addStyleTag({ content: '.countdown-controls, .countdown-clock, .countdown-when, .countdown-verse, .countdown-calendar, .countdown-viewing { display: none !important; } .countdown-content { padding-top: 90px !important; }' });
         await scene.waitForTimeout(2500);
         await scene.screenshot({ path: out('share-countdown.png') });
 

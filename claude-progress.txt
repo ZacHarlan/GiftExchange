@@ -278,3 +278,23 @@ Zac saw the pictures: "the hero on the home page is weird. i'd rather have the o
   on the ground; the shelter was too tall (eaves 2.75 m). art/countdown.py: ROOF 2.15, walls
   1.7-1.95, manger 10 cm lower, floor straw shorter. Base + six stages re-rendered; patch boxes
   unchanged; COUNTDOWN_LAND roof/manger anchors updated; share-countdown.jpg and strip retaken.
+
+=== 2026-11-28 (evening) — countdown, second round (branch feat/countdown-alive) ===
+Zac asked what else would make the countdown better, then: "do them all"; and mid-way: "just use the
+music from the landing page for now".
+DONE (feature_list: countdown-alive; 330 unit/arch, 42 e2e, guardrails 57, sweep clean):
+- Narrow screens: view travels shelter <-> fields by itself; drag to look. (Chosen over a tall
+  re-render: everything would have been specks on a phone.)
+- Two-layer picture with parallax sway (post.py near_mask / fill_behind from the depth render; the
+  depth PNG is sRGB-encoded and its sky is transparent — both bit me), wavering lamps, village windows.
+- Advent calendar (doors; viewDay), picture mode (P), twelve days + Epiphany (Magi at the manger:
+  new figures Melchior/Caspar/Balthasar, stage magi-manger), sky by the hour, Add to Home Screen
+  + offline (sw.js, two manifests, icons), painted brows and lips.
+- Music: CarolPlayer and MusicService.hold removed; the page's music plays on the countdown.
+OWNER SHOULD KNOW: sw.js is a service worker (sees all requests). New rule offline-worker-contained
+holds it to a same-origin GET pass-through; no-network-calls wording updated. Flag before merge.
+NOT VERIFIED: install on a real phone (iOS/Android), offline on the live site (sw is off on
+localhost unless ?sw=1), sound by ear.
+GOTCHAS: do not edit art/render.sh while it is running (bash re-reads it). Blender can crash at
+start-up compiling Metal kernels when launched in the background; just run it again.
+NEXT: send pictures; merge only on Zac's go-ahead; then check the live site and that sw.js registers.

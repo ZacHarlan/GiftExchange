@@ -19,10 +19,12 @@ const MIME = {
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
     '.ico': 'image/x-icon',
+    '.webmanifest': 'application/manifest+json',
 };
 // Only app files are servable — never tests, configs, art sources, or node_modules.
-const SERVABLE = new Set(['index.html', 'countdown.html', 'script.js', 'bad-santa.js', 'countdown.js', 'countdown-link.js', 'style.css']);
-const ASSET = /^assets\/[a-z0-9-]+\.(webp|mp3|jpg)$/;
+const SERVABLE = new Set(['index.html', 'countdown.html', 'script.js', 'bad-santa.js', 'countdown.js', 'countdown-link.js', 'style.css',
+    'sw.js', 'manifest.webmanifest', 'countdown.webmanifest']);
+const ASSET = /^assets\/[a-z0-9-]+\.(webp|mp3|jpg|png)$/;
 
 function resolveRequest(urlPath) {
     const clean = decodeURIComponent(urlPath.split('?')[0]);
