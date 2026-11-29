@@ -42,10 +42,12 @@ test.describe('Countdown to Hanukkah', () => {
             const c = document.getElementById('hanukkahSky');
             const ctx = c.getContext('2d');
             const sum = (x, y) => { const d = ctx.getImageData(Math.round(x * c.width), Math.round(y * c.height), 4, 4).data; return d[0] + d[1] + d[2]; };
-            return { flame: sum(0.5, 0.36), corner: sum(0.02, 0.05) };
+            return { flame: sum(0.5, 0.383), corner: sum(0.02, 0.05), wax: sum(0.5, 0.43), blue: (() => { const d = ctx.getImageData(Math.round(0.5 * c.width) - 1, Math.round(0.3985 * c.height), 3, 3).data; return [d[0], d[2]]; })() };
         });
         expect(lit.flame).toBeGreaterThan(450);
         expect(lit.corner).toBeLessThan(120);
+        // A candle flame, not a blob: pale gold in its body, and blue at its foot about the wick.
+        expect(lit.blue[1]).toBeGreaterThan(lit.blue[0] * 0.8);
     });
 
     test('on the eighth night every candle burns and there is no clock', async ({ page }) => {
@@ -65,7 +67,7 @@ test.describe('Countdown to Hanukkah', () => {
             expect(box.x + box.width, id).toBeLessThanOrEqual(390);
         }
         const detail = await page.locator('#hanukkahDetail').boundingBox();
-        const shamash = await page.evaluate(() => 844 - (975 / (16 / 9)) * (1 - 0.3819));
+        const shamash = await page.evaluate(() => 844 - (975 / (16 / 9)) * (1 - 0.3967));
         expect(detail.y + detail.height).toBeLessThan(shamash - 40);
     });
 });
