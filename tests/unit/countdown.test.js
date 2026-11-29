@@ -356,7 +356,7 @@ describe('CountdownScene', () => {
     test('on a wide screen the picture covers it and the star hangs high over the shelter', () => {
         const at = CountdownScene.place(1600, 900);
         expect(at).toMatchObject({ x: 0, y: 0, dw: 1600, dh: 900 });
-        expect(at.roof.x).toBeCloseTo(0.705 * 1600, 0);
+        expect(at.roof.x).toBeCloseTo(0.7056 * 1600, 0);
         expect(at.star.x).toBe(at.roof.x);                  // directly above the shelter
         expect(at.star.y).toBeLessThan(at.roof.y - 200);
         expect(at.star.y).toBeGreaterThan(900 * 0.12);      // never lost off the top

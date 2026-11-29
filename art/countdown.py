@@ -284,6 +284,13 @@ def natural_height(x, y):
 FIRE_LEVEL = natural_height(FIRE.x, FIRE.y) + 0.7
 
 
+def floor_height(x, y):
+    """What is underfoot at (x, y): the ground, or the trodden floor of the shelter where that
+    is higher (see shelter(): a low mound of earth)."""
+    inside = 1 - (x / (5.3 / 2 + 0.3)) ** 2 - ((y - 0.75) / 2.1) ** 2
+    return max(ground_height(x, y), -0.02 + 0.05 * math.sqrt(inside) if inside > 0 else -1.0)
+
+
 def terrain(mats):
     nx, ny = 360, 320
     verts, faces = [], []
@@ -1081,9 +1088,10 @@ def land():
     # --- The shelter and everyone in it -------------------------------------
     shelter(mats, rng)
     crib = group(manger(mats, rng), (0.1, 0.55, 0.0), yaw=4)
-    for name, (loc, yaw) in {"Mary": ((-0.82, 0.78, 0.03), 58),         # kneeling at the child's head
-                             "Joseph": ((0.92, 1.28, 0.03), -26)}.items():   # standing behind, watching over them
-        cast[name].location = loc
+    # Everyone rests on the floor, pressed a little into its straw: nobody may hover.
+    for name, (loc, yaw) in {"Mary": ((-0.82, 0.78), 58),               # kneeling at the child's head
+                             "Joseph": ((0.92, 1.28), -26)}.items():    # standing behind, watching over them
+        cast[name].location = (*loc, floor_height(*loc) - 0.012)
         cast[name].rotation_euler = (0, 0, deg(yaw))
     # Lamps: one on a stone by the manger, one on a ledge of the wall; and the gentle light
     # painters have always let fall from the child.
@@ -1099,13 +1107,14 @@ def land():
     look_at(ember, (0.2, 0.3, 0.8))
     assign(cube("Ledge", (0.34, 0.4, 0.09), (2.3, 1.55, 1.22), bevel=0.03), mats["limestone"])
     oil_lamp(mats, (2.24, 1.55, 1.27), 170)
-    oil_lamp(mats, (-2.2, 1.9, 1.02), 120)         # a third, set on the hay-side wall
+    assign(cube("Ledge", (0.46, 0.4, 0.09), (-2.29, 1.9, 0.975), bevel=0.03), mats["limestone"])
+    oil_lamp(mats, (-2.2, 1.9, 1.02), 120)         # a third, on a stone standing out from the hay-side wall
     point_light("MangerLight", (0.05, 0.2, 1.05), 11, (1.0, 0.84, 0.62), radius=0.1)
 
     # Sheep come in with the shepherds: a lamb near the manger, two ewes at the edge.
     fold = []
     for kind, loc, yaw in ((dict(lamb=True), (0.55, -1.5, 0.0), 118),
-                           (dict(), (-3.15, -1.0, 0.0), 14),
+                           (dict(), (-3.9, -1.35, 0.0), 24),               # clear of the post: her head must not meet it
                            (dict(lying=True), (3.2, -1.45, 0.0), 162)):
         root = animals.sheep(rng, **kind)
         root.location = loc
@@ -1210,8 +1219,8 @@ def land():
             c.rotation_euler = (0, 0, deg(8))
         return caravan
 
-    def stand(name, x, y, yaw, sink=0.0):
-        cast[name].location = (x, y, ground_height(x, y) + 0.02 - sink)
+    def stand(name, x, y, yaw, lift=0.005):
+        cast[name].location = (x, y, floor_height(x, y) + lift)
         cast[name].rotation_euler = (0, 0, yaw)
         return cast[name]
 
@@ -1234,14 +1243,14 @@ def land():
             stand("YouthWalk", *ROAD[1], facing(*ROAD[1], ROAD[1][0] + 10, ROAD[1][1] - 4.5)),
             stand("Elder", *ROAD[2], facing(*ROAD[2], ROAD[2][0] + 10, ROAD[2][1] - 2.5))],
         "shepherds-manger": lambda: [
-            stand("Shepherd", -1.5, -0.42, deg(124)),                  # on his knees, hands together
-            stand("Youth", 1.42, -0.5, deg(-128)),                     # the boy
-            stand("Elder", 2.0, 0.62, deg(-74))],                      # the old man on his staff
+            stand("Shepherd", -1.5, -0.42, deg(124), lift=-0.012),                  # on his knees, hands together
+            stand("Youth", 1.42, -0.5, deg(-128), lift=-0.012),                     # the boy
+            stand("Elder", 2.0, 0.62, deg(-74), lift=-0.012)],                      # the old man on his staff
         # Epiphany: "they saw the young child with Mary his mother, and fell down, and worshipped him".
         "magi-manger": lambda: [
-            stand("Balthasar", -1.5, -0.42, deg(124)),                 # bowed low, the myrrh set down before him
-            stand("Melchior", 1.42, -0.5, deg(-128)),                  # kneeling, holding out the gold
-            stand("Caspar", 2.0, 0.62, deg(-74))],                     # standing with the frankincense
+            stand("Balthasar", -1.5, -0.42, deg(124), lift=-0.012),                 # bowed low, the myrrh set down before him
+            stand("Melchior", 1.42, -0.5, deg(-128), lift=-0.012),                  # kneeling, holding out the gold
+            stand("Caspar", 2.0, 0.62, deg(-74), lift=-0.012)],                     # standing with the frankincense
         "magi-far": lambda: caravan_at(*MAGI["far"]),
         "magi-mid": lambda: caravan_at(*MAGI["mid"]),
         "magi-near": lambda: caravan_at(*MAGI["near"]),
@@ -1264,8 +1273,13 @@ def land():
         for a_ in actors:
             show(a_, False)
         for name in combo.split("+"):
-            for a_ in stages[name]():
+            for a_ in (stages[name]() if name != "base" else []):
                 show(a_, True)
+        if os.environ.get("ART_BORDER"):               # "x0,y0,x1,y1" as fractions from the top left: just that part
+            x0, y0, x1, y1 = (float(v) for v in os.environ["ART_BORDER"].split(","))
+            s.render.use_border = s.render.use_crop_to_border = True
+            s.render.border_min_x, s.render.border_max_x = x0, x1
+            s.render.border_min_y, s.render.border_max_y = 1 - y1, 1 - y0
         render(os.path.join(OUT, f"countdown-preview-{n}.png"))
     if os.environ.get("ART_PREVIEW"):
         return

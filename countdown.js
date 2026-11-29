@@ -245,26 +245,26 @@ const COUNTDOWN_LAND = {
     src: 'assets/countdown-land.webp',
     near: 'assets/countdown-near.webp',
     aspect: 16 / 9,
-    roof: [0.7050, 0.4811],
+    roof: [0.7056, 0.4811],
     manger: [0.7142, 0.7259],
     fire: [0.2133, 0.6610],
     field: 0.34,
     lamps: [[0.6525, 0.7838], [0.8486, 0.6470], [0.5863, 0.6710]],
     windows: [[0.032, 0.525], [0.18, 0.468], [0.295, 0.515], [0.325, 0.452], [0.345, 0.532], [0.415, 0.455], [0.455, 0.5]],
     patches: {
-        'shepherds-field': { src: 'assets/countdown-shepherds-field.webp', box: [0.1445, 0.5951, 0.2793, 0.7271] },
-        'shepherds-road': { src: 'assets/countdown-shepherds-road.webp', box: [0.2469, 0.5424, 0.4762, 0.7528] },
-        'shepherds-manger': { src: 'assets/countdown-shepherds-manger.webp', box: [0.5355, 0.5563, 0.8918, 0.8431], near: true },
+        'shepherds-field': { src: 'assets/countdown-shepherds-field.webp', box: [0.1449, 0.5951, 0.2793, 0.7285] },
+        'shepherds-road': { src: 'assets/countdown-shepherds-road.webp', box: [0.2473, 0.5437, 0.4746, 0.7542] },
+        'shepherds-manger': { src: 'assets/countdown-shepherds-manger.webp', box: [0.5367, 0.5590, 0.8914, 0.8493], near: true },
         'magi-far': { src: 'assets/countdown-magi-far.webp', box: [0.3832, 0.4799, 0.5652, 0.6403] },
         'magi-mid': { src: 'assets/countdown-magi-mid.webp', box: [0.3324, 0.5361, 0.5449, 0.6979] },
         'magi-near': { src: 'assets/countdown-magi-near.webp', box: [0.3063, 0.5618, 0.5359, 0.7368] },
-        'magi-manger': { src: 'assets/countdown-magi-manger.webp', box: [0.5355, 0.5535, 0.8922, 0.8431], near: true },
+        'magi-manger': { src: 'assets/countdown-magi-manger.webp', box: [0.5320, 0.5507, 0.8902, 0.8493], near: true },
     },
     // The living loop: a short silent film of the shelter in which Mary, Joseph, the child and
     // the sheep stir (art/countdown.py, ART_ALIVE), laid over that part of the near layer
     // through a soft-edged mask. One film for each state of the shelter.
     alive: {
-        box: [0.4434, 0.5632, 0.9996, 0.8604],
+        box: [0.3883, 0.5451, 1.0000, 0.8590],
         mask: 'assets/countdown-alive-mask.webp',
         films: {
             base: 'assets/countdown-alive.mp4',
