@@ -356,4 +356,50 @@ test.describe('Countdown to Christmas', () => {
         expect(painted).toBeGreaterThan(1000);                    // the picture too
         await context.close();
     });
+
+    test('the shepherds’ watch fire burns: a small warm fire, alive, no taller than a man’s knee', async ({ page }) => {
+        await page.setViewportSize({ width: 1600, height: 900 });
+        await page.goto('/#countdown=dec10');
+        await expect(page.locator('#countdownScreen')).toBeVisible();
+        await page.waitForTimeout(2500);
+        // The picture drifts a little, so the fire is looked for near where it should be: the
+        // brightest warm point there, the light a little above it, and a mark of how it looks now.
+        const look = () => page.evaluate(([fx, fy]) => {
+            const c = document.getElementById('countdownSky');
+            const k = c.width / c.clientWidth;
+            const w = Math.round(120 * k), h = Math.round(80 * k);
+            const x0 = Math.round(fx * c.width - w / 2), y0 = Math.round(fy * c.height - h / 2);
+            const d = c.getContext('2d').getImageData(x0, y0, w, h).data;
+            const at = (x, y) => { const i = (y * w + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+            let best = { red: 0, x: 0, y: 0 };
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+                const [r, , b] = at(x, y);
+                if (r > best.red && r > b * 1.6) best = { red: r, x, y };
+            }
+            // How far up from the heart of the fire anything flame-bright reaches.
+            let top = best.y;
+            for (let y = best.y; y >= 0; y--) {
+                let lit = false;
+                for (let x = Math.max(0, best.x - Math.round(10 * k)); x < Math.min(w, best.x + Math.round(10 * k)); x++) {
+                    const [r, g, b] = at(x, y);
+                    if (r > 200 && g > 90 && r > b * 1.8) lit = true;
+                }
+                if (lit) top = y;
+            }
+            let mark = 0;
+            for (let y = Math.max(0, best.y - 12); y < Math.min(h, best.y + 4); y++) for (let x = Math.max(0, best.x - 8); x < Math.min(w, best.x + 8); x++) mark = (mark * 31 + at(x, y)[0]) % 1000003;
+            return { red: best.red, height: (best.y - top) / k, mark };
+        }, [0.2133, 0.661]);
+        const fire = await look();
+        expect(fire.red).toBeGreaterThan(220);                       // bright and warm
+        // On this screen a man by the fire stands about 45 pixels tall: the flames stay well under half of that.
+        expect(fire.height).toBeLessThan(20);
+        // It moves: it does not look the same from one moment to the next.
+        const seen = new Set([fire.mark]);
+        for (let i = 0; i < 6; i++) {
+            await page.waitForTimeout(180);
+            seen.add((await look()).mark);
+        }
+        expect(seen.size).toBeGreaterThan(2);
+    });
 });

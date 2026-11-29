@@ -16,13 +16,20 @@ test.describe('Background music', () => {
     });
 
     test('the countdown plays Silent Night, and the page music comes back on leaving it', async ({ page }) => {
+        // Every player the page makes is noted. (Watching the network is not enough: a browser
+        // may play a file it already holds without asking for it again.)
+        await page.addInitScript(() => {
+            const Real = window.Audio;
+            window.madeAudio = [];
+            window.Audio = function (src) { window.madeAudio.push(src); return new Real(src); };
+        });
         await page.goto('/');
         const carol = page.waitForRequest(/assets\/music-silent-night\.mp3/);
         await page.click('#countdownBtn');
         const reply = await (await carol).response();
         expect(reply.status()).toBeLessThan(400);
-        const back = page.waitForRequest(/assets\/music-christmas\.mp3/);
+        await expect.poll(() => page.evaluate(() => window.madeAudio.at(-1))).toBe('assets/music-silent-night.mp3');
         await page.click('#countdownClose');
-        await back;
+        await expect.poll(() => page.evaluate(() => window.madeAudio.at(-1))).toBe('assets/music-christmas.mp3');
     });
 });

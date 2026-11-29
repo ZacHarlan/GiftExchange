@@ -210,6 +210,67 @@ def sprite(frames, name, size):
     print(f"[post] {name}  {len(frames)} frames of {size}px  {os.path.getsize(path) // 1024} KB")
 
 
+def alive_frames():
+    """The living loop of the shelter (art/countdown.py, ART_ALIVE): each rendered frame is set
+    into the still picture, finished exactly like it and cut out again; in-between frames are
+    blended so the loop runs at 20 a second; art/film.py then makes each state's film from
+    art/build/alive-film/<state>/. Also writes the film's soft-edged mask and prints its box
+    for COUNTDOWN_LAND.alive in countdown.js."""
+    raw = load("countdown-land.png")
+    depth = load("countdown-depth.png").resize(raw.size, Image.BILINEAR)
+    meta = json.load(open(os.path.join(BUILD, "countdown-alive.json")))
+    W, H = 2560, 1440
+    k = W / raw.width
+    fx0, fy0, fx1, fy1 = meta["box"]
+    # The part of the raw picture the frames cover, and a margin so the glow has room.
+    bx, by = round(fx0 * raw.width), round(fy0 * raw.height)
+    pad = 48
+    steps = 4                                               # 5 rendered frames a second -> 20 shown
+    made = {}
+    for state in ("base", "shepherds-manger", "magi-manger"):
+        names = [f"alive/{state}-{i:03d}.png" for i in range(meta["frames"])]
+        if not exists(*names):
+            continue
+        out_dir = os.path.join(BUILD, "alive-film", state)
+        os.makedirs(out_dir, exist_ok=True)
+        done = []
+        for name in names:
+            frame = load(name)
+            region = (max(0, bx - pad), max(0, by - pad), min(raw.width, bx + frame.width + pad), min(raw.height, by + frame.height + pad))
+            piece = raw.crop(region)
+            piece.paste(frame, (bx - region[0], by - region[1]))
+            piece = night_haze(piece, depth.crop(region))
+            piece = bloom(piece, threshold=236, radius=max(6, raw.width // 260), strength=0.6, tint=(255, 190, 110))
+            piece = piece.crop((bx - region[0], by - region[1], bx - region[0] + frame.width, by - region[1] + frame.height))
+            # To the size it has in the finished picture; a film's sides must be even numbers.
+            w, h = int(frame.width * k) // 2 * 2, int(frame.height * k) // 2 * 2
+            done.append(piece.convert("RGB").resize((w, h), Image.LANCZOS))
+        n = 0
+        for i, a in enumerate(done):
+            b = done[(i + 1) % len(done)]
+            for j in range(steps):
+                (a if j == 0 else Image.blend(a, b, j / steps)).save(os.path.join(out_dir, f"{n:04d}.png"))
+                n += 1
+        made[state] = (n, done[0].size)
+        print(f"[post] alive {state}: {n} frames {done[0].size[0]}x{done[0].size[1]} in {out_dir}")
+    if not made:
+        return
+    w, h = next(iter(made.values()))[1]
+    x0, y0 = round(bx * k), round(by * k)
+    # The mask: soft at the edges, and only what stands in the near layer (the film rides on it).
+    near_a = near_mask(load("countdown-depth.png").resize(raw.size, Image.BILINEAR), (W, H)).filter(ImageFilter.MaxFilter(9))
+    feather = 22
+    edge = Image.new("L", (w, h), 0)
+    edge.paste(255, (feather, feather, w - (0 if x0 + w >= W - 2 else feather), h - feather))
+    edge = edge.filter(ImageFilter.GaussianBlur(feather / 2.2))
+    mask = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+    mask.putalpha(ImageChops.multiply(edge, near_a.crop((x0, y0, x0 + w, y0 + h))))
+    path = os.path.join(ASSETS, "countdown-alive-mask.webp")
+    mask.save(path, "WEBP", quality=90, method=6)
+    print(f"[post] countdown-alive-mask.webp  {w}x{h}  {os.path.getsize(path) // 1024} KB"
+          f"  box: [{x0 / W:.4f}, {y0 / H:.4f}, {(x0 + w) / W:.4f}, {(y0 + h) / H:.4f}]")
+
+
 def exists(*names):
     return all(os.path.exists(os.path.join(BUILD, n)) for n in names)
 
@@ -274,6 +335,9 @@ def main():
         im.save(path, "WEBP", quality=78, method=6)
         print(f"[post] countdown-strip.webp  {im.width}x{im.height}  {os.path.getsize(path) // 1024} KB")
 
+    if "alive" in only and exists("countdown-land.png", "countdown-depth.png", "countdown-alive.json"):
+        alive_frames()
+
     if want("countdown") and exists("countdown-land.png"):
         # Bethlehem for the Christmas countdown: the whole 16:9 frame, sky left transparent
         # (countdown.js draws the sky and the star behind it).
@@ -295,7 +359,12 @@ def main():
         near.putalpha(ImageChops.multiply(whole.getchannel("A"), near_a))
         # What is wholly near is painted over in the far layer — and a few pixels beyond, so no
         # outline of a roof or a tree is left behind in it.
-        far = fill_behind(whole, near_a.point(lambda v: 255 if v >= 250 else 0).filter(ImageFilter.MaxFilter(9)))
+        hole = near_a.point(lambda v: 255 if v >= 250 else 0).filter(ImageFilter.MaxFilter(9))
+        # The watch fire's rendered flames are painted out too: countdown.js draws the fire,
+        # alive and smaller, where they stood (COUNTDOWN_LAND.fire).
+        fx, fy = 0.2133 * W, 0.6610 * H
+        ImageDraw.Draw(hole).ellipse((fx - 0.0052 * W, fy - 0.0105 * W, fx + 0.0052 * W, fy + 0.0035 * W), fill=255)
+        far = fill_behind(whole, hole)
         for layer, name in ((far, "countdown-land.webp"), (near, "countdown-near.webp")):
             path = os.path.join(ASSETS, name)
             layer.save(path, "WEBP", quality=82, method=6)
@@ -317,6 +386,11 @@ def main():
             whole = raw.copy()
             whole.paste(stage.crop(box), box[:2])
             whole = finish(whole)
+            if box[0] / raw.width < 0.2133 < box[2] / raw.width and box[1] / raw.height < 0.661 < box[3] / raw.height:
+                # This patch covers the watch fire: its rendered flames are painted out here too.
+                fire_hole = Image.new("L", (W, H), 0)
+                ImageDraw.Draw(fire_hole).ellipse((fx - 0.0052 * W, fy - 0.0105 * W, fx + 0.0052 * W, fy + 0.0035 * W), fill=255)
+                whole = fill_behind(whole, fire_hole)
             k = W / raw.width
             x0, y0, x1, y1 = int(box[0] * k) + 1, int(box[1] * k) + 1, int(box[2] * k) - 1, int(box[3] * k) - 1
             patch = whole.crop((x0, y0, x1, y1))

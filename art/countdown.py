@@ -810,6 +810,223 @@ def probe(scene, cam):
 
 
 # ---------------------------------------------------------------------------
+# The living loop: the holy family and the sheep stir, calmly, and come back to where they began
+# ---------------------------------------------------------------------------
+
+ALIVE_SECONDS = 12                           # the loop's length; every movement fits a whole number of times into it
+ALIVE_FRAMES = int(os.environ.get("ART_ALIVE_COUNT", 60))    # rendered frames (art/post.py blends between them)
+
+
+def wave(u, times=1, shift=0.0):
+    """A sine that comes round `times` in the loop (u runs 0..1), so the loop closes."""
+    return math.sin(2 * math.pi * (times * u + shift))
+
+
+def glance(u, at, width=0.03):
+    """0 nearly always, rising briefly to 1 around u = at: a flick of an ear."""
+    d = min(abs(u - at), 1 - abs(u - at))
+    return math.exp(-(d / width) ** 2)
+
+
+class Soft:
+    """A dressed figure (body, hair, clothes: separate meshes and curves under one root), moved
+    as one soft thing: every point is shifted by where it is, so cloth follows the body under it."""
+
+    def __init__(self, root):
+        import numpy as np
+        self.np = np
+        self.parts = []
+        self.curves = []
+        for o in root.children_recursive:
+            m = np.array(o.matrix_local)
+            inv = np.linalg.inv(m)
+            if o.type == "MESH":
+                co = np.empty(len(o.data.vertices) * 3)
+                o.data.vertices.foreach_get("co", co)
+                self.parts.append((o, co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3], inv))
+            elif o.type == "CURVE":
+                pts = [bp for sp in o.data.splines for bp in sp.bezier_points]
+                base = np.array([list(v) for bp in pts for v in (bp.co, bp.handle_left, bp.handle_right)])
+                if len(base):
+                    self.curves.append((o, pts, base @ m[:3, :3].T + m[:3, 3], inv))
+        self.body = next(o for o in root.children_recursive if o.type == "MESH" and o.name.startswith("Body"))
+
+    def centre(self, group):
+        """The middle of a part of the body (a bone's vertex group), in the root's space."""
+        gi = self.body.vertex_groups[group].index
+        m = self.body.matrix_local
+        pts = [m @ v.co for v in self.body.data.vertices for g in v.groups if g.group == gi and g.weight > 0.5]
+        return self.np.array(sum(pts, Vector()) / len(pts))
+
+    def pose(self, move):
+        """Applies move(points) -> points to every part (points in the root's space)."""
+        for o, base, inv in self.parts:
+            new = move(base) @ inv[:3, :3].T + inv[:3, 3]
+            o.data.vertices.foreach_set("co", new.ravel())
+            o.data.update()
+        for o, pts, base, inv in self.curves:
+            new = move(base) @ inv[:3, :3].T + inv[:3, 3]
+            for i, bp in enumerate(pts):
+                bp.co, bp.handle_left, bp.handle_right = new[3 * i], new[3 * i + 1], new[3 * i + 2]
+
+
+def turned(np, p, pivot, axis, angle, weight):
+    """Points turned about an axis through `pivot`, each by angle x its own weight."""
+    a = (angle * weight)[:, None]
+    k = np.array(axis, dtype=float)
+    v = p - pivot
+    return pivot + v * np.cos(a) + np.cross(k, v) * np.sin(a) + k * (v @ k)[:, None] * (1 - np.cos(a))
+
+
+def person_stir(soft, standing, nod, turn, lean, breath, bow=0.0, reach=0.0):
+    """Returns move(points) for one moment: the head nods and turns on the neck, the body
+    leans a little from the hips (or, standing, from the feet) and bows forward, the chest rises
+    with a breath, the right hand lifts from the elbow. Angles in degrees; breath -1..1."""
+    np = soft.np
+    neck, head, chest, hips = (soft.centre(g) for g in ("neck", "head", "chest", "hips"))
+    fore, hand = soft.centre("forearm.R"), soft.centre("hand.R")
+    elbow = fore + (fore - hand) * 0.55
+    ease = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+
+    def move(p):
+        if reach:
+            # The forearm and hand, and the sleeve about them: how far along from the elbow,
+            # and how close to the line of the arm.
+            arm = hand - elbow
+            along = np.clip(((p - elbow) @ arm) / (arm @ arm), 0, 1.25)
+            off = np.linalg.norm(p - (elbow + along[:, None] * arm), axis=1)
+            on_arm = ease(along / 0.35) * (1 - ease((off - 0.06) / 0.07))
+            p = turned(np, p, elbow, (1, 0, 0), math.radians(reach), on_arm)
+        near_chest = np.exp(-(np.linalg.norm(p - chest, axis=1) / 0.17) ** 2)
+        out = (p - chest) / (np.linalg.norm(p - chest, axis=1)[:, None] + 1e-6)
+        p = p + near_chest[:, None] * breath * (out * 0.0035 + np.array([0, 0, 0.003]))
+        on_head = 1 - ease((np.linalg.norm(p - head, axis=1) - 0.13) / 0.11)
+        p = turned(np, p, neck, (1, 0, 0), math.radians(nod), on_head)
+        p = turned(np, p, neck, (0, 0, 1), math.radians(turn), on_head)
+        low, high = (0.0, 0.5) if standing else (hips[2] - 0.05, hips[2] + 0.3)
+        above = ease((p[:, 2] - low) / (high - low))
+        pivot = np.array([0, 0, 0.0]) if standing else hips
+        p = turned(np, p, pivot, (1, 0, 0), math.radians(bow), above)
+        return turned(np, p, pivot, (0, 1, 0), math.radians(lean), above)
+    return move
+
+
+class Rigid:
+    """A thing made of whole parts (a sheep; the swaddled child): parts are turned or swollen
+    about a point, each from where it began."""
+
+    def __init__(self, root):
+        self.root = root
+        self.base = {o: o.matrix_local.copy() for o in root.children_recursive}
+
+    def named(self, *starts):
+        return [o for o in self.base if o.name.startswith(starts)]
+
+    def middle(self, objs):
+        pts = [self.base[o] @ Vector(c) for o in objs for c in o.bound_box]
+        return sum(pts, Vector()) / len(pts)
+
+    def reset(self):
+        for o, m in self.base.items():
+            o.matrix_local = m
+
+    def apply(self, objs, pivot, matrix):
+        """matrix (4x4, in the root's space) applied about `pivot`, on top of what is there."""
+        from mathutils import Matrix
+        t = Matrix.Translation(pivot) @ matrix @ Matrix.Translation(-Vector(pivot))
+        for o in objs:
+            o.matrix_local = t @ o.matrix_local
+
+
+def sheep_stir(rigid, u, k):
+    """One sheep at loop time u. k: its own character (dict of sizes and timings)."""
+    from mathutils import Matrix
+    rigid.reset()
+    head = rigid.named("SheepHead", "Ear", "SheepEye")
+    skull = rigid.middle(rigid.named("SheepHead"))
+    neck = skull + Vector((-0.13, 0, -0.1))
+    lift = k["lift"] * wave(u, 1, k["shift"]) + k["lift"] * 0.3 * wave(u, 2, k["shift"] + 0.2)
+    look = k["look"] * wave(u, 1, k["shift"] + 0.3)
+    rigid.apply(head, neck, Matrix.Rotation(math.radians(look), 4, "Z") @ Matrix.Rotation(math.radians(lift), 4, "Y"))
+    for i, ear in enumerate(sorted(rigid.named("Ear"), key=lambda o: o.name)):
+        flick = glance(u, k["flick"][i]) + 0.6 * glance(u, (k["flick"][i] + 0.07) % 1)
+        rigid.apply([ear], ear.matrix_local.translation.copy(), Matrix.Rotation(math.radians(26 * flick * (1 if i else -1)), 4, "X"))
+    body = rigid.named("SheepBody")
+    breath = 1 + 0.03 * wave(u, k["breaths"], k["shift"])
+    rigid.apply(body, rigid.middle(body), Matrix.Diagonal((1, breath, 1 + (breath - 1) * 0.5, 1)))
+
+
+def child_stir(rigid, u):
+    """The child asleep: the swaddled chest rises and falls, the head turns a very little."""
+    from mathutils import Matrix
+    rigid.reset()
+    wraps = rigid.named("Swaddling", "Band")
+    breath = 1 + 0.06 * wave(u, 5)
+    rigid.apply(wraps, rigid.middle(rigid.named("Swaddling")), Matrix.Diagonal((1, 1 + (breath - 1) * 0.6, breath, 1)))
+    head = rigid.named("ChildHead", "ChildHair")
+    rigid.apply(head, rigid.middle(rigid.named("ChildHead")), Matrix.Rotation(math.radians(14 * wave(u, 1, 0.1)), 4, "X"))
+    # ... and now and then the whole bundle stirs.
+    rigid.apply(wraps + head, rigid.middle(rigid.named("Swaddling")), Matrix.Rotation(math.radians(2.5 * wave(u, 2, 0.4)), 4, "X"))
+
+
+def alive(scene, cam, cast, crib, fold, actors, stages, states):
+    """Renders the loop: ALIVE_FRAMES pictures of the shelter for each state asked for ("base":
+    the family alone; "shepherds-manger", "magi-manger": with their visitors, who keep still).
+    Only the part of the frame they occupy is rendered; art/post.py makes the films."""
+    mary, joseph = Soft(cast["Mary"]), Soft(cast["Joseph"])
+    child = Rigid(crib)
+    sheep = [Rigid(r) for r in fold]
+    ways = [dict(lift=11, look=18, shift=0.0, flick=(0.22, 0.61), breaths=4),    # the lamb, looking about
+            dict(lift=14, look=8, shift=0.35, flick=(0.48, 0.9), breaths=3),     # the ewe standing
+            dict(lift=5, look=15, shift=0.6, flick=(0.1, 0.74), breaths=3)]      # the ewe at rest
+
+    def stir(u):
+        # Mary bends over the child and back, her hand moving towards him; Joseph looks from the
+        # child to her and shifts his weight on his staff. (Sizes chosen to be seen from across
+        # the valley: the figures are small in the picture.)
+        mary.pose(person_stir(mary, False, nod=7 * wave(u, 1) + 2 * wave(u, 2, 0.15), turn=5 * wave(u, 1, 0.3),
+                              lean=1.2 * wave(u, 1, 0.55), bow=3.5 * wave(u, 1, 0.05), reach=7 * wave(u, 1, 0.12),
+                              breath=wave(u, 3)))
+        joseph.pose(person_stir(joseph, True, nod=5 * wave(u, 1, 0.4) + 1.5 * wave(u, 2), turn=11 * wave(u, 1, 0.65),
+                                lean=1.3 * wave(u, 1, 0.2), bow=0.8 * wave(u, 1, 0.45), breath=wave(u, 2, 0.3)))
+        child_stir(child, u)
+        for one, way in zip(sheep, ways):
+            sheep_stir(one, u, way)
+        bpy.context.view_layer.update()
+
+    # One part of the frame for every state: everyone who is ever in the shelter.
+    for a_ in actors:
+        show(a_, False)
+    everyone = [cast["Mary"], cast["Joseph"], crib] + list(fold)
+    for name in ("shepherds-manger", "magi-manger"):
+        everyone += stages[name]()
+    bpy.context.view_layer.update()
+    x0, y0, x1, y1 = frame_of(scene, cam, everyone, pad=0.02)
+    json.dump({"box": [x0, y0, x1, y1], "frames": ALIVE_FRAMES, "seconds": ALIVE_SECONDS},
+              open(os.path.join(OUT, "countdown-alive.json"), "w"))
+    print(f"[art] alive box {x0:.4f} {y0:.4f} {x1:.4f} {y1:.4f}")
+    scene.render.use_border = True
+    scene.render.use_crop_to_border = True
+    scene.render.border_min_x, scene.render.border_max_x = x0, x1
+    scene.render.border_min_y, scene.render.border_max_y = 1 - y1, 1 - y0
+    scene.cycles.samples = int(os.environ.get("ART_SAMPLES", 200))
+    wanted = os.environ.get("ART_ALIVE_FRAMES")
+    frames = [int(n) for n in wanted.split(",")] if wanted else range(ALIVE_FRAMES)
+    for state in states:
+        for a_ in actors:
+            show(a_, False)
+        if state != "base":
+            for a_ in stages[state]():
+                show(a_, True)
+        for f in frames:
+            path = os.path.join(OUT, "alive", f"{state}-{f:03d}.png")
+            if os.path.exists(path) and not wanted:
+                continue                                   # carry on where an earlier run stopped
+            stir(f / ALIVE_FRAMES)
+            render(path)
+
+
+# ---------------------------------------------------------------------------
 # The scene
 # ---------------------------------------------------------------------------
 
@@ -835,7 +1052,7 @@ def land():
 
     # --- The shelter and everyone in it -------------------------------------
     shelter(mats, rng)
-    group(manger(mats, rng), (0.1, 0.55, 0.0), yaw=4)
+    crib = group(manger(mats, rng), (0.1, 0.55, 0.0), yaw=4)
     for name, (loc, yaw) in {"Mary": ((-0.82, 0.78, 0.03), 58),         # kneeling at the child's head
                              "Joseph": ((0.92, 1.28, 0.03), -26)}.items():   # standing behind, watching over them
         cast[name].location = loc
@@ -858,12 +1075,14 @@ def land():
     point_light("MangerLight", (0.05, 0.2, 1.05), 11, (1.0, 0.84, 0.62), radius=0.1)
 
     # Sheep come in with the shepherds: a lamb near the manger, two ewes at the edge.
+    fold = []
     for kind, loc, yaw in ((dict(lamb=True), (0.55, -1.5, 0.0), 118),
                            (dict(), (-3.15, -1.0, 0.0), 14),
                            (dict(lying=True), (3.2, -1.45, 0.0), 162)):
         root = animals.sheep(rng, **kind)
         root.location = loc
         root.rotation_euler = (0, 0, deg(yaw))
+        fold.append(root)
 
     # --- The ground near at hand ---------------------------------------------
     rng = random.Random(2)
@@ -1021,6 +1240,11 @@ def land():
                 show(a_, True)
         render(os.path.join(OUT, f"countdown-preview-{n}.png"))
     if os.environ.get("ART_PREVIEW"):
+        return
+    # ART_ALIVE="base,shepherds-manger,magi-manger": the living loop (see alive() above) for
+    # those states of the shelter, instead of the still pictures.
+    if os.environ.get("ART_ALIVE"):
+        alive(s, cam, cast, crib, fold, actors, stages, os.environ["ART_ALIVE"].split(","))
         return
     only = [n for n in os.environ.get("ART_STAGES", "").split(",") if n]
     boxes_path = os.path.join(OUT, "countdown-stages.json")

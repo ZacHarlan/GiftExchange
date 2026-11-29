@@ -328,3 +328,19 @@ ordinary music plays (no Hanukkah track). Nobody Jewish has reviewed it.
 NOT DONE: no link-preview page for #hanukkah (a shared link shows the site's ordinary preview);
 no "Add to Home Screen" identity for it; no picture mode.
 NEXT: send pictures; do not merge without Zac's go-ahead.
+
+=== 2026-11-29 (evening) — fire shipped; living Nativity in progress ===
+PR #27 (Hanukkah countdown) merged on Zac's "merge and ship it". He also asked for Mary, Joseph,
+the child and the sheep to move "in a very natural and calm kind of way" and for the fire to be
+reworked, then "50% smaller compared to the people".
+- Branch feat/watch-fire: drawFire redrawn (live flames, smoke, sparks, half size), rendered
+  flames painted out in post.py; serve.js answers Range requests; art tooling for the living loop
+  (art/countdown.py alive(), art/film.py, post.py alive_frames, render.sh "alive") rides along but
+  nothing on the page uses it yet.
+- Branch feat/nativity-alive (local WIP commit cce2325): the film player in CountdownScene
+  (COUNTDOWN_LAND.alive, film(), playFilm(), filmPicture()) and its test. The frames render with
+  ART_ALIVE=base,shepherds-manger,magi-manger (about 32 s a frame, 60 a state) into
+  art/build/alive/; then `python3 art/post.py alive` and art/film.py make
+  assets/countdown-alive*.mp4 and countdown-alive-mask.webp. Rebase onto main before going on.
+  NOT YET SEEN BY ZAC: send him a clip before merging. Check the film's colours against the still
+  picture around it (H.264 may shift dark tones).
