@@ -13,6 +13,7 @@ from common import *  # noqa: E402,F403
 
 OUT = out_dir()
 
+PARTS = {}            # flame name -> that candle's wax and wick (so a scene can leave a candle out)
 ROW_Z = 1.50          # top of the eight candle cups' arms
 SHAMASH_Z = 1.95      # shamash arm top (taller, distinct)
 XS = [-1.40, -1.05, -0.70, -0.35, 0.35, 0.70, 1.05, 1.40]
@@ -122,6 +123,7 @@ def candle(name, x, z_base, mat, wick_mat, flame_mat, height=CANDLE_H):
     f = teardrop(name + "Flame", (x, 0, top + 0.07), flame_mat)
     lamp = point_light(name + "Glow", (x, -0.03, top + 0.11), 3.0, (1.0, 0.66, 0.30), radius=0.03)
     lamp.data.use_shadow = False
+    PARTS[f.name] = [c, w]
     return f, lamp
 
 
@@ -129,6 +131,18 @@ def build():
     reset()
     setup_render(res=640, samples=112)
     world(0.02, 0.03, 0.065, 0.6)
+    sf, sl, flames = model()
+    catcher = shadow_catcher(size=1.0)
+    catcher.scale = (1.9, 1.3, 1)
+    studio(target=(0, 0, 1.2), scale=1.0)
+    area_light("RimRight", (3.5, 4.0, 3.0), (0, 0, 1.2), 500, 2.0, (0.85, 0.9, 1.0))
+    camera((0, -8.4, 2.35), (0, 0, 1.30), lens=72)
+    return sf, sl, flames
+
+
+def model():
+    """The menorah itself, standing on z = 0 at the origin. Returns the shamash's flame and
+    light, and the eight candles' (x, flame, light) from the viewer's right to left."""
     metal = brass()
     white = wax("WaxWhite", (0.93, 0.89, 0.80))
     blue = wax("WaxBlue", (0.55, 0.70, 0.95))
@@ -172,12 +186,6 @@ def build():
 
     sh_top = cup("ShamashCup", 0, SHAMASH_Z, metal, scale=1.15)
     sf, sl = candle("Shamash", 0, sh_top - 0.02, white, wick, fmat, height=CANDLE_H + 0.04)
-
-    catcher = shadow_catcher(size=1.0)
-    catcher.scale = (1.9, 1.3, 1)
-    studio(target=(0, 0, 1.2), scale=1.0)
-    area_light("RimRight", (3.5, 4.0, 3.0), (0, 0, 1.2), 500, 2.0, (0.85, 0.9, 1.0))
-    camera((0, -8.4, 2.35), (0, 0, 1.30), lens=72)
     return sf, sl, flames
 
 
@@ -187,9 +195,10 @@ def set_lit(obj_light_pairs, lit):
         l.hide_render = not lit
 
 
-sf, sl, flames = build()
-for frame in range(10):
-    set_lit([(sf, sl)], frame >= 1)
-    for n, (_, f, l) in enumerate(flames):
-        set_lit([(f, l)], frame >= 2 and n < frame - 1)
-    render(os.path.join(OUT, f"menorah_{frame}.png"))
+if __name__ == "__main__":
+    sf, sl, flames = build()
+    for frame in range(10):
+        set_lit([(sf, sl)], frame >= 1)
+        for n, (_, f, l) in enumerate(flames):
+            set_lit([(f, l)], frame >= 2 and n < frame - 1)
+        render(os.path.join(OUT, f"menorah_{frame}.png"))

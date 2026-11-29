@@ -312,3 +312,19 @@ and push it out".
   drag), place() interpolates between the two clamped ends. The slow zoom and sway are unchanged.
 - He did not follow the offline explanation; it stays in (he asked for the merge). Explain it
   plainly in the closing note.
+
+=== 2026-11-29 (later) — Hanukkah countdown (branch feat/hanukkah-countdown) ===
+PR #26 merged and live (Silent Night on the countdown; smooth travel). Then Zac asked what the
+Jewish equivalent of a Christmas countdown is, and said "yes please" to building one.
+DONE (feature_list: hanukkah-countdown; 351 unit/arch, 48 e2e, sweep clean):
+- hanukkah.js (HanukkahCalendar / HanukkahScene / HanukkahUI), #hanukkahScreen and #hanukkahBtn in
+  index.html, styles under ".hanukkah-countdown". FlipClock pulled out of CountdownUI so both use it.
+- art/hanukkah.py: menorah on a windowsill, nine renders; art/menorah.py now has model() and only
+  renders its own frames when run directly. post.py "hanukkah" block; render.sh default list.
+- Verses: JPS 1917 wording, fetched from mechon-mamre.org (one source; Sefaria refused the fetch).
+CHOICES ZAC HAS NOT SEEN YET: candle-lighting counted to 5 pm local (no location is asked for);
+the verses and the dreidel line; "Happy Hanukkah" / "The Festival of Lights" wording; the page's
+ordinary music plays (no Hanukkah track). Nobody Jewish has reviewed it.
+NOT DONE: no link-preview page for #hanukkah (a shared link shows the site's ordinary preview);
+no "Add to Home Screen" identity for it; no picture mode.
+NEXT: send pictures; do not merge without Zac's go-ahead.

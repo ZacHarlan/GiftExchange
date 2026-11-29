@@ -9,7 +9,7 @@
 // and a new version of the site is never hidden by an old one.
 const CACHE = 'gift-exchange-v1';
 const SHELL = [
-    './', 'style.css', 'script.js', 'bad-santa.js', 'countdown.js',
+    './', 'style.css', 'script.js', 'bad-santa.js', 'countdown.js', 'hanukkah.js',
     'manifest.webmanifest', 'countdown.webmanifest',
     'assets/hero.webp', 'assets/gift.webp', 'assets/countdown-strip.webp',
     'assets/countdown-land.webp', 'assets/countdown-near.webp',

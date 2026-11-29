@@ -2508,6 +2508,23 @@ if (typeof document !== 'undefined') {
             });
         }
 
+        // Countdown to Hanukkah (hanukkah.js): the Hanukkah theme's own, with the page's music.
+        const hanukkahRoot = document.getElementById('hanukkahScreen');
+        if (hanukkahRoot && typeof HanukkahUI !== 'undefined') {
+            new HanukkahUI({
+                root: hanukkahRoot,
+                openers: [document.getElementById('hanukkahBtn')].filter(Boolean),
+                sound,
+                now: HanukkahUI.clockFor(window.location.hash),
+                onOpen: () => ui.analytics.track('countdown_open'),
+                onShare: () => ui.analytics.track('share', { method: 'link' }),
+                music: ui.music ? {
+                    isOn: () => ui.music.isEnabled(),
+                    toggle: () => ui.toggleMusic(),
+                } : null,
+            });
+        }
+
         // Offline: sw.js keeps a copy of the page so it opens without a connection once it has
         // been visited (and can be added to the home screen). Not on a developer's machine,
         // where a kept copy would hide fresh edits — unless the address asks for it with ?sw=1.

@@ -11,7 +11,7 @@ BLENDER="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
 python3 -c 'import PIL' 2>/dev/null || { echo "Pillow missing: python3 -m pip install pillow" >&2; exit 1; }
 
 scenes=("$@")
-(( ${#scenes[@]} )) || scenes=(gift hero dreidel menorah latkes gelt countdown icons share)
+(( ${#scenes[@]} )) || scenes=(gift hero dreidel menorah latkes gelt countdown hanukkah icons share)
 
 # The countdown's Nativity figures start from Blender Studio's "Human Base Meshes" (CC0, public
 # domain). They are fetched once into a cache folder and are not kept in this repo.

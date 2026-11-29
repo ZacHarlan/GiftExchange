@@ -2268,8 +2268,18 @@ body.bad-santa-off #modeSwitch {
     border: 1px solid rgba(245, 196, 90, 0.6);
 }
 
-body[data-theme="hanukkah"] .countdown-btn {
+/* Each theme shows its own countdown: Christmas the Nativity, Hanukkah the menorah. */
+body[data-theme="hanukkah"] .countdown-btn:not(.hanukkah-btn),
+body:not([data-theme="hanukkah"]) .hanukkah-btn {
     display: none;
+}
+
+.hanukkah-btn {
+    background: #04060d url("assets/hanukkah-strip.webp") right center / cover no-repeat;
+}
+
+.hanukkah-btn::before {
+    background: linear-gradient(to right, rgba(4, 6, 13, 0.9) 0, rgba(4, 6, 13, 0.6) 40%, rgba(4, 6, 13, 0) 68%);
 }
 
 body.countdown-open {
@@ -2731,6 +2741,53 @@ body.countdown-open {
         grid-template-columns: auto auto;
         gap: calc(var(--u) * 2) calc(var(--u) * 2.4);
     }
+}
+
+/* --- Countdown to Hanukkah: the words stand in a column over the menorah --- */
+.hanukkah-countdown { --u: min(0.8vw, 1.42vh); background: #04060d; }
+.hanukkah-countdown .countdown-content { width: 100%; padding-top: calc(var(--u) * 3.2); }
+.hanukkah-countdown .countdown-title { margin-bottom: calc(var(--u) * 0.6); }
+.hanukkah-countdown .countdown-when { margin-top: calc(var(--u) * 1.1); }
+.hanukkah-countdown .countdown-sleeps,
+.hanukkah-countdown .countdown-date,
+.hanukkah-countdown .countdown-verse { text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95), 0 0 calc(var(--u) * 1.6) rgba(2, 4, 12, 0.95); }
+.hanukkah-caption {
+    margin: 0 0 calc(var(--u) * 0.8);
+    font-family: var(--font-heading);
+    font-style: italic;
+    font-size: calc(var(--u) * 1.5);
+    color: #efe4c8;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
+}
+.hanukkah-caption:empty { display: none; }
+/* The verse is centred on the sill, under the menorah. */
+.hanukkah-countdown .countdown-verse {
+    left: 50%;
+    bottom: calc(var(--u) * 2.2);
+    width: min(92%, 46em);
+    padding: 0;
+    transform: translateX(-50%);
+    text-align: center;
+}
+/* During the festival the next candle is never a day away: no days, and a smaller clock. */
+.hanukkah-countdown.is-festival .cd-unit[data-unit="days"] { display: none; }
+.hanukkah-countdown.is-festival .cd-digits { font-size: calc(var(--u) * 3.6); }
+.hanukkah-countdown.is-festival .countdown-sleeps { font-size: calc(var(--u) * 2.3); }
+.hanukkah-countdown.is-eighth .countdown-clock { display: none; }
+.hanukkah-countdown.is-eighth .countdown-title { margin-top: calc(var(--u) * 2); }
+
+@media (max-aspect-ratio: 4/5) {
+    .hanukkah-countdown { --u: min(2.3vw, 0.8vh); }
+    .hanukkah-countdown .countdown-content { padding-top: calc(var(--u) * 13); }
+    .hanukkah-countdown .countdown-when { flex-direction: column; align-items: center; gap: calc(var(--u) * 0.9); margin-top: calc(var(--u) * 2); }
+    .hanukkah-countdown .countdown-sleeps,
+    .hanukkah-countdown.is-festival .countdown-sleeps { font-size: calc(var(--u) * 3.1); }
+    .hanukkah-countdown .countdown-date { font-size: calc(var(--u) * 1.5); }
+    .hanukkah-caption { font-size: calc(var(--u) * 2.2); }
+    .hanukkah-countdown .countdown-clock { display: flex; gap: calc(var(--u) * 1.2); }
+    .hanukkah-countdown .cd-digits { font-size: calc(var(--u) * 5); }
+    .hanukkah-countdown.is-festival .cd-digits { font-size: calc(var(--u) * 5); }
+    .hanukkah-countdown .countdown-verse { position: fixed; margin: 0; font-size: calc(var(--u) * 1.5); }
 }
 
 @media (prefers-reduced-motion: reduce) {

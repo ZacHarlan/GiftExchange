@@ -120,6 +120,12 @@ test.describe('Landing page', () => {
         expect((await picture.body()).length).toBeGreaterThan(20000);
     });
 
+    test('the Christmas theme does not show the Hanukkah countdown', async ({ page }) => {
+        await page.goto('/');
+        await expect(page.locator('#countdownBtn')).toBeVisible();
+        await expect(page.locator('#hanukkahBtn')).toBeHidden();
+    });
+
     test('the Hanukkah theme keeps its menorah and has no Christmas tree or Christmas countdown', async ({ page }) => {
         await page.goto('/');
         await page.click('#toggleSettingsBtn');
@@ -128,6 +134,7 @@ test.describe('Landing page', () => {
         await expect(page.locator('.hero-hanukkah')).toBeVisible();
         await expect(page.locator('.hero-christmas')).toBeHidden();
         await expect(page.locator('#countdownBtn')).toBeHidden();
+        await expect(page.locator('#hanukkahBtn')).toBeVisible();          // it has a countdown of its own
         await expect(page.locator('header h1')).toBeVisible();
     });
 });

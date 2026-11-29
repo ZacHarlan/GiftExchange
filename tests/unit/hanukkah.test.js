@@ -1,0 +1,277 @@
+/**
+ * @jest-environment jsdom
+ */
+
+const { FlipClock } = require('../../countdown.js');
+global.FlipClock = FlipClock;                       // in the page, countdown.js is loaded first
+const { HanukkahCalendar, HanukkahScene, HanukkahUI, HANUKKAH_ART, HANUKKAH_VERSES } = require('../../hanukkah.js');
+
+const at = (...args) => HanukkahCalendar.at(new Date(...args));
+
+describe('HanukkahCalendar', () => {
+    test('works out when Hanukkah falls (25 Kislev) from the Hebrew calendar', () => {
+        // The first day of Hanukkah; the first candle is lit the evening before.
+        const known = {
+            2023: [11, 8], 2024: [11, 26], 2025: [11, 15], 2026: [11, 5], 2027: [11, 25], 2028: [11, 13],
+            2029: [11, 2], 2030: [11, 21], 2031: [11, 10], 2032: [10, 28], 2033: [11, 17], 2034: [11, 7], 2035: [11, 26],
+        };
+        for (const [year, [month, day]] of Object.entries(known)) {
+            expect(HanukkahCalendar.firstDay(Number(year))).toEqual({ year: Number(year), month, day });
+        }
+        expect(HanukkahCalendar.lighting(2026, 1)).toEqual(new Date(2026, 11, 4, 17));
+        expect(HanukkahCalendar.lighting(2026, 8)).toEqual(new Date(2026, 11, 11, 17));
+    });
+
+    test('before the first candle it counts the days, hours, minutes and seconds to it', () => {
+        const s = at(2026, 10, 29, 10, 0, 0);
+        expect(s).toMatchObject({ year: 2026, night: 0, next: 1, days: 5, hours: 7, minutes: 0, seconds: 0, sleeps: 5 });
+        expect(s.target).toEqual(new Date(2026, 11, 4, 17));
+        expect(HanukkahCalendar.line(s)).toBe('5 nights until the first candle');
+        expect(HanukkahCalendar.detail(s)).toMatch(/2026.* · at sundown$/);
+        expect(HanukkahCalendar.caption(s)).toBe('');
+        expect(HanukkahCalendar.teaser(s)).toEqual(['5 nights until Hanukkah', '5d 07h 00m 00s']);
+        expect(HanukkahCalendar.line(at(2026, 11, 3, 9))).toBe('The first candle is lit tomorrow night');
+        expect(HanukkahCalendar.line(at(2026, 11, 4, 9))).toBe('The first candle is lit tonight');
+        expect(HanukkahCalendar.teaser(at(2026, 11, 4, 9))[0]).toBe('Hanukkah begins tonight');
+        expect(at(2026, 11, 4, 16, 59, 59, 400)).toMatchObject({ night: 0, totalSeconds: 1 });
+    });
+
+    test('each evening one more candle: the night, the candles, and the time to the next', () => {
+        const first = at(2026, 11, 4, 17, 0, 0);
+        expect(first).toMatchObject({ night: 1, next: 2, days: 1, hours: 0, minutes: 0, seconds: 0, totalSeconds: 86400 });
+        expect(HanukkahCalendar.line(first)).toBe('The first night of Hanukkah');
+        expect(HanukkahCalendar.detail(first)).toBe('One candle and the shamash');
+        expect(HanukkahCalendar.caption(first)).toBe('The second candle is lit in');
+
+        const third = at(2026, 11, 6, 18, 30, 0);
+        expect(third).toMatchObject({ night: 3, next: 4, hours: 22, minutes: 30 });
+        expect(HanukkahCalendar.line(third)).toBe('The third night of Hanukkah');
+        expect(HanukkahCalendar.detail(third)).toBe('Three candles and the shamash');
+        expect(HanukkahCalendar.teaser(third)).toEqual(['The third night of Hanukkah', 'Three candles and the shamash']);
+        // The next morning it is still the third night's candles, until the fourth is lit.
+        expect(at(2026, 11, 7, 9).night).toBe(3);
+        expect(at(2026, 11, 7, 17).night).toBe(4);
+    });
+
+    test('the eighth night has nothing left to count; when it ends the count turns to next year', () => {
+        const eighth = at(2026, 11, 11, 20, 0, 0);
+        expect(eighth).toMatchObject({ night: 8, next: null, target: null, totalSeconds: 0 });
+        expect(HanukkahCalendar.detail(eighth)).toBe('All eight candles and the shamash');
+        expect(HanukkahCalendar.caption(eighth)).toBe('');
+        expect(at(2026, 11, 12, 16, 59).night).toBe(8);
+        const after = at(2026, 11, 12, 17, 0, 0);
+        expect(after).toMatchObject({ night: 0, year: 2027 });
+        expect(after.target).toEqual(new Date(2027, 11, 24, 17));
+    });
+
+    test('a Hanukkah that runs into January is still the same festival', () => {
+        // 2027: first candle 24 December, eighth on 31 December, ending 1 January 2028.
+        expect(at(2027, 11, 31, 18)).toMatchObject({ year: 2027, night: 8 });
+        expect(at(2028, 0, 1, 9)).toMatchObject({ year: 2027, night: 8 });
+        expect(at(2028, 0, 1, 18)).toMatchObject({ year: 2028, night: 0 });
+        // 2024: first candle 25 December; the eighth burns on New Year's Day 2025.
+        expect(at(2025, 0, 1, 20)).toMatchObject({ year: 2024, night: 8 });
+    });
+
+    test('a verse for the waiting and for each night', () => {
+        expect(HANUKKAH_VERSES).toHaveLength(9);
+        expect(HanukkahCalendar.verse(at(2026, 10, 29, 10)).text).toMatch(/great miracle/);
+        expect(HanukkahCalendar.verse(at(2026, 11, 4, 18)).ref).toBe('Genesis 1:3');
+        expect(HanukkahCalendar.verse(at(2026, 11, 11, 18)).ref).toBe('Zechariah 4:6');
+        HANUKKAH_VERSES.forEach(v => { expect(v.text.length).toBeGreaterThan(10); expect(v.ref.length).toBeGreaterThan(5); });
+    });
+});
+
+describe('HanukkahScene', () => {
+    test('the shamash and one candle for each night; nothing burns before the first', () => {
+        expect(HanukkahScene.flamesLit(0)).toBe(0);
+        expect(HanukkahScene.flamesLit(1)).toBe(2);
+        expect(HanukkahScene.flamesLit(8)).toBe(9);
+        expect(HANUKKAH_ART.flames).toHaveLength(9);
+        // The shamash stands in the middle, higher; the candles are set in from the viewer's right.
+        const [shamash, ...candles] = HANUKKAH_ART.flames;
+        expect(shamash[0]).toBeCloseTo(0.5, 2);
+        candles.forEach(c => expect(c[1]).toBeGreaterThan(shamash[1]));
+        for (let i = 1; i < candles.length; i++) expect(candles[i][0]).toBeLessThan(candles[i - 1][0]);
+    });
+
+    test('the picture stands on the bottom of the screen, and a phone still sees the whole menorah', () => {
+        const wide = HanukkahScene.place(1920, 1080);
+        expect(wide).toMatchObject({ x: 0, y: 0, dw: 1920, dh: 1080 });
+        const laptop = HanukkahScene.place(1280, 800);
+        expect(laptop.dh).toBeCloseTo(800, 5);
+        expect(laptop.x).toBeLessThan(0);                               // a little is cut from each side
+        const phone = HanukkahScene.place(390, 844);
+        expect(phone.y + phone.dh).toBeCloseTo(844, 5);
+        expect(phone.dh).toBeLessThan(844);                             // the wall above is left dark
+        const xs = phone.flames.map(f => f.x);
+        expect(Math.min(...xs)).toBeGreaterThan(20);
+        expect(Math.max(...xs)).toBeLessThan(370);
+        // Wider than the picture: it keeps its shape, centred.
+        const ultra = HanukkahScene.place(2560, 1080);
+        expect(ultra.dw).toBeCloseTo(1920, 5);
+        expect(ultra.x).toBeCloseTo(320, 5);
+    });
+
+    test('asks for each night\'s picture once, and without a canvas does nothing', () => {
+        const scene = new HanukkahScene(null);
+        scene.setNight(3);
+        scene.setNight(3);
+        scene.setNight(12);
+        expect(scene.night).toBe(8);
+        expect(scene.ready()).toBe(false);
+        expect(() => scene.draw(1)).not.toThrow();
+        expect(HANUKKAH_ART.src(3)).toBe('assets/hanukkah-3.webp');
+    });
+});
+
+describe('HanukkahUI', () => {
+    const DOM = `
+        <button id="hanukkahBtn"><span class="countdown-btn-text"></span><span class="countdown-btn-clock"></span></button>
+        <section id="hanukkahScreen" class="countdown hanukkah-countdown hidden" tabindex="-1">
+            <canvas id="hanukkahSky"></canvas>
+            <span id="hanukkahEyebrow"></span><h2 id="hanukkahTitle"></h2><p id="hanukkahCaption"></p>
+            <div id="hanukkahClock"></div><p id="hanukkahLine"></p><p id="hanukkahDetail"></p><p id="hanukkahVerse"></p>
+            <button id="hanukkahMusic"></button><button id="hanukkahShare"></button>
+            <button id="hanukkahFullscreen"></button><button id="hanukkahClose"></button>
+        </section>`;
+    let clock;
+    function make(start, extra = {}) {
+        document.body.innerHTML = DOM;
+        clock = new Date(...start);
+        const sound = { play: jest.fn() };
+        const onOpen = jest.fn();
+        const ui = new HanukkahUI({
+            root: document.getElementById('hanukkahScreen'),
+            openers: [document.getElementById('hanukkahBtn')],
+            sound, onOpen,
+            now: () => new Date(clock.getTime()),
+            ...extra,
+        });
+        return { ui, sound, onOpen, root: document.getElementById('hanukkahScreen'), btn: document.getElementById('hanukkahBtn') };
+    }
+    const advance = (ui, seconds) => { clock = new Date(clock.getTime() + seconds * 1000); ui.tick(false); };
+    const shown = unit => document.querySelector(`[data-unit="${unit}"] .cd-digits`).dataset.value;
+    const text = id => document.getElementById(id).textContent;
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        window.history.replaceState(null, '', '/');
+        document.body.className = '';
+    });
+    afterEach(() => jest.useRealTimers());
+
+    test('the button says how long is left, and opens the screen with a running clock', () => {
+        const { ui, btn, root, onOpen, sound } = make([2026, 10, 29, 10, 0, 0]);
+        expect(btn.querySelector('.countdown-btn-text').textContent).toBe('5 nights until Hanukkah');
+        expect(btn.querySelector('.countdown-btn-clock').textContent).toBe('5d 07h 00m 00s');
+        expect(root.classList.contains('hidden')).toBe(true);
+        btn.click();
+        expect(root.classList.contains('hidden')).toBe(false);
+        expect(document.body.classList.contains('countdown-open')).toBe(true);
+        expect(window.location.hash).toBe('#hanukkah');
+        expect(onOpen).toHaveBeenCalledTimes(1);
+        expect(sound.play).toHaveBeenCalledWith('chime');
+        expect(text('hanukkahTitle')).toBe('Hanukkah is coming');
+        expect(text('hanukkahEyebrow')).toBe('Counting down to Hanukkah');
+        expect(text('hanukkahLine')).toBe('5 nights until the first candle');
+        expect(text('hanukkahVerse')).toMatch(/great miracle/);
+        expect([shown('days'), shown('hours'), shown('minutes'), shown('seconds')]).toEqual(['5', '07', '00', '00']);
+        expect(ui.scene.night).toBe(0);
+        advance(ui, 1);
+        expect([shown('hours'), shown('minutes'), shown('seconds')]).toEqual(['06', '59', '59']);
+        expect(root.classList.contains('is-festival')).toBe(false);
+    });
+
+    test('when the first candle is lit the screen turns to the festival, with bells', () => {
+        const { ui, btn, root, sound } = make([2026, 11, 4, 16, 59, 57]);
+        btn.click();
+        sound.play.mockClear();
+        advance(ui, 1);
+        expect(sound.play).toHaveBeenLastCalledWith('tick');
+        advance(ui, 2);
+        expect(sound.play).toHaveBeenLastCalledWith('bells');
+        expect(root.classList.contains('is-festival')).toBe(true);
+        expect(text('hanukkahTitle')).toBe('Happy Hanukkah');
+        expect(text('hanukkahEyebrow')).toBe('The Festival of Lights');
+        expect(text('hanukkahLine')).toBe('The first night of Hanukkah');
+        expect(text('hanukkahDetail')).toBe('One candle and the shamash');
+        expect(text('hanukkahCaption')).toBe('The second candle is lit in');
+        expect(text('hanukkahVerse')).toMatch(/Let there be light.*Genesis 1:3$/);
+        expect(ui.scene.night).toBe(1);
+        // A whole day to the next candle. The days are hidden now, so the hours say all of it.
+        expect([shown('hours'), shown('minutes'), shown('seconds')]).toEqual(['24', '00', '00']);
+        advance(ui, 1);
+        expect([shown('hours'), shown('minutes'), shown('seconds')]).toEqual(['23', '59', '59']);
+    });
+
+    test('each later candle chimes, and the eighth night has no clock to show', () => {
+        const { ui, btn, root, sound } = make([2026, 11, 11, 16, 59, 59]);
+        btn.click();
+        expect(ui.scene.night).toBe(7);
+        sound.play.mockClear();
+        advance(ui, 1);
+        expect(sound.play).toHaveBeenLastCalledWith('chime');
+        expect(ui.scene.night).toBe(8);
+        expect(root.classList.contains('is-eighth')).toBe(true);
+        expect(text('hanukkahDetail')).toBe('All eight candles and the shamash');
+        expect(text('hanukkahCaption')).toBe('');
+    });
+
+    test('Escape or the close button closes it and puts the address back', () => {
+        const { btn, root } = make([2026, 10, 29, 10, 0, 0]);
+        btn.click();
+        root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(root.classList.contains('hidden')).toBe(true);
+        expect(document.body.classList.contains('countdown-open')).toBe(false);
+        expect(window.location.hash).toBe('');
+        btn.click();
+        document.getElementById('hanukkahClose').click();
+        expect(root.classList.contains('hidden')).toBe(true);
+    });
+
+    test('a link ending in #hanukkah opens straight onto the screen', () => {
+        window.history.replaceState(null, '', '/#hanukkah');
+        const { root } = make([2026, 10, 29, 10, 0, 0]);
+        expect(root.classList.contains('hidden')).toBe(false);
+    });
+
+    test('the music button is the page\'s music switch', () => {
+        let on = true;
+        const music = { isOn: () => on, toggle: jest.fn(() => { on = !on; }) };
+        const { btn } = make([2026, 10, 29, 10, 0, 0], { music });
+        btn.click();
+        const musicBtn = document.getElementById('hanukkahMusic');
+        expect(musicBtn.getAttribute('aria-pressed')).toBe('true');
+        musicBtn.click();
+        expect(music.toggle).toHaveBeenCalledTimes(1);
+        expect(musicBtn.getAttribute('aria-pressed')).toBe('false');
+        expect(musicBtn.classList.contains('muted')).toBe(true);
+    });
+
+    test('the link button copies an address that opens this screen', async () => {
+        const writeText = jest.fn(() => Promise.resolve());
+        Object.defineProperty(window.navigator, 'clipboard', { value: { writeText }, configurable: true });
+        const onShare = jest.fn();
+        const { btn } = make([2026, 10, 29, 10, 0, 0], { onShare });
+        btn.click();
+        document.getElementById('hanukkahShare').click();
+        expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/#hanukkah$/));
+        expect(onShare).toHaveBeenCalledTimes(1);
+        await Promise.resolve();
+        expect(document.getElementById('hanukkahShare').classList.contains('copied')).toBe(true);
+    });
+
+    test('preview links: any night of the festival, or the last seconds before the first candle', () => {
+        const real = () => new Date(2026, 10, 29, 10, 0, 0);
+        expect(HanukkahUI.clockFor('', real)).toBe(real);
+        expect(HanukkahUI.clockFor('#hanukkah', real)).toBe(real);
+        expect(HanukkahCalendar.at(HanukkahUI.clockFor('#hanukkah=night3', real)()).night).toBe(3);
+        expect(HanukkahCalendar.at(HanukkahUI.clockFor('#hanukkah=night8', real)()).night).toBe(8);
+        expect(HanukkahUI.clockFor('#hanukkah=night9', real)).toBe(real);
+        expect(HanukkahCalendar.at(HanukkahUI.clockFor('#hanukkah=finale', real)())).toMatchObject({ night: 0, totalSeconds: 20 });
+        // During the festival the finale previews next year's first candle.
+        const during = () => new Date(2026, 11, 6, 20, 0, 0);
+        expect(HanukkahCalendar.at(HanukkahUI.clockFor('#hanukkah=finale', during)())).toMatchObject({ night: 0, year: 2027, totalSeconds: 20 });
+    });
+});
