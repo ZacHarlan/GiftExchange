@@ -360,3 +360,45 @@ can get rid of the wild movements on the flames. just the subtle stuff is hittin
 The draught shiver is removed from HanukkahScene.drawFlames; a unit test holds the flames to
 slow movement. Preference to carry over: he likes slow, subtle motion and dislikes anything sudden
 (same verdict as on the countdown view's travel).
+
+=== 2026-11-29 (late) — living Nativity (branch feat/nativity-alive) ===
+PR #30 (calm flames) merged on Zac's "go". The first clip of the moving Nativity had the sheep's
+heads (and the child) drifting off their bodies; Zac: "THE FACE OF THE SHEEP FLOATING AROUND...
+horror films". Cause: Rigid.apply built each frame on o.matrix_local read back from Blender, which
+is stale until the scene is evaluated, so every frame's turn was added to the last. Fixed (Rigid
+keeps its own matrices), a pre-render check added, movements made smaller, ear flicks slowed; all
+180 frames re-rendered and every state looked at across the loop before sending. I had checked
+only two still frames the first time: watch the whole loop before sending motion.
+DONE: three films (1.7 MB each), mask, player, tests (354 unit/arch, 50 e2e). Played in Chrome for
+dec10 / dec22 / jan6. NOT CHECKED: Safari and phones (Playwright's WebKit is not installed here);
+the bundled test Chromium cannot play H.264, so the browser test checks what is asked for only.
+NEXT: Zac to judge the corrected clips; merge only on his go.
+
+=== 2026-11-29 (afternoon) — Nativity people remade (branch feat/nativity-alive, PR #31) ===
+Zac on the first moving Nativity: kneeling people hover, fingers splayed, Mary needs long hair and
+a meek, graceful posture, the left lamp floats, the ewe's face goes through the post. After two
+rounds on the old bodies he approved a trial of a MakeHuman body for Mary ("i like the trial a lot
+better"), then asked for her veil to be fixed. art/figures.py is rewritten on MPFB (MakeHuman's
+Blender add-on; add-on and asset pack are installed in Blender, not in the repo): all ten people,
+posed on its skeleton, dressed in our cloth. countdown.py: floor_height() seats figures on the
+ground, a ledge under the left lamp, the ewe moved off the post. Everything re-rendered (stills,
+7 patches, 3 x 60 loop frames, films now 2.7 MB each, mask); COUNTDOWN_LAND boxes, roof and
+alive.box updated; share pictures retaken. Every frame of the sheep and the family looked at.
+Tests: 354 unit/arch, 50 e2e, sweep clean.
+KNOWN: beards are close caps (read as a strap very close up); the walking shepherds stand a bit
+stiffly; Mary's hair lies behind her shoulders under the veil. NOT CHECKED: Safari and phones.
+LEFTOVER for Zac to delete (guard blocks me): duplicate MakeHuman downloads at
+~/Library/Application Support/Blender/5.2/mpfb/data and ~/Library/Caches/giftexchange-art/mpfb.
+NEXT: Zac to judge the new clips; merge PR #31 only on his go.
+
+=== 2026-11-29 (evening) — torsos line up (branch feat/nativity-alive, PR #31) ===
+Zac on the MakeHuman proofs: "make sure the body torsos line up" / "the proofs have misaligned
+bodies". Cause: the skirt's waist ring was cut level, at a height measured straight up from the
+hips, so on a bowed or kneeling figure it was a wide flat hoop round a leaning torso. Fixed in
+art/figures.py: along_spine() finds the waist along the bent spine, waist_outline()/skirt_cloth()
+cut and hang the skirt square to the spine, blouse() lets the tunic out over the belt to meet the
+skirt. Everything re-rendered again (stills, patches, 3 x 60 frames, films, share pictures);
+every frame looked at. Tests 354 unit/arch, 50 e2e, sweep clean. Lesson: look at the people
+enlarged, not only at whole-scene contact sheets, before sending proofs.
+NEXT: Zac to judge the new clips; merge PR #31 only on his go. Leftovers and unchecked items as
+in the block above.

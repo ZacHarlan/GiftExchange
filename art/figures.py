@@ -1,12 +1,16 @@
-"""People for the Nativity in countdown.py: Mary, Joseph and three shepherds.
+"""People for the Nativity in countdown.py: Mary, Joseph, three shepherds and the three Magi.
 
-Each starts from an anatomical body (Blender Studio's "Human Base Meshes" bundle, CC0 — public
-domain; art/render.sh fetches it into a cache folder, it is not kept in this repo), is given a
-simple skeleton and posed, and is then dressed: a tunic fitted to the body, a skirt and a mantle
-that are real cloth, dropped onto the figure and left to fall under gravity so the folds are true.
+Each body, face, pair of hands and head of hair comes from MakeHuman, through its Blender
+add-on MPFB (install "MPFB" from Blender's extensions, then its "MakeHuman system assets"
+pack; both are free and the assets are CC0, public domain; nothing of theirs is kept in this
+repo). The person is shaped (age, build), given a skin and hair, and posed on MakeHuman's own
+skeleton, which has every finger joint. Then they are dressed by us: a tunic fitted to the body,
+a skirt and a mantle that are real cloth, dropped onto the figure and left to fall under gravity
+so the folds are true.
 
-Run on its own for a studio look at the two figures:
+Run on its own for a studio look at the figures:
     Blender -b --factory-startup -P art/figures.py -- art/build
+    ART_ONLY=Mary,Joseph ...    just those (not cached), side by side
 
 Dress follows what ordinary people of first-century Judea wore: an ankle-length wool tunic tied
 with a cord, a rectangular wool mantle over the shoulders or head, bare feet or sandals, men
@@ -21,9 +25,6 @@ from common import *  # noqa: E402,F403
 import bmesh  # noqa: E402
 from mathutils import Matrix  # noqa: E402
 
-HBM = os.environ.get("HUMAN_BASE_MESHES", os.path.expanduser(
-    "~/Library/Caches/giftexchange-art/hbm/human-base-meshes-bundle-v1.4.1/human_base_meshes_bundle.blend"))
-
 
 def select_only(*objs):
     bpy.ops.object.select_all(action="DESELECT")
@@ -32,145 +33,134 @@ def select_only(*objs):
     bpy.context.view_layer.objects.active = objs[-1]
 
 
-def load_body(kind):
-    """The realistic male or female base mesh, standing at the origin facing -y, eyes joined in."""
-    names = [f"GEO-body_{kind}_realistic", f"GEO-body_{kind}_realistic.eye.L", f"GEO-body_{kind}_realistic.eye.R"]
-    if not os.path.exists(HBM):
-        raise SystemExit(f"[art] Human Base Meshes not found at {HBM} — run art/render.sh (it downloads them) or set HUMAN_BASE_MESHES")
-    with bpy.data.libraries.load(HBM) as (src, dst):
-        dst.objects = names
-    body, *eyes = dst.objects
-    for o in dst.objects:
-        bpy.context.collection.objects.link(o)
-        o.hide_render = False
-        o.hide_viewport = False
-        o.hide_set(False)
-    body.modifiers.clear()
-    body.location = (0, 0, 0)
+# ---------------------------------------------------------------------------
+# The body: MakeHuman, through MPFB
+# ---------------------------------------------------------------------------
+
+_MPFB = {}
+
+
+def mpfb():
+    """MPFB's services, with the add-on switched on (it is off under --factory-startup)."""
+    if not _MPFB:
+        try:
+            bpy.ops.preferences.addon_enable(module="bl_ext.blender_org.mpfb")
+            from bl_ext.blender_org.mpfb.services.humanservice import HumanService
+            from bl_ext.blender_org.mpfb.services.locationservice import LocationService
+            from bl_ext.blender_org.mpfb.services.targetservice import TargetService
+        except Exception as e:
+            raise SystemExit(f"[art] MPFB (the MakeHuman add-on) is not installed in Blender: {e}\n"
+                             "      Blender > Preferences > Get Extensions > MPFB, then in MPFB: Apply assets > "
+                             "Library settings > install the 'MakeHuman system assets' pack.")
+        _MPFB.update(human=HumanService, data=LocationService.get_user_data(), targets=TargetService)
+        if not os.path.isdir(os.path.join(_MPFB["data"], "skins")):
+            raise SystemExit("[art] MPFB has no asset pack: install the 'MakeHuman system assets' pack from within MPFB.")
+    return _MPFB["human"], _MPFB["data"]
+
+
+def tinted(mat, sat=1.0, value=1.0, tint=(1, 1, 1)):
+    """Shifts the colour of a material that takes it from a picture (a skin, a head of hair)."""
+    nt = mat.node_tree
+    for link in list(nt.links):
+        if link.to_socket.name == "Base Color" and link.to_node.type == "BSDF_PRINCIPLED":
+            hsv = nt.nodes.new("ShaderNodeHueSaturation")
+            hsv.inputs["Saturation"].default_value, hsv.inputs["Value"].default_value = sat, value
+            mix = nt.nodes.new("ShaderNodeMixRGB")
+            mix.blend_type = "MULTIPLY"
+            mix.inputs["Fac"].default_value = 1.0
+            mix.inputs["Color2"].default_value = (*tint, 1)
+            nt.links.new(link.from_socket, hsv.inputs["Color"])
+            nt.links.new(hsv.outputs["Color"], mix.inputs["Color1"])
+            nt.links.new(mix.outputs["Color"], link.to_socket)
+    return mat
+
+
+def human(look):
+    """A MakeHuman person standing at the origin facing -y, with skin, eyes, brows, lashes and
+    (if asked) hair, on MakeHuman's default skeleton. Returns (body, rig, other parts)."""
+    service, data = mpfb()
+    body = service.create_human(macro_detail_dict=look["body"])
+    _MPFB["targets"].bake_targets(body)            # the shaping becomes the mesh itself, so it can be measured
+    skin, skin_tint = look["skin"]
+    service.set_character_skin(os.path.join(data, "skins", skin, skin + ".mhmat"), body, skin_type="MAKESKIN")
+    tinted(body.material_slots[0].material, **skin_tint)
+    rig = service.add_builtin_rig(body, "default")
+    parts = []
+    wanted = [("Eyes", "eyes/high-poly/high-poly.mhclo"), ("Eyebrows", "eyebrows/eyebrow001/eyebrow001.mhclo"),
+              ("Eyelashes", "eyelashes/eyelashes01/eyelashes01.mhclo")]
+    if look.get("hair"):
+        wanted.append(("Hair", f"hair/{look['hair'][0]}/{look['hair'][0]}.mhclo"))
+    for kind, path in wanted:
+        before = set(bpy.data.objects)
+        service.add_mhclo_asset(os.path.join(data, path), body, asset_type=kind, subdiv_levels=0)
+        new = [o for o in bpy.data.objects if o not in before]
+        for o in new:
+            o["part"] = kind
+            if kind in ("Hair", "Eyebrows") and look.get("hair") and o.material_slots:
+                tinted(o.material_slots[0].material, **look["hair"][1])
+        parts += new
     bpy.context.view_layer.update()
-    # Slot 0 is skin (filled in later); the eyes bring their own painted material as slot 1.
-    body.data.materials.clear()
-    body.data.materials.append(None)
-    body.data.color_attributes.new("EyeCol", "FLOAT_COLOR", "POINT")
-    body.data.attributes.new("IsEye", "FLOAT", "POINT")
-    for eye in eyes:
-        flag = eye.data.attributes.new("IsEye", "FLOAT", "POINT")
-        for item in flag.data:
-            item.value = 1.0
-        col = eye.data.color_attributes.new("EyeCol", "FLOAT_COLOR", "POINT")
-        centre = eye.matrix_world.translation
-        for v in eye.data.vertices:
-            forward = -((eye.matrix_world @ v.co) - centre).normalized().y      # 1 = looking straight ahead
-            col.data[v.index].color = ((0.0, 0.0, 0.0, 1) if forward > 0.93 else (0.045, 0.022, 0.01, 1)
-                                       if forward > 0.7 else (0.3, 0.27, 0.25, 1))
-        eye.data.materials.clear()
-        eye.data.materials.append(eye_material())
-    select_only(*eyes, body)
-    bpy.ops.object.join()
-    body = bpy.context.object
-    body.name = f"Body_{kind}"
-    for p in body.data.polygons:
-        p.use_smooth = True
-    return body
+    return body, rig, parts
 
 
-def eye_material():
-    m = bpy.data.materials.get("Eye")
-    if m:
-        return m
-    m = principled("Eye", (0.6, 0.58, 0.55), roughness=0.06, coat=1.0, coat_rough=0.02)
-    attr = m.node_tree.nodes.new("ShaderNodeAttribute")
-    attr.attribute_name = "EyeCol"
-    m.node_tree.links.new(attr.outputs["Color"], bsdf(m).inputs["Base Color"])
-    return m
+# Our names for the parts of the body, and MakeHuman's bones for them. A limb there is two
+# bones end to end (the second lets the forearm or thigh twist), so "where a bone points" is
+# the joint of the next part down, not its own tail.
+BONES = {"hips": "spine05", "spine": "spine03", "chest": "spine02", "neck": "neck01", "head": "head"}
+LIMBS = {"thigh": ("upperleg01", "lowerleg01"), "shin": ("lowerleg01", "foot"), "foot": ("foot", None),
+         "upper_arm": ("upperarm01", "lowerarm01"), "forearm": ("lowerarm01", "wrist"), "hand": ("wrist", "finger3-1")}
 
 
-def skeleton(body):
-    """A plain skeleton sized to the body, bound with automatic weights. Returns (rig, joints)."""
-    co = [v.co for v in body.data.vertices]
-    H = max(v.z for v in co)
-    tip = max(co, key=lambda v: v.x)                       # fingertip of the figure's left hand (A-pose)
-    sh = Vector((0.105 * H, 0.0, 0.815 * H))
-    hand_dir = Vector((tip.x, 0.0, tip.z)) - sh
-    j = {
-        "hips": Vector((0, 0.01, 0.55 * H)), "waist": Vector((0, 0.01, 0.63 * H)), "chest": Vector((0, 0.01, 0.74 * H)),
-        "neck": Vector((0, 0.01, 0.855 * H)), "head": Vector((0, 0.0, 0.905 * H)), "top": Vector((0, 0.0, H)),
-        "hip": Vector((0.052 * H, 0.01, 0.535 * H)), "knee": Vector((0.055 * H, -0.005, 0.285 * H)),
-        "ankle": Vector((0.055 * H, 0.03, 0.045 * H)), "toe": Vector((0.06 * H, -0.12, 0.01)),
-        "shoulder": sh, "elbow": sh + hand_dir * 0.42, "wrist": sh + hand_dir * 0.78, "tip": sh + hand_dir,
-        "H": H,
-    }
-    data = bpy.data.armatures.new("Rig")
-    rig = bpy.data.objects.new("Rig", data)
-    bpy.context.collection.objects.link(rig)
-    select_only(rig)
-    bpy.ops.object.mode_set(mode="EDIT")
+def joint(rig, name):
+    return rig.matrix_world @ rig.pose.bones[name].head
 
-    def bone(name, head, tail, parent=None):
-        b = data.edit_bones.new(name)
-        b.head, b.tail = head, tail
-        if parent:
-            b.parent = data.edit_bones[parent]
-        return b
 
-    bone("hips", j["hips"], j["waist"])
-    bone("spine", j["waist"], j["chest"], "hips")
-    bone("chest", j["chest"], j["neck"], "spine")
-    bone("neck", j["neck"], j["head"], "chest")
-    bone("head", j["head"], j["top"], "neck")
-    for side, sx in (("L", 1), ("R", -1)):
-        m = lambda v: Vector((v.x * sx, v.y, v.z))
-        bone(f"thigh.{side}", m(j["hip"]), m(j["knee"]), "hips")
-        bone(f"shin.{side}", m(j["knee"]), m(j["ankle"]), f"thigh.{side}")
-        bone(f"foot.{side}", m(j["ankle"]), m(j["toe"]), f"shin.{side}")
-        bone(f"upper_arm.{side}", m(j["shoulder"]), m(j["elbow"]), "chest")
-        bone(f"forearm.{side}", m(j["elbow"]), m(j["wrist"]), f"upper_arm.{side}")
-        bone(f"hand.{side}", m(j["wrist"]), m(j["tip"]), f"forearm.{side}")
-    bpy.ops.object.mode_set(mode="OBJECT")
-    select_only(body, rig)
-    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-    # The eyes are loose spheres inside the head: make them follow the head bone exactly.
-    is_eye = body.data.attributes["IsEye"].data
-    eye_verts = [v.index for v in body.data.vertices if is_eye[v.index].value > 0.5]
-    for g in body.vertex_groups:
-        g.remove(eye_verts)
-    body.vertex_groups["head"].add(eye_verts, 1.0, "REPLACE")
-    # Mark where hair and beard grow while the head is still upright and easy to measure.
-    eye_set = set(eye_verts)
-    head = [v for v in body.data.vertices if v.co.z > 0.86 * H and abs(v.co.x) < 0.12 and v.index not in eye_set]
-    mid_y = (min(v.co.y for v in head) + max(v.co.y for v in head)) / 2
-    # The hairline sits well above the brow at the front and comes down behind the ears.
-    scalp = [v.index for v in head if v.co.z > 0.976 * H or (v.co.y > mid_y + 0.012 and v.co.z > 0.9 * H)
-             or (v.co.y > mid_y - 0.03 and v.co.z > 0.955 * H)]
-    beard = [v.index for v in head if 0.872 * H < v.co.z < 0.9 * H and v.co.y < mid_y + 0.02
-             and not (v.co.z > 0.888 * H and abs(v.co.x) < 0.03 and v.co.y < mid_y - 0.055)]
-    body.vertex_groups.new(name="Scalp").add(scalp, 1.0, "REPLACE")
-    body.vertex_groups.new(name="Beard").add(beard, 1.0, "REPLACE")
-    # Eyebrows and lips are painted, not modelled: at the size these people are seen, a dark
-    # line over each eye and a little colour at the mouth are what make a face read as a face.
-    eyes = [body.data.vertices[i].co for i in eye_verts]
-    ez = sum(v.z for v in eyes) / len(eyes)
-    ex = sum(abs(v.x) for v in eyes) / len(eyes)
-    ey = min(v.y for v in eyes)
-    brow_at = body.data.attributes.new("Brow", "FLOAT", "POINT")
-    lip_at = body.data.attributes.new("Lip", "FLOAT", "POINT")
-    mouth = [v for v in head if ez - 0.082 < v.co.z < ez - 0.058 and abs(v.co.x) < 0.026]
-    lip_y = min(v.co.y for v in mouth) if mouth else ey
-    for v in head:
-        if ez + 0.016 < v.co.z < ez + 0.027 and 0.014 < abs(v.co.x) < ex + 0.028 and v.co.y < ey + 0.02:
-            brow_at.data[v.index].value = 1.0
-    for v in mouth:
-        if v.co.y < lip_y + 0.012:
-            lip_at.data[v.index].value = 1.0
-    return rig, j
+def turn(rig, name, axis, angle):
+    """Turns a bone about its own joint, round an axis given in world space (angle in radians)."""
+    bpy.context.view_layer.update()
+    pb = rig.pose.bones[name]
+    M = rig.matrix_world @ pb.matrix
+    T = Matrix.Translation(M.translation)
+    pb.matrix = rig.matrix_world.inverted() @ (T @ Matrix.Rotation(angle, 4, Vector(axis).normalized()) @ T.inverted() @ M)
+    bpy.context.view_layer.update()
+
+
+def aim(rig, name, target):
+    """Swings a part of a limb ("thigh.L", "hand.R", ...) about its joint until it points at
+    `target` (world space)."""
+    part, side = name.split(".")
+    bone, nxt = LIMBS[part]
+    bpy.context.view_layer.update()
+    pb = rig.pose.bones[f"{bone}.{side}"]
+    M = rig.matrix_world @ pb.matrix
+    head = M.translation.copy()
+    end = joint(rig, f"{nxt}.{side}") if nxt else rig.matrix_world @ pb.tail
+    R = (end - head).rotation_difference(Vector(target) - head).to_matrix().to_4x4()
+    T = Matrix.Translation(head)
+    pb.matrix = rig.matrix_world.inverted() @ (T @ R @ T.inverted() @ M)
+    bpy.context.view_layer.update()
+
+
+def pitch(rig, name, degrees):
+    """Tips a part forward (towards -y, the way the figure faces) about its own joint. The spine,
+    chest and neck are each two bones in MakeHuman: the bend is shared between them."""
+    if "." in name:
+        part, side = name.split(".")
+        bones = [f"{LIMBS[part][0]}.{side}"]
+    else:
+        bones = {"spine": ["spine04", "spine03"], "chest": ["spine02", "spine01"], "neck": ["neck01", "neck02"]}.get(name, [BONES[name]])
+    for b in bones:
+        turn(rig, b, (1, 0, 0), math.radians(degrees / len(bones)))
+
+
+def shoulder(rig, side):
+    return joint(rig, f"upperarm01.{side}")
 
 
 def reach(rig, side, target, pole):
     """Bends an arm at the elbow so the wrist arrives at `target`; `pole` says which way the elbow points."""
-    bpy.context.view_layer.update()
-    up, fore = rig.pose.bones[f"upper_arm.{side}"], rig.pose.bones[f"forearm.{side}"]
-    S = rig.matrix_world @ up.head
-    L1, L2 = up.length, fore.length
+    S, E, W = (joint(rig, f"{b}.{side}") for b in ("upperarm01", "lowerarm01", "wrist"))
+    L1, L2 = (E - S).length, (W - E).length
     P = Vector(target)
     d = min((P - S).length, (L1 + L2) * 0.995)
     axis = (P - S).normalized()
@@ -178,10 +168,121 @@ def reach(rig, side, target, pole):
     a = (L1 * L1 - L2 * L2 + d * d) / (2 * d)
     r = math.sqrt(max(0.0, L1 * L1 - a * a))
     out = Vector(pole) - Vector(pole).dot(axis) * axis
-    elbow = S + axis * a + out.normalized() * r
-    aim(rig, f"upper_arm.{side}", elbow)
+    aim(rig, f"upper_arm.{side}", S + axis * a + out.normalized() * r)
     aim(rig, f"forearm.{side}", P)
     return P
+
+
+def palm_normal(rig, side):
+    """Which way the palm faces, from the knuckles."""
+    along = (rig.matrix_world @ rig.pose.bones[f"finger3-1.{side}"].tail) - joint(rig, f"finger3-1.{side}")
+    across = joint(rig, f"finger2-1.{side}") - joint(rig, f"finger5-1.{side}")
+    return along.cross(across).normalized() * (1 if side == "L" else -1)
+
+
+def palm_to(rig, side, toward):
+    """Turns the forearm and hand about their own length until the palm faces `toward` (a
+    direction in world space) as nearly as it can: most of the turn in the forearm, the rest at
+    the wrist, as in a real arm."""
+    pointing = joint(rig, f"finger3-1.{side}") - joint(rig, f"wrist.{side}")
+    for bone, nxt, share in (("lowerarm02", "wrist", 0.6), ("wrist", "finger3-1", 1.0)):
+        axis = (joint(rig, f"{nxt}.{side}") - joint(rig, f"{bone}.{side}")).normalized()
+        flat = lambda v: v - v.dot(axis) * axis
+        a, b = flat(palm_normal(rig, side)), flat(Vector(toward))
+        if a.length < 1e-4 or b.length < 1e-4:
+            continue
+        turn(rig, f"{bone}.{side}", axis, a.angle(b) * (1 if a.cross(b).dot(axis) > 0 else -1) * share)
+        aim(rig, f"hand.{side}", joint(rig, f"wrist.{side}") + pointing)       # turning the forearm must not swing the hand away
+
+
+def curl(rig, side, amount=1.0):
+    """A hand at rest: every finger joint bent a little towards the palm, the little finger
+    most, the thumb drawn in. amount 0 leaves the fingers straight, 2 makes a loose grip."""
+    for finger, degrees in ((2, 20), (3, 24), (4, 28), (5, 32)):
+        for part, share in ((1, 0.9), (2, 1.1), (3, 0.7)):
+            name = f"finger{finger}-{part}.{side}"
+            along = ((rig.matrix_world @ rig.pose.bones[name].tail) - joint(rig, name)).normalized()
+            turn(rig, name, along.cross(palm_normal(rig, side)), math.radians(degrees * share * amount))
+    for part in (2, 3):
+        name = f"finger1-{part}.{side}"
+        along = ((rig.matrix_world @ rig.pose.bones[name].tail) - joint(rig, name)).normalized()
+        turn(rig, name, along.cross(palm_normal(rig, side)), math.radians(12 * amount))
+
+
+def mark_beard(body, eyes):
+    """Marks where a beard grows (jaw, chin, upper lip), while the head is upright and easy to measure."""
+    seen = [eyes.matrix_world @ v.co for v in eyes.data.vertices]
+    eye = sum(seen, Vector()) / len(seen)
+    co = [body.matrix_world @ v.co for v in body.data.vertices]
+    face = [i for i, v in enumerate(co) if abs(v.x) < 0.11 and eye.z - 0.2 < v.z < eye.z + 0.15]
+    D = 0.068 * max(v.z for v in co)                # from the eyes down to the chin
+    chin = eye.z - D
+    mid_y = (min(co[i].y for i in face) + max(co[i].y for i in face)) / 2
+    normals = [v.normal for v in body.data.vertices]
+    grown = []
+    for i in face:
+        v = co[i]
+        if not (chin - 0.012 < v.z < eye.z - 0.44 * D and v.y < mid_y + 0.01):
+            continue
+        lips = abs(v.x) < 0.027 and eye.z - 0.72 * D < v.z < eye.z - 0.56 * D and v.y < mid_y - 0.05
+        nose = abs(v.x) < 0.02 and v.z > eye.z - 0.5 * D
+        under = v.z < chin + 0.005 and normals[i].z < -0.75 and v.y > mid_y - 0.03       # the throat is not bearded
+        if not (lips or nose or under):
+            grown.append(i)
+    body.vertex_groups.new(name="Beard").add(grown, 1.0, "REPLACE")
+
+
+def name_parts(body):
+    """Gives the body the handful of part names our cloth code (and countdown.py's living loop)
+    looks for, summed from MakeHuman's bone weights."""
+    alias = {"head": (("head", "jaw", "levator", "oculi", "orbicularis", "oris", "risorius", "special", "temporalis", "tongue", "eye"), ""),
+             "neck": (("neck",), ""), "hips": (("spine05", "pelvis"), ""), "spine": (("spine04", "spine03"), ""),
+             "chest": (("spine02", "spine01", "clavicle", "shoulder01", "breast"), "")}
+    for sd in "LR":
+        alias[f"hand.{sd}"] = (("wrist", "finger", "metacarpal"), sd)
+        alias[f"forearm.{sd}"] = (("lowerarm",), sd)
+        alias[f"upper_arm.{sd}"] = (("upperarm",), sd)
+        alias[f"foot.{sd}"] = (("foot", "toe"), sd)
+        alias[f"shin.{sd}"] = (("lowerleg",), sd)
+        alias[f"thigh.{sd}"] = (("upperleg",), sd)
+    names = {g.index: g.name for g in body.vertex_groups}
+    sums = {a: {} for a in alias}
+    for v in body.data.vertices:
+        for g in v.groups:
+            n = names[g.group]
+            for a, (starts, sd) in alias.items():
+                if n.startswith(starts) and (not sd or n.endswith("." + sd)):
+                    sums[a][v.index] = sums[a].get(v.index, 0.0) + g.weight
+    for g in [g for g in body.vertex_groups if g.name in alias]:
+        body.vertex_groups.remove(g)
+    for a, ws in sums.items():
+        vg = body.vertex_groups.new(name=a)
+        for i, w in ws.items():
+            vg.add([i], min(1.0, w), "REPLACE")
+
+
+# ---------------------------------------------------------------------------
+# Hair, cloth and what is carried
+# ---------------------------------------------------------------------------
+
+def freeze(obj):
+    """Bakes every modifier (pose, cloth, …) into the mesh as it stands on the current frame."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(obj.evaluated_get(dg))
+    old = obj.data
+    obj.modifiers.clear()
+    obj.data = me
+    if old.users == 0:
+        bpy.data.meshes.remove(old)
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    return obj
+
+
+def weights(obj, names):
+    """Per-vertex summed weight of the named bone groups."""
+    idx = {obj.vertex_groups[n].index for n in names if n in obj.vertex_groups}
+    return [sum(g.weight for g in v.groups if g.group in idx) for v in obj.data.vertices]
 
 
 def hair(body, group, mat, lift=0.012):
@@ -210,63 +311,18 @@ def hair(body, group, mat, lift=0.012):
     return h
 
 
-def aim(rig, name, target):
-    """Swings a bone about its own joint until it points at `target` (world space)."""
-    bpy.context.view_layer.update()
-    pb = rig.pose.bones[name]
-    M = rig.matrix_world @ pb.matrix
-    head = M.translation.copy()
-    current = (rig.matrix_world @ pb.tail) - head
-    want = Vector(target) - head
-    R = current.rotation_difference(want).to_matrix().to_4x4()
-    T = Matrix.Translation(head)
-    pb.matrix = rig.matrix_world.inverted() @ (T @ R @ T.inverted() @ M)
-    bpy.context.view_layer.update()
-
-
-def pitch(rig, name, degrees):
-    """Tips a bone forward (towards -y, the way the figure faces) about its own joint."""
-    bpy.context.view_layer.update()
-    pb = rig.pose.bones[name]
-    M = rig.matrix_world @ pb.matrix
-    T = Matrix.Translation(M.translation)
-    R = Matrix.Rotation(math.radians(degrees), 4, "X")
-    pb.matrix = rig.matrix_world.inverted() @ (T @ R @ T.inverted() @ M)
-    bpy.context.view_layer.update()
-
-
-def freeze(obj):
-    """Bakes every modifier (pose, cloth, …) into the mesh as it stands on the current frame."""
-    dg = bpy.context.evaluated_depsgraph_get()
-    me = bpy.data.meshes.new_from_object(obj.evaluated_get(dg))
-    old = obj.data
-    obj.modifiers.clear()
-    obj.data = me
-    if old.users == 0:
-        bpy.data.meshes.remove(old)
-    for p in obj.data.polygons:
-        p.use_smooth = True
-    return obj
-
-
-def weights(obj, names):
-    """Per-vertex summed weight of the named bone groups."""
-    idx = {obj.vertex_groups[n].index for n in names if n in obj.vertex_groups}
-    return [sum(g.weight for g in v.groups if g.group in idx) for v in obj.data.vertices]
-
-
-def tunic(body, mat):
+def tunic(body, mat, neckline=0.4):
     """A close-fitting garment over torso and arms: the body's own surface, let out a little."""
     select_only(body)
     bpy.ops.object.duplicate()
     t = bpy.context.object
     t.name = "Tunic"
-    skin = weights(t, ["head", "hand.L", "hand.R", "foot.L", "foot.R", "shin.L", "shin.R", "thigh.L", "thigh.R"])
+    skin = weights(t, ["head", "hand.L", "hand.R", "foot.L", "foot.R", "shin.L", "shin.R"])     # (the thighs stay: MakeHuman counts the hips with them)
     neck = weights(t, ["neck"])
     bm = bmesh.new()
     bm.from_mesh(t.data)
     bm.verts.ensure_lookup_table()
-    drop = [v for v in bm.verts if skin[v.index] > 0.45 or neck[v.index] > 0.75]
+    drop = [v for v in bm.verts if skin[v.index] > 0.45 or neck[v.index] > neckline]
     bmesh.ops.delete(bm, geom=drop, context="VERTS")
     bm.to_mesh(t.data)
     bm.free()
@@ -307,24 +363,46 @@ def grid_cloth(name, width, length, nx, ny, origin, pin, hole=None):
     return o
 
 
-def waist_outline(body, z, segs=96, ease=0.014):
-    """The outline of the torso at height z: its centre, and how far the body reaches from it in
-    each of `segs` directions (plus a little ease, so cloth lies on it rather than in it)."""
+def along_spine(rig, distance):
+    """The point `distance` up the spine from the hip joint, following the spine's own bend,
+    and the way the spine runs there. A bowed figure's waist is forward of the hips, not above."""
+    chain = [joint(rig, n) for n in ("spine05", "spine04", "spine03", "spine02", "spine01")]
+    for a, b in zip(chain, chain[1:]):
+        step = (b - a).length
+        if distance <= step or b is chain[-1]:
+            return a + (b - a).normalized() * distance, (b - a).normalized()
+        distance -= step
+
+
+def ring_frame(axis):
+    """Two directions at right angles to `axis` and to each other: across the body, and front to back."""
+    u = Vector((1, 0, 0)) - axis * axis.x
+    u.normalize()
+    return u, axis.cross(u)
+
+
+def waist_outline(body, origin, axis, segs=96, ease=0.007):
+    """The outline of the torso where the plane through `origin` square to the spine (`axis`)
+    cuts it: its centre, and how far the body reaches from it in each of `segs` directions
+    (plus a little ease, so cloth lies on it rather than in it). Cutting square to the spine
+    matters: a level cut through a bowed torso is a long oval that the body does not fill."""
     torso = weights(body, ["hips", "spine", "chest"])
-    band = [v.co for v in body.data.vertices if abs(v.co.z - z) < 0.03 and torso[v.index] > 0.5]
-    cx = (min(v.x for v in band) + max(v.x for v in band)) / 2
-    cy = (min(v.y for v in band) + max(v.y for v in band)) / 2
+    u, w = ring_frame(axis)
+    band = [v.co - origin for v in body.data.vertices if abs((v.co - origin).dot(axis)) < 0.018 and torso[v.index] > 0.5]
+    flat = [(d.dot(u), d.dot(w)) for d in band]
+    cu = (min(f[0] for f in flat) + max(f[0] for f in flat)) / 2
+    cw = (min(f[1] for f in flat) + max(f[1] for f in flat)) / 2
     reach = [0.0] * segs
-    for v in band:
-        a = math.atan2(v.y - cy, v.x - cx) % (2 * math.pi)
+    for fu, fw in flat:
+        a = math.atan2(fw - cw, fu - cu) % (2 * math.pi)
         k = int(a / (2 * math.pi) * segs) % segs
-        reach[k] = max(reach[k], math.hypot(v.x - cx, v.y - cy))
+        reach[k] = max(reach[k], math.hypot(fu - cu, fw - cw))
     known = [r for r in reach if r > 0]
     typical = sum(known) / len(known)
     reach = [r if r > 0 else typical for r in reach]
     for _ in range(4):                                              # even out the jitter between neighbours
         reach = [(reach[k - 1] + 2 * reach[k] + reach[(k + 1) % segs]) / 4 for k in range(segs)]
-    return (cx, cy), [r + ease for r in reach]
+    return origin + u * cu + w * cw, [r + ease for r in reach]
 
 
 def smoothstep01(t):
@@ -332,21 +410,31 @@ def smoothstep01(t):
     return t * t * (3 - 2 * t)
 
 
-def skirt_cloth(name, body, top_z, hem_z, hem_r, segs=96, rows=50, pleats=11, depth=0.07):
-    """The skirt of a tunic. Its top edge follows the wearer's own waist, held there as a belt
-    would hold it, so body and robe are one continuous garment; below that it widens into
-    soft pleats and is left to fall. Returns (cloth, the waist ring for the belt)."""
-    (cx, cy), waist = waist_outline(body, top_z, segs)
+def skirt_cloth(name, body, origin, axis, hem_z, hem_r, segs=96, rows=50, pleats=11, depth=0.07):
+    """The skirt of a tunic. Its top edge follows the wearer's own waist, square to the spine
+    and held there as a belt would hold it, so body and robe are one continuous garment; from
+    there it runs down over the hips, turns to hang plumb, widens into soft pleats and is left
+    to fall. Returns (cloth, the waist ring for the belt)."""
+    centre, waist = waist_outline(body, origin, axis, segs)
+    up = Vector((0, 0, 1))
+    leans = []
+    for r in range(rows + 1):                                       # which way each row faces: with the spine at the belt, plumb below the hips
+        n = axis.lerp(up, smoothstep01(r / rows / 0.3))
+        leans.append(n.normalized())
+    step = (centre.z - hem_z) / sum(n.z for n in leans[1:])
     verts, faces = [], []
+    at = centre.copy()
     for r in range(rows + 1):
         f = r / rows
-        z = top_z + (hem_z - top_z) * f
+        if r:
+            at = at - leans[r] * step
+        u, w = ring_frame(leans[r])
         open_out = smoothstep01(f / 0.3)                           # snug at the belt, full by the hips
         for s in range(segs):
             a = 2 * math.pi * s / segs
             full = (waist[s] + (hem_r - waist[s]) * f ** 0.8) * (1 + depth * math.sin(pleats * a + 0.7 * math.sin(3 * a)))
             rad = waist[s] * (1 - open_out) + max(full, waist[s]) * open_out
-            verts.append((cx + rad * math.cos(a), cy + rad * math.sin(a), z))
+            verts.append(tuple(at + u * (rad * math.cos(a)) + w * (rad * math.sin(a))))
     for r in range(rows):
         for s in range(segs):
             a, b = r * segs + s, r * segs + (s + 1) % segs
@@ -356,9 +444,43 @@ def skirt_cloth(name, body, top_z, hem_z, hem_r, segs=96, rows=50, pleats=11, de
     o = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(o)
     o.vertex_groups.new(name="Pin").add(list(range(segs * 3)), 1.0, "REPLACE")
-    ring = [(cx + (waist[s] + 0.006) * math.cos(2 * math.pi * s / segs), cy + (waist[s] + 0.006) * math.sin(2 * math.pi * s / segs), top_z - 0.02)
+    u, w = ring_frame(axis)
+    low = centre - axis * 0.016
+    ring = [tuple(low + u * ((waist[s] + 0.003) * math.cos(2 * math.pi * s / segs)) + w * ((waist[s] + 0.003) * math.sin(2 * math.pi * s / segs)))
             for s in range(0, segs, 6)]
-    return o, ring
+    return o, ring, centre
+
+
+def blouse(top, skirt, centre, axis, segs=96, reach=0.17):
+    """Lets the tunic out over the belt, as a belted tunic does, until it is as full as the
+    skirt just below: without this the skirt's gathered top stands out round a narrower torso
+    like the rim of a tub, and upper and lower body look like two pieces that do not meet."""
+    u, w = ring_frame(axis)
+
+    def polar(co):
+        d = co - centre
+        return d.dot(axis), math.hypot(d.dot(u), d.dot(w)), int((math.atan2(d.dot(w), d.dot(u)) % (2 * math.pi)) / (2 * math.pi) * segs) % segs
+
+    rim = [0.0] * segs
+    for v in skirt.data.vertices:
+        h, r, k = polar(v.co)
+        if h > -0.04:
+            rim[k] = max(rim[k], r)
+    typical = sum(rim) / segs
+    rim = [r or typical for r in rim]
+    for _ in range(6):
+        rim = [(rim[k - 1] + 2 * rim[k] + rim[(k + 1) % segs]) / 4 for k in range(segs)]
+    torso = weights(top, ["hips", "spine", "chest"])
+    for v in top.data.vertices:
+        h, r, k = polar(v.co)
+        if torso[v.index] <= 0.5 or not -0.03 < h < reach or r < 1e-4:
+            continue
+        t = 1 - smoothstep01((h - 0.02) / (reach - 0.02))
+        more = max(0.0, rim[k] - 0.003 - r) * t * smoothstep01((torso[v.index] - 0.5) / 0.3)
+        d = v.co - centre
+        out = (u * d.dot(u) + w * d.dot(w)) / r
+        v.co = v.co + out * more
+    top.data.update()
 
 
 def make_cloth(o, stiffness=10.0, bending=0.35, mass=0.22):
@@ -431,7 +553,7 @@ def brow(body):
 
 
 def ground_plane():
-    bpy.ops.mesh.primitive_plane_add(size=8, location=(0, 0, 0))
+    bpy.ops.mesh.primitive_plane_add(size=8, location=(0, 0, -0.014))      # cloth rests a little off it: this brings hems to the ground
     g = bpy.context.object
     g.name = "ClothFloor"
     collide(g, 0.004)
@@ -488,7 +610,7 @@ def skin_material(name, color):
     b.inputs["Subsurface Radius"].default_value = (0.9, 0.35, 0.2)
     b.inputs["Subsurface Scale"].default_value = 0.012
     add_bump(m, scale=420.0, strength=0.05, detail=2.0)
-    # Painted eyebrows and lips (see skeleton()).
+    # (Used by countdown.py for the child. Eyebrows and lips can be painted through "Brow" / "Lip" attributes.)
     nt = m.node_tree
     out = None
     for attr_name, paint, amount in (("Brow", (0.03, 0.018, 0.012), 0.7), ("Lip", (color[0] * 0.8, color[1] * 0.5, color[2] * 0.5), 0.6)):
@@ -571,16 +693,9 @@ def head_wrap(body, mat, rng, loops=6):
 
 def rope_belt(ring, mat):
     """A cord tied round the waist, lying on the cloth all the way round."""
-    o = curve_tube("Belt", ring, 0.012, resolution=6, closed=True)
+    o = curve_tube("Belt", ring, 0.009, resolution=6, closed=True)
     o.data.materials.append(mat)
     return o
-
-
-def finish_body(body, rig, skin):
-    freeze(body)
-    bpy.data.objects.remove(rig, do_unlink=True)
-    body.data.materials[0] = skin
-    collide(body)
 
 
 def root_of(objs, name):
@@ -592,10 +707,45 @@ def root_of(objs, name):
     return root
 
 
-def kneel(rig):
+def gift(kind, at, mats):
+    """What the Magi brought: a casket of gold, a jar of frankincense, a flask of myrrh."""
+    x, y, z = at
+    if kind == "casket":
+        box = cube("Casket", (0.17, 0.12, 0.085), (x, y, z + 0.0425), bevel=0.012)
+        assign(box, mats["gold"])
+        lid = cube("CasketLid", (0.18, 0.13, 0.03), (x, y, z + 0.1), bevel=0.014)
+        assign(lid, mats["gold"])
+        return [box, lid]
+    made = []
+    wide = 0.058 if kind == "jar" else 0.062
+    for name, r, dz, sc, mat in (("Body", wide, wide * 1.15, (1, 1, 1.15), "alabaster" if kind == "jar" else "bronze"),
+                                 ("Neck", wide * 0.42, wide * 2.35, (1, 1, 1.5), "alabaster" if kind == "jar" else "bronze"),
+                                 ("Stopper", wide * 0.5, wide * 2.95, (1, 1, 0.7), "gold")):
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=(x, y, z + dz), segments=24, ring_count=14)
+        o = bpy.context.object
+        o.name = f"Gift{name}"
+        o.scale = sc
+        for p in o.data.polygons:
+            p.use_smooth = True
+        assign(o, mats[mat])
+        made.append(o)
+    return made
+
+
+# ---------------------------------------------------------------------------
+# Poses
+# ---------------------------------------------------------------------------
+
+def kneel(rig, lean=5, sit=15):
+    """On both knees, shins and insteps flat on the ground, the hips resting a little back
+    from the knees (`sit` degrees) and the body inclined forward from the hips (`lean`)."""
+    if lean:
+        pitch(rig, "hips", lean)
     for side in ("L", "R"):
-        pitch(rig, f"shin.{side}", 96)
-        pitch(rig, f"foot.{side}", 55)
+        hip = joint(rig, f"upperleg01.{side}")
+        aim(rig, f"thigh.{side}", hip + Vector((0, -math.sin(math.radians(sit)), -math.cos(math.radians(sit)))))
+        aim(rig, f"shin.{side}", joint(rig, f"lowerleg01.{side}") + Vector((0, 1, 0)))
+        aim(rig, f"foot.{side}", joint(rig, f"foot.{side}") + Vector((0, 1, -0.22)))
 
 
 def bow(rig, spine=0, chest=0, neck=0, head=0):
@@ -605,20 +755,19 @@ def bow(rig, spine=0, chest=0, neck=0, head=0):
     bpy.context.view_layer.update()
 
 
-def shoulder(rig, side):
-    return rig.matrix_world @ rig.pose.bones[f"upper_arm.{side}"].head
-
-
 def pose_mary(rig):
-    """Kneeling over the manger: one hand reaching to the child, the other at her heart."""
-    kneel(rig)
-    bow(rig, spine=9, chest=8, neck=10, head=12)
+    """Kneeling by the manger, her back straight and her head gently bowed to the child: one
+    hand held out low towards him, the other at her heart."""
+    kneel(rig, lean=3, sit=12)
+    bow(rig, spine=1, chest=1, neck=9, head=12)
     s = shoulder(rig, "R")
-    w = reach(rig, "R", (s.x + 0.04, s.y - 0.36, s.z - 0.2), (-0.5, 0.3, -1.0))
-    aim(rig, "hand.R", w + Vector((0.03, -0.12, -0.07)))
+    w = reach(rig, "R", (s.x + 0.05, s.y - 0.34, s.z - 0.2), (-0.5, 0.3, -1.0))
+    aim(rig, "hand.R", w + Vector((0.02, -0.12, -0.07)))
+    palm_to(rig, "R", (0.35, -0.2, -1.0))                  # open over the child, palm down
     s = shoulder(rig, "L")
-    w = reach(rig, "L", (0.05, s.y - 0.16, s.z - 0.17), (0.6, 0.3, -1.0))
-    aim(rig, "hand.L", w + Vector((-0.15, -0.02, 0.06)))
+    w = reach(rig, "L", (0.06, s.y - 0.17, s.z - 0.08), (0.6, 0.3, -1.0))
+    aim(rig, "hand.L", w + Vector((-0.15, -0.01, 0.07)))
+    palm_to(rig, "L", (0.0, 1.0, -0.2))                    # laid flat on her breast
     return {"kneel": True}
 
 
@@ -632,28 +781,31 @@ def pose_joseph(rig):
     s = shoulder(rig, "L")
     w = reach(rig, "L", (0.07, s.y - 0.15, s.z - 0.2), (0.6, 0.3, -1.0))
     aim(rig, "hand.L", w + Vector((-0.16, -0.01, 0.05)))
-    return {"staff": staff, "staff_top": 1.9}
+    palm_to(rig, "L", (0.0, 1.0, -0.2))
+    return {"staff": staff, "staff_top": 1.9, "grip": "R"}
 
 
 def pose_praying(rig):
     """A shepherd on his knees, hands pressed together."""
     kneel(rig)
-    bow(rig, spine=9, chest=7, neck=10, head=9)
+    bow(rig, spine=3, chest=3, neck=9, head=9)
     for side, sx in (("L", 1), ("R", -1)):
         s = shoulder(rig, side)
-        w = reach(rig, side, (sx * 0.02, s.y - 0.2, s.z - 0.26), (sx * 0.55, 0.3, -1.0))
-        aim(rig, f"hand.{side}", Vector((sx * 0.004, w.y - 0.09, w.z + 0.17)))
+        w = reach(rig, side, (sx * 0.03, s.y - 0.22, s.z - 0.24), (sx * 0.55, 0.3, -1.0))
+        aim(rig, f"hand.{side}", Vector((sx * 0.012, w.y - 0.08, w.z + 0.17)))
+        palm_to(rig, side, (-sx, 0.0, 0.0))                # palm to palm
     return {"kneel": True}
 
 
 def pose_youth(rig):
-    """A boy kneeling, hands resting on his knees, looking at the child."""
-    kneel(rig)
-    bow(rig, spine=5, chest=4, neck=7, head=5)
+    """A boy kneeling, hands resting on his thighs, looking at the child."""
+    kneel(rig, lean=3)
+    bow(rig, spine=2, chest=2, neck=8, head=6)
     for side, sx in (("L", 1), ("R", -1)):
         s = shoulder(rig, side)
-        w = reach(rig, side, (sx * 0.1, s.y - 0.15, s.z - 0.47), (sx * 0.6, 0.6, -0.6))
-        aim(rig, f"hand.{side}", w + Vector((0.0, -0.1, -0.1)))
+        w = reach(rig, side, (sx * 0.11, s.y - 0.2, s.z - 0.36), (sx * 0.6, 0.6, -0.6))
+        aim(rig, f"hand.{side}", w + Vector((-sx * 0.02, -0.12, -0.06)))
+        palm_to(rig, side, (0.0, -0.3, -1.0))
     return {"kneel": True}
 
 
@@ -667,13 +819,13 @@ def pose_elder(rig):
     s = shoulder(rig, "L")
     w2 = reach(rig, "L", (0.035, s.y - 0.31, s.z - 0.26), (0.6, 0.3, -1.0))
     aim(rig, "hand.L", w2 + Vector((-0.08, -0.06, -0.03)))
-    return {"staff": staff, "staff_top": 1.62}
+    return {"staff": staff, "staff_top": 1.62, "grip": "LR"}
 
 
 def pose_offering(rig):
     """One of the Magi on his knees, holding out a casket in both hands."""
     kneel(rig)
-    bow(rig, spine=7, chest=6, neck=9, head=10)
+    bow(rig, spine=3, chest=3, neck=9, head=10)
     for side, sx in (("L", 1), ("R", -1)):
         s = shoulder(rig, side)
         w = reach(rig, side, (sx * 0.1, s.y - 0.3, s.z - 0.25), (sx * 0.6, 0.3, -1.0))
@@ -702,31 +854,6 @@ def pose_adoring(rig):
     return {"kneel": True, "gift": ("flask", Vector((0.08, s.y - 0.78, 0.0))), "gift_on_ground": True}
 
 
-def gift(kind, at, mats):
-    """What the Magi brought: a casket of gold, a jar of frankincense, a flask of myrrh."""
-    x, y, z = at
-    if kind == "casket":
-        box = cube("Casket", (0.17, 0.12, 0.085), (x, y, z + 0.0425), bevel=0.012)
-        assign(box, mats["gold"])
-        lid = cube("CasketLid", (0.18, 0.13, 0.03), (x, y, z + 0.1), bevel=0.014)
-        assign(lid, mats["gold"])
-        return [box, lid]
-    made = []
-    wide = 0.058 if kind == "jar" else 0.062
-    for name, r, dz, sc, mat in (("Body", wide, wide * 1.15, (1, 1, 1.15), "alabaster" if kind == "jar" else "bronze"),
-                                 ("Neck", wide * 0.42, wide * 2.35, (1, 1, 1.5), "alabaster" if kind == "jar" else "bronze"),
-                                 ("Stopper", wide * 0.5, wide * 2.95, (1, 1, 0.7), "gold")):
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=(x, y, z + dz), segments=24, ring_count=14)
-        o = bpy.context.object
-        o.name = f"Gift{name}"
-        o.scale = sc
-        for p in o.data.polygons:
-            p.use_smooth = True
-        assign(o, mats[mat])
-        made.append(o)
-    return made
-
-
 def pose_walking(staff):
     """Mid-stride, coming down from the fields: with a staff in the right hand, or arms loose."""
     def pose(rig):
@@ -740,7 +867,7 @@ def pose_walking(staff):
         if staff:
             w = reach(rig, "R", (s.x - 0.05, s.y - 0.3, s.z - 0.3), (-0.4, 0.5, -1.0))
             aim(rig, "hand.R", w + Vector((0.05, -0.1, -0.02)))
-            info.update(staff=w + Vector((0.02, -0.075, 0.0)), staff_top=1.8)
+            info.update(staff=w + Vector((0.02, -0.075, 0.0)), staff_top=1.8, grip="R")
         else:
             w = reach(rig, "R", (s.x - 0.05, s.y + 0.12, s.z - 0.52), (-0.5, 0.8, 0.0))
             aim(rig, "hand.R", w + Vector((0.0, 0.03, -0.15)))
@@ -751,43 +878,65 @@ def pose_walking(staff):
     return pose
 
 
-def figure(name, kind, pose, look, mats, seed=1):
-    """One dressed person. `look`: skin, tunic, mantle (None | ("head"|"shoulders", width, length,
-    material)), hair / beard (material names or None), wrap
-    (material of a head wrap or None), skirt_hem (radius)."""
+# ---------------------------------------------------------------------------
+# The cast
+# ---------------------------------------------------------------------------
+
+def figure(name, pose, look, mats, seed=1):
+    """One dressed person. `look`: body (MakeHuman's age, build, ...), skin (folder, tint),
+    hair (style, tint) or None, beard (material name) or None, tunic, mantle (None |
+    ("head"|"shoulders", width, length, material)), wrap (material of a head wrap or None),
+    skirt_hem (radius), fingers (how far the hands close: 1 at rest)."""
     import random
     rng = random.Random(seed)
     before = set(bpy.data.objects)
-    body = load_body(kind)
-    rig, j = skeleton(body)
-    H = j["H"]
-    info = pose(rig)
-    bpy.context.view_layer.update()
-    drop = 0.0
-    if info.get("kneel"):
-        drop = min((rig.matrix_world @ rig.pose.bones[f"shin.{s}"].head).z for s in ("L", "R")) - 0.055
-    if info.get("walk"):                           # a stride lowers the hips: stand on the lower foot
-        drop = min((rig.matrix_world @ rig.pose.bones[f"foot.{s}"].tail).z for s in ("L", "R")) - 0.01
-    finish_body(body, rig, mats[look["skin"]])
-    caps = []
-    if look.get("hair"):
-        caps.append(hair(body, "Scalp", mats[look["hair"]]))
+    body, rig, parts = human(look)
+    body.name = f"Body_{name}"
+    H = max((body.matrix_world @ v.co).z for v in body.data.vertices)
+    waist_above = look.get("waist", 0.61) * H - joint(rig, "spine05").z
     if look.get("beard"):
-        caps.append(hair(body, "Beard", mats[look["beard"]], lift=0.008))
-    for o in [body] + caps:
+        mark_beard(body, next(o for o in parts if o.get("part") == "Eyes"))
+    info = pose(rig)
+    for side in ("L", "R"):
+        curl(rig, side, 2.3 if side in info.get("grip", "") else look.get("fingers", 1.0))
+    bpy.context.view_layer.update()
+    waist, spine = along_spine(rig, waist_above)
+    # Keep everyone as they stand: bake the pose into the meshes and let the skeleton go.
+    made = [body] + parts
+    for o in made:
+        for m in [m for m in o.modifiers if m.type == "SUBSURF"]:
+            o.modifiers.remove(m)
+        own = list(o.data.materials)
+        freeze(o)
+        if not len(o.data.materials):
+            for m in own:
+                o.data.materials.append(m)
+    bpy.data.objects.remove(rig, do_unlink=True)
+    for o in made:
+        o.parent = None
+    name_parts(body)
+    caps = [hair(body, "Beard", mats[look["beard"]], lift=0.014)] if look.get("beard") else []
+    drop = min(v.co.z for v in body.data.vertices)     # rest on whatever is lowest: feet, or knees and insteps
+    for o in made + caps:
         o.location.z -= drop
     bpy.context.view_layer.update()
-    select_only(*caps, body)
-    bpy.ops.object.transform_apply(location=True)
+    select_only(*made, *caps)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    waist = waist - Vector((0, 0, drop))
+    waist_z = waist.z
+    collide(body)
+    for o in parts:
+        if o.get("part") == "Hair":
+            collide(o)
 
     floor = ground_plane()
     top = tunic(body, mats[look["tunic"]])
     collide(top)
-    waist_z = 0.635 * H - drop
     kneeling = bool(info.get("kneel"))
-    skirt, ring = skirt_cloth("Skirt", top, waist_z + 0.02, -0.22 if kneeling else 0.02, look.get("skirt_hem", 0.32))
+    skirt, ring, centre = skirt_cloth("Skirt", top, waist + spine * 0.02, spine, -0.22 if kneeling else 0.02, look.get("skirt_hem", 0.32))
     make_cloth(skirt, stiffness=7.5, bending=0.1 if kneeling else 0.28)
     settle([skirt], 55)
+    blouse(top, skirt, centre, spine)
     assign(skirt, mats[look["tunic"]])
     rope_belt(ring, mats[look.get("belt", "rope")])
 
@@ -795,9 +944,10 @@ def figure(name, kind, pose, look, mats, seed=1):
     if look.get("mantle"):
         how, width, length, mat = look["mantle"]
         crown, front = brow(body)
+        front += look.get("veil_back", 0.0)        # worn back from the brow, so the hair shows
         if how == "head":
             # Held over the crown and down to the hairline, so it cannot slip off a bowed head.
-            mantle = grid_cloth("Mantle", width, length, int(width * 46), int(length * 46), (crown.x, front + 0.005, crown.z + 0.03),
+            mantle = grid_cloth("Mantle", width, length, int(width * 46), int(length * 46), (crown.x, front + 0.005, crown.z + 0.03 + look.get("veil_lift", 0.0)),
                                 lambda x, y: abs(x - crown.x) < 0.07 and front + 0.005 <= y < crown.y + 0.07)
         else:
             # Laid across the shoulders with a slot for the neck, held where a brooch or knot would be.
@@ -807,9 +957,15 @@ def figure(name, kind, pose, look, mats, seed=1):
             mantle = grid_cloth("Mantle", width, length, int(width * 46), int(length * 46), (nx_, ny_ - length * 0.42, z),
                                 lambda x, y: abs(abs(x - nx_) - 0.15) < 0.03 and abs(y - ny_) < 0.03,
                                 hole=lambda x, y: abs(x - nx_) < 0.085 and y < ny_ + 0.085)
-        make_cloth(mantle, stiffness=7.0, bending=0.2, mass=0.22)
-        settle([mantle], 72)
+        make_cloth(mantle, stiffness=7.0, bending=look.get("mantle_bend", 0.2), mass=0.22)
+        settle([mantle], look.get("mantle_frames", 72))
         assign(mantle, mats[mat])
+        if look.get("mantle_ends"):                # a veil stops short of the belt: lower down it would tangle with the skirt
+            bm = bmesh.new()
+            bm.from_mesh(mantle.data)
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < waist_z + look["mantle_ends"]], context="VERTS")
+            bm.to_mesh(mantle.data)
+            bm.free()
     bpy.data.objects.remove(floor, do_unlink=True)
 
     # Hair and beards are close caps with a combed grain (see polish()): loose strands at this
@@ -837,9 +993,6 @@ def figure(name, kind, pose, look, mats, seed=1):
 
 def figure_materials():
     return {
-        "skin": skin_material("Skin", (0.44, 0.25, 0.165)),
-        "skin_fair": skin_material("SkinYoung", (0.5, 0.3, 0.21)),
-        "skin_old": skin_material("SkinWeathered", (0.36, 0.2, 0.13)),
         "hair_dark": principled("HairDark", (0.018, 0.011, 0.007), roughness=0.4),
         "hair_brown": principled("HairBrown", (0.05, 0.027, 0.014), roughness=0.4),
         "hair_grey": principled("HairGrey", (0.3, 0.29, 0.27), roughness=0.5),
@@ -854,7 +1007,6 @@ def figure_materials():
         "fleece": principled("Fleece", (0.56, 0.5, 0.4), roughness=0.9),
         "rope": principled("Rope", (0.3, 0.22, 0.12), roughness=0.8),
         # The Magi: men of rank from the east, in deep-dyed cloth, belted and crowned with gold.
-        "skin_dark": skin_material("SkinDark", (0.17, 0.09, 0.055)),
         "robe_crimson": cloth_material("RobeCrimson", (0.13, 0.008, 0.013)),
         "robe_indigo": cloth_material("RobeIndigo", (0.022, 0.02, 0.11)),
         "robe_green": cloth_material("RobeGreen", (0.012, 0.065, 0.04)),
@@ -868,27 +1020,52 @@ def figure_materials():
     }
 
 
+OLIVE = dict(sat=0.9, value=0.86, tint=(1.0, 0.86, 0.72))      # skins of the eastern Mediterranean, from MakeHuman's paler ones
+TANNED = dict(sat=0.9, value=0.72, tint=(1.0, 0.82, 0.66))
+DARK_HAIR = dict(sat=0.7, value=0.28, tint=(0.9, 0.8, 0.7))
+BROWN_HAIR = dict(sat=0.9, value=0.55, tint=(1.0, 0.85, 0.7))
+DARK_BROWN_HAIR = dict(sat=0.8, value=0.36, tint=(1.0, 0.82, 0.68))
+GREY_HAIR = dict(sat=0.08, value=1.5, tint=(1.0, 0.98, 0.95))
+
+
+def build(gender, age, weight=0.5, muscle=0.5, height=0.5, race=(0.15, 0.7, 0.15)):
+    """MakeHuman's sliders: gender 0 a woman, 1 a man; age 0.5 is twenty-five, 1 is ninety."""
+    return {"gender": gender, "age": age, "muscle": muscle, "weight": weight, "proportions": 0.7, "height": height,
+            "cupsize": 0.4, "firmness": 0.6, "race": dict(zip(("asian", "caucasian", "african"), race))}
+
+
 CAST = [
-    # name, body, pose, look, seed
-    ("Mary", "female", pose_mary, dict(skin="skin_fair", tunic="linen", mantle=("head", 1.34, 1.9, "wool_blue"),
-                                       hair="hair_dark"), 11),
-    ("Joseph", "male", pose_joseph, dict(skin="skin", tunic="wool_brown", mantle=("head", 1.36, 1.55, "wool_ochre"),
-                                         hair="hair_dark", beard="hair_dark"), 12),
+    # name, pose, look, seed
+    ("Mary", pose_mary, dict(body=build(0.0, 0.42, weight=0.42, muscle=0.4, height=0.42), skin=("young_caucasian_female", OLIVE),
+                             hair=("long01", BROWN_HAIR), tunic="linen", waist=0.615,
+                             mantle=("head", 0.84, 0.95, "wool_blue"), veil_back=0.055, veil_lift=0.02, mantle_bend=0.06, mantle_frames=110, mantle_ends=0.05), 11),
+    ("Joseph", pose_joseph, dict(body=build(1.0, 0.56, height=0.58), skin=("middleage_caucasian_male", OLIVE),
+                                 hair=("short02", DARK_HAIR), beard="hair_dark", tunic="wool_brown",
+                                 mantle=("head", 1.36, 1.55, "wool_ochre"), veil_lift=0.02), 12),
     # The shepherds wear the plain belted tunic of working men, heads wrapped against the cold.
     # (Cloaks draped over their bent arms came out torn, so they go without.)
-    ("Shepherd", "male", pose_praying, dict(skin="skin", tunic="wool_grey", hair="hair_brown", beard="hair_brown"), 13),
-    ("Youth", "male", pose_youth, dict(skin="skin_fair", tunic="wool_ochre", hair="hair_dark", wrap="wool_rust"), 14),
-    ("Elder", "male", pose_elder, dict(skin="skin_old", tunic="wool_brown", hair="hair_grey", beard="hair_grey", wrap="linen"), 15),
+    ("Shepherd", pose_praying, dict(body=build(1.0, 0.6, muscle=0.6), skin=("middleage_caucasian_male", TANNED),
+                                    hair=("short03", DARK_BROWN_HAIR), beard="hair_brown", tunic="wool_grey",
+                                    fingers=0.25), 13),                # hands pressed together: fingers nearly straight
+    ("Youth", pose_youth, dict(body=build(1.0, 0.33, weight=0.4, muscle=0.4, height=0.4), skin=("young_caucasian_male", OLIVE),
+                               hair=("short01", DARK_HAIR), tunic="wool_ochre", wrap="wool_rust"), 14),
+    ("Elder", pose_elder, dict(body=build(1.0, 0.85, weight=0.45, muscle=0.35, height=0.45), skin=("old_caucasian_male", TANNED),
+                               hair=("short01", GREY_HAIR), beard="hair_grey", tunic="wool_brown", wrap="linen"), 15),
     # The same two younger shepherds on their way down from the fields (countdown.py's "road" stage).
-    ("ShepherdWalk", "male", pose_walking(True), dict(skin="skin", tunic="wool_grey", hair="hair_brown", beard="hair_brown"), 16),
-    ("YouthWalk", "male", pose_walking(False), dict(skin="skin_fair", tunic="wool_ochre", hair="hair_dark", wrap="wool_rust"), 17),
+    ("ShepherdWalk", pose_walking(True), dict(body=build(1.0, 0.6, muscle=0.6), skin=("middleage_caucasian_male", TANNED),
+                                              hair=("short03", DARK_BROWN_HAIR), beard="hair_brown", tunic="wool_grey"), 16),
+    ("YouthWalk", pose_walking(False), dict(body=build(1.0, 0.33, weight=0.4, muscle=0.4, height=0.4), skin=("young_caucasian_male", OLIVE),
+                                            hair=("short01", DARK_HAIR), tunic="wool_ochre", wrap="wool_rust"), 17),
     # The Magi at the manger on Epiphany (countdown.py's "magi-manger" stage), each with his gift.
-    ("Melchior", "male", pose_offering, dict(skin="skin_old", tunic="robe_crimson", hair="hair_grey", beard="hair_grey",
-                                             wrap="silk_gold", circlet=True, belt="gold"), 21),
-    ("Caspar", "male", pose_bearing, dict(skin="skin", tunic="robe_indigo", hair="hair_dark", beard="hair_dark",
-                                          wrap="silk_white", circlet=True, belt="gold"), 22),
-    ("Balthasar", "male", pose_adoring, dict(skin="skin_dark", tunic="robe_green", hair="hair_dark", beard="hair_dark",
-                                             wrap="silk_purple", circlet=True, belt="gold"), 23),
+    ("Melchior", pose_offering, dict(body=build(1.0, 0.8, height=0.5), skin=("old_caucasian_male", OLIVE),
+                                     hair=("short01", GREY_HAIR), beard="hair_grey", tunic="robe_crimson",
+                                     wrap="silk_gold", circlet=True, belt="gold"), 21),
+    ("Caspar", pose_bearing, dict(body=build(1.0, 0.5, height=0.55, race=(0.7, 0.2, 0.1)), skin=("middleage_asian_male", dict(sat=1.0, value=0.9, tint=(1, 0.9, 0.8))),
+                                  hair=("short01", DARK_HAIR), beard="hair_dark", tunic="robe_indigo",
+                                  wrap="silk_white", circlet=True, belt="gold"), 22),
+    ("Balthasar", pose_adoring, dict(body=build(1.0, 0.55, height=0.6, race=(0.05, 0.1, 0.85)), skin=("middleage_african_male", dict(sat=1.0, value=1.0, tint=(1, 1, 1))),
+                                     hair=("short01", DARK_HAIR), beard="hair_dark", tunic="robe_green",
+                                     wrap="silk_purple", circlet=True, belt="gold"), 23),
 ]
 
 
@@ -907,9 +1084,11 @@ def people(only=None):
         return {c[0]: bpy.data.objects[c[0]] for c in CAST}
     before = set(bpy.data.objects)
     mats = figure_materials()
+    for m in mats.values():
+        m.use_fake_user = True                     # MPFB clears out materials nothing wears yet
     roots = {}
-    for name, kind, pose, look, seed in wanted:
-        roots[name] = figure(name, kind, pose, look, mats, seed)
+    for name, pose, look, seed in wanted:
+        roots[name] = figure(name, pose, look, mats, seed)
         print(f"[art] figures: built {name}")
     if not only:
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -930,8 +1109,8 @@ if __name__ == "__main__":
              "Melchior": (-1.0, -1.6, 150), "Caspar": (0.0, -1.9, 180), "Balthasar": (1.0, -1.6, -150)}
     for i, (name, root) in enumerate(cast.items()):
         x, y, yaw = spots[name]
-        if only:                                   # a close look: side by side, turned a little
-            x, y, yaw = (i - (len(cast) - 1) / 2) * 0.95, 0.0, 22 - 44 * (i % 2)
+        if only:                                   # a close look: side by side, turned a little (ART_YAW: all the same way)
+            x, y, yaw = (i - (len(cast) - 1) / 2) * 0.95, 0.0, float(os.environ.get("ART_YAW", 22 - 44 * (i % 2)))
         root.location = (x, y, 0)
         root.rotation_euler = (0, 0, deg(yaw))
     shadow_catcher(size=20)

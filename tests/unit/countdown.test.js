@@ -285,6 +285,31 @@ describe('CountdownScene', () => {
         expect(c).toBeGreaterThan(a);
     });
 
+    test('the living shelter: one film for the family alone and one for each set of visitors', () => {
+        expect(CountdownScene.aliveState({ shepherds: 'field', magi: null })).toBe('base');
+        expect(CountdownScene.aliveState({ shepherds: 'road', magi: 'mid' })).toBe('base');
+        expect(CountdownScene.aliveState({ shepherds: 'manger', magi: 'near' })).toBe('shepherds-manger');
+        expect(CountdownScene.aliveState({ shepherds: 'field', magi: 'manger' })).toBe('magi-manger');
+        const { box, films, mask } = COUNTDOWN_LAND.alive;
+        expect(Object.keys(films).sort()).toEqual(['base', 'magi-manger', 'shepherds-manger']);
+        Object.values(films).forEach(src => expect(src).toMatch(/^assets\/countdown-alive[a-z-]*\.mp4$/));
+        expect(mask).toMatch(/\.webp$/);
+        // The film covers the manger and the lamps of the shelter.
+        const [mx, my] = COUNTDOWN_LAND.manger;
+        expect(box[0]).toBeLessThan(mx);
+        expect(box[2]).toBeGreaterThan(mx);
+        expect(box[1]).toBeLessThan(my);
+        expect(box[3]).toBeGreaterThan(my);
+        // With nothing to draw on (or the screen shut) no film is ever made or played.
+        const scene = new CountdownScene(null);
+        scene.setStory({ shepherds: 'manger' });
+        scene.wake();
+        expect(scene.films).toEqual({});
+        expect(scene.filmPicture()).toBeNull();
+        scene.rest();
+        expect(scene.showing).toBeNull();
+    });
+
     test('left alone the view rests on the shelter and visits the fields every so often; a turn by hand holds for a while', () => {
         const scene = new CountdownScene(null);
         const { rest, glide, stay } = CountdownScene.ROUND;
@@ -331,7 +356,7 @@ describe('CountdownScene', () => {
     test('on a wide screen the picture covers it and the star hangs high over the shelter', () => {
         const at = CountdownScene.place(1600, 900);
         expect(at).toMatchObject({ x: 0, y: 0, dw: 1600, dh: 900 });
-        expect(at.roof.x).toBeCloseTo(0.705 * 1600, 0);
+        expect(at.roof.x).toBeCloseTo(0.7056 * 1600, 0);
         expect(at.star.x).toBe(at.roof.x);                  // directly above the shelter
         expect(at.star.y).toBeLessThan(at.roof.y - 200);
         expect(at.star.y).toBeGreaterThan(900 * 0.12);      // never lost off the top

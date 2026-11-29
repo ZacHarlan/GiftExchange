@@ -402,4 +402,33 @@ test.describe('Countdown to Christmas', () => {
         }
         expect(seen.size).toBeGreaterThan(2);
     });
+
+    test('the living shelter: its film is asked for with the story, and never when motion is unwelcome', async ({ page, browser }) => {
+        // (The test browser cannot play this kind of film, so this checks what is asked for;
+        // the still picture stays underneath whenever the film is not running.)
+        const asked = [];
+        page.on('request', r => { if (/countdown-alive/.test(r.url())) asked.push(r.url().split('/').pop().split('?')[0]); });
+        await page.goto('/#countdown=dec10');
+        await expect(page.locator('#countdownScreen')).toBeVisible();
+        await expect.poll(() => asked).toEqual(expect.arrayContaining(['countdown-alive-mask.webp', 'countdown-alive.mp4']));
+        expect(asked).not.toContain('countdown-alive-shepherds.mp4');
+        // On the days the shepherds are at the manger, theirs.
+        await page.goto('/#countdown=dec22');
+        await page.reload();
+        await expect.poll(() => asked).toContain('countdown-alive-shepherds.mp4');
+        for (const name of ['countdown-alive.mp4', 'countdown-alive-shepherds.mp4', 'countdown-alive-magi.mp4', 'countdown-alive-mask.webp']) {
+            const res = await page.request.get(`/assets/${name}`, { headers: { Range: 'bytes=0-99' } });
+            expect([name, res.status()]).toEqual([name, 206]);
+        }
+
+        const calm = await browser.newContext({ reducedMotion: 'reduce' });
+        const still = await calm.newPage();
+        const films = [];
+        still.on('request', r => { if (/\.mp4/.test(r.url())) films.push(r.url()); });
+        await still.goto('/#countdown=dec10');
+        await expect(still.locator('#countdownScreen')).toBeVisible();
+        await still.waitForTimeout(1500);
+        expect(films).toEqual([]);
+        await calm.close();
+    });
 });

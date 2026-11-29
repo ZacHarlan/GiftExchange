@@ -284,6 +284,13 @@ def natural_height(x, y):
 FIRE_LEVEL = natural_height(FIRE.x, FIRE.y) + 0.7
 
 
+def floor_height(x, y):
+    """What is underfoot at (x, y): the ground, or the trodden floor of the shelter where that
+    is higher (see shelter(): a low mound of earth)."""
+    inside = 1 - (x / (5.3 / 2 + 0.3)) ** 2 - ((y - 0.75) / 2.1) ** 2
+    return max(ground_height(x, y), -0.02 + 0.05 * math.sqrt(inside) if inside > 0 else -1.0)
+
+
 def terrain(mats):
     nx, ny = 360, 320
     verts, faces = [], []
@@ -918,6 +925,11 @@ class Rigid:
     def __init__(self, root):
         self.root = root
         self.base = {o: o.matrix_local.copy() for o in root.children_recursive}
+        # Where each part is now. Kept here, never read back from Blender: an object's matrix
+        # as Blender reports it is stale until the scene is next evaluated, and building on a
+        # stale one adds each frame's movement to the last (a sheep's head once wandered off
+        # across the picture that way).
+        self.now = {o: m.copy() for o, m in self.base.items()}
 
     def named(self, *starts):
         return [o for o in self.base if o.name.startswith(starts)]
@@ -928,14 +940,24 @@ class Rigid:
 
     def reset(self):
         for o, m in self.base.items():
+            self.now[o] = m.copy()
             o.matrix_local = m
+
+    def strayed(self):
+        """How far (in the root's own units) any part's middle is from where it began."""
+        far = 0.0
+        for o, m in self.base.items():
+            mid = sum((Vector(c) for c in o.bound_box), Vector()) / 8
+            far = max(far, ((self.now[o] @ mid) - (m @ mid)).length)
+        return far
 
     def apply(self, objs, pivot, matrix):
         """matrix (4x4, in the root's space) applied about `pivot`, on top of what is there."""
         from mathutils import Matrix
         t = Matrix.Translation(pivot) @ matrix @ Matrix.Translation(-Vector(pivot))
         for o in objs:
-            o.matrix_local = t @ o.matrix_local
+            self.now[o] = t @ self.now[o]
+            o.matrix_local = self.now[o]
 
 
 def sheep_stir(rigid, u, k):
@@ -949,8 +971,8 @@ def sheep_stir(rigid, u, k):
     look = k["look"] * wave(u, 1, k["shift"] + 0.3)
     rigid.apply(head, neck, Matrix.Rotation(math.radians(look), 4, "Z") @ Matrix.Rotation(math.radians(lift), 4, "Y"))
     for i, ear in enumerate(sorted(rigid.named("Ear"), key=lambda o: o.name)):
-        flick = glance(u, k["flick"][i]) + 0.6 * glance(u, (k["flick"][i] + 0.07) % 1)
-        rigid.apply([ear], ear.matrix_local.translation.copy(), Matrix.Rotation(math.radians(26 * flick * (1 if i else -1)), 4, "X"))
+        flick = glance(u, k["flick"][i], width=0.07)            # an ear turns, slowly, once in the loop
+        rigid.apply([ear], rigid.now[ear].translation.copy(), Matrix.Rotation(math.radians(12 * flick * (1 if i else -1)), 4, "X"))
     body = rigid.named("SheepBody")
     breath = 1 + 0.03 * wave(u, k["breaths"], k["shift"])
     rigid.apply(body, rigid.middle(body), Matrix.Diagonal((1, breath, 1 + (breath - 1) * 0.5, 1)))
@@ -976,23 +998,36 @@ def alive(scene, cam, cast, crib, fold, actors, stages, states):
     mary, joseph = Soft(cast["Mary"]), Soft(cast["Joseph"])
     child = Rigid(crib)
     sheep = [Rigid(r) for r in fold]
-    ways = [dict(lift=11, look=18, shift=0.0, flick=(0.22, 0.61), breaths=4),    # the lamb, looking about
-            dict(lift=14, look=8, shift=0.35, flick=(0.48, 0.9), breaths=3),     # the ewe standing
-            dict(lift=5, look=15, shift=0.6, flick=(0.1, 0.74), breaths=3)]      # the ewe at rest
+    ways = [dict(lift=7, look=11, shift=0.0, flick=(0.22, 0.61), breaths=4),     # the lamb, looking about
+            dict(lift=8, look=5, shift=0.35, flick=(0.48, 0.9), breaths=3),      # the ewe standing
+            dict(lift=4, look=9, shift=0.6, flick=(0.1, 0.74), breaths=3)]       # the ewe at rest
 
     def stir(u):
         # Mary bends over the child and back, her hand moving towards him; Joseph looks from the
         # child to her and shifts his weight on his staff. (Sizes chosen to be seen from across
         # the valley: the figures are small in the picture.)
-        mary.pose(person_stir(mary, False, nod=7 * wave(u, 1) + 2 * wave(u, 2, 0.15), turn=5 * wave(u, 1, 0.3),
-                              lean=1.2 * wave(u, 1, 0.55), bow=3.5 * wave(u, 1, 0.05), reach=7 * wave(u, 1, 0.12),
+        mary.pose(person_stir(mary, False, nod=5 * wave(u, 1) + 1.2 * wave(u, 2, 0.15), turn=3.5 * wave(u, 1, 0.3),
+                              lean=0.9 * wave(u, 1, 0.55), bow=2.6 * wave(u, 1, 0.05), reach=5 * wave(u, 1, 0.12),
                               breath=wave(u, 3)))
-        joseph.pose(person_stir(joseph, True, nod=5 * wave(u, 1, 0.4) + 1.5 * wave(u, 2), turn=11 * wave(u, 1, 0.65),
-                                lean=1.3 * wave(u, 1, 0.2), bow=0.8 * wave(u, 1, 0.45), breath=wave(u, 2, 0.3)))
+        joseph.pose(person_stir(joseph, True, nod=3.5 * wave(u, 1, 0.4) + 1.0 * wave(u, 2), turn=7 * wave(u, 1, 0.65),
+                                lean=1.0 * wave(u, 1, 0.2), bow=0.6 * wave(u, 1, 0.45), breath=wave(u, 2, 0.3)))
         child_stir(child, u)
         for one, way in zip(sheep, ways):
             sheep_stir(one, u, way)
         bpy.context.view_layer.update()
+
+    # Before anything is rendered, the whole loop is walked through twice: every part must stay
+    # close to where it began, and the second round must match the first (nothing may build up).
+    reach = []
+    for lap in range(2):
+        far = 0.0
+        for f in range(ALIVE_FRAMES):
+            stir(f / ALIVE_FRAMES)
+            far = max([far] + [r.strayed() for r in sheep + [child]])
+        reach.append(far)
+    print(f"[art] alive check: parts stray at most {reach[0]:.3f} (second lap {reach[1]:.3f})")
+    if reach[0] > 0.2 or abs(reach[0] - reach[1]) > 1e-6:
+        raise SystemExit("[art] alive: a part wanders from its body; not rendering")
 
     # One part of the frame for every state: everyone who is ever in the shelter.
     for a_ in actors:
@@ -1053,9 +1088,10 @@ def land():
     # --- The shelter and everyone in it -------------------------------------
     shelter(mats, rng)
     crib = group(manger(mats, rng), (0.1, 0.55, 0.0), yaw=4)
-    for name, (loc, yaw) in {"Mary": ((-0.82, 0.78, 0.03), 58),         # kneeling at the child's head
-                             "Joseph": ((0.92, 1.28, 0.03), -26)}.items():   # standing behind, watching over them
-        cast[name].location = loc
+    # Everyone rests on the floor, pressed a little into its straw: nobody may hover.
+    for name, (loc, yaw) in {"Mary": ((-0.82, 0.78), 58),               # kneeling at the child's head
+                             "Joseph": ((0.92, 1.28), -26)}.items():    # standing behind, watching over them
+        cast[name].location = (*loc, floor_height(*loc) - 0.012)
         cast[name].rotation_euler = (0, 0, deg(yaw))
     # Lamps: one on a stone by the manger, one on a ledge of the wall; and the gentle light
     # painters have always let fall from the child.
@@ -1071,13 +1107,14 @@ def land():
     look_at(ember, (0.2, 0.3, 0.8))
     assign(cube("Ledge", (0.34, 0.4, 0.09), (2.3, 1.55, 1.22), bevel=0.03), mats["limestone"])
     oil_lamp(mats, (2.24, 1.55, 1.27), 170)
-    oil_lamp(mats, (-2.2, 1.9, 1.02), 120)         # a third, set on the hay-side wall
+    assign(cube("Ledge", (0.46, 0.4, 0.09), (-2.29, 1.9, 0.975), bevel=0.03), mats["limestone"])
+    oil_lamp(mats, (-2.2, 1.9, 1.02), 120)         # a third, on a stone standing out from the hay-side wall
     point_light("MangerLight", (0.05, 0.2, 1.05), 11, (1.0, 0.84, 0.62), radius=0.1)
 
     # Sheep come in with the shepherds: a lamb near the manger, two ewes at the edge.
     fold = []
     for kind, loc, yaw in ((dict(lamb=True), (0.55, -1.5, 0.0), 118),
-                           (dict(), (-3.15, -1.0, 0.0), 14),
+                           (dict(), (-3.9, -1.35, 0.0), 24),               # clear of the post: her head must not meet it
                            (dict(lying=True), (3.2, -1.45, 0.0), 162)):
         root = animals.sheep(rng, **kind)
         root.location = loc
@@ -1182,8 +1219,8 @@ def land():
             c.rotation_euler = (0, 0, deg(8))
         return caravan
 
-    def stand(name, x, y, yaw, sink=0.0):
-        cast[name].location = (x, y, ground_height(x, y) + 0.02 - sink)
+    def stand(name, x, y, yaw, lift=0.005):
+        cast[name].location = (x, y, floor_height(x, y) + lift)
         cast[name].rotation_euler = (0, 0, yaw)
         return cast[name]
 
@@ -1206,14 +1243,14 @@ def land():
             stand("YouthWalk", *ROAD[1], facing(*ROAD[1], ROAD[1][0] + 10, ROAD[1][1] - 4.5)),
             stand("Elder", *ROAD[2], facing(*ROAD[2], ROAD[2][0] + 10, ROAD[2][1] - 2.5))],
         "shepherds-manger": lambda: [
-            stand("Shepherd", -1.5, -0.42, deg(124)),                  # on his knees, hands together
-            stand("Youth", 1.42, -0.5, deg(-128)),                     # the boy
-            stand("Elder", 2.0, 0.62, deg(-74))],                      # the old man on his staff
+            stand("Shepherd", -1.5, -0.42, deg(124), lift=-0.012),                  # on his knees, hands together
+            stand("Youth", 1.42, -0.5, deg(-128), lift=-0.012),                     # the boy
+            stand("Elder", 2.0, 0.62, deg(-74), lift=-0.012)],                      # the old man on his staff
         # Epiphany: "they saw the young child with Mary his mother, and fell down, and worshipped him".
         "magi-manger": lambda: [
-            stand("Balthasar", -1.5, -0.42, deg(124)),                 # bowed low, the myrrh set down before him
-            stand("Melchior", 1.42, -0.5, deg(-128)),                  # kneeling, holding out the gold
-            stand("Caspar", 2.0, 0.62, deg(-74))],                     # standing with the frankincense
+            stand("Balthasar", -1.5, -0.42, deg(124), lift=-0.012),                 # bowed low, the myrrh set down before him
+            stand("Melchior", 1.42, -0.5, deg(-128), lift=-0.012),                  # kneeling, holding out the gold
+            stand("Caspar", 2.0, 0.62, deg(-74), lift=-0.012)],                     # standing with the frankincense
         "magi-far": lambda: caravan_at(*MAGI["far"]),
         "magi-mid": lambda: caravan_at(*MAGI["mid"]),
         "magi-near": lambda: caravan_at(*MAGI["near"]),
@@ -1236,8 +1273,13 @@ def land():
         for a_ in actors:
             show(a_, False)
         for name in combo.split("+"):
-            for a_ in stages[name]():
+            for a_ in (stages[name]() if name != "base" else []):
                 show(a_, True)
+        if os.environ.get("ART_BORDER"):               # "x0,y0,x1,y1" as fractions from the top left: just that part
+            x0, y0, x1, y1 = (float(v) for v in os.environ["ART_BORDER"].split(","))
+            s.render.use_border = s.render.use_crop_to_border = True
+            s.render.border_min_x, s.render.border_max_x = x0, x1
+            s.render.border_min_y, s.render.border_max_y = 1 - y1, 1 - y0
         render(os.path.join(OUT, f"countdown-preview-{n}.png"))
     if os.environ.get("ART_PREVIEW"):
         return

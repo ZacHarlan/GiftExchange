@@ -17,16 +17,9 @@ python3 -c 'import PIL' 2>/dev/null || { echo "Pillow missing: python3 -m pip in
 scenes=("$@")
 (( ${#scenes[@]} )) || scenes=(gift hero dreidel menorah latkes gelt countdown hanukkah icons share)
 
-# The countdown's Nativity figures start from Blender Studio's "Human Base Meshes" (CC0, public
-# domain). They are fetched once into a cache folder and are not kept in this repo.
-HBM_DIR="${HOME}/Library/Caches/giftexchange-art/hbm"
-HBM_ZIP="human-base-meshes-bundle-v1.4.1.zip"
-if [[ " ${scenes[*]} " == *" countdown "* && ! -f "$HBM_DIR/${HBM_ZIP%.zip}/human_base_meshes_bundle.blend" ]]; then
-  echo "[render] fetching Human Base Meshes (CC0)"
-  mkdir -p "$HBM_DIR"
-  curl -fsSL -o "$HBM_DIR/$HBM_ZIP" "https://download.blender.org/demo/asset-bundles/human-base-meshes/$HBM_ZIP"
-  unzip -q -o "$HBM_DIR/$HBM_ZIP" -d "$HBM_DIR"
-fi
+# The countdown's Nativity figures are MakeHuman bodies, made through its Blender add-on MPFB.
+# Install "MPFB" from Blender's extensions and, inside it, the "MakeHuman system assets" pack
+# (both free; the assets are CC0). art/figures.py says so if either is missing.
 mkdir -p art/build
 for s in "${scenes[@]}"; do
   echo "[render] $s"

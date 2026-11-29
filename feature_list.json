@@ -331,5 +331,16 @@
       "countdown-alive"
     ],
     "passes": true
+  },
+  {
+    "id": "nativity-alive",
+    "category": "functional",
+    "description": "The Nativity scene's figures move (owner request 2026-11-29: Mary, Joseph, Jesus and the sheep \"in a very natural and calm kind of way\"). art/countdown.py alive() renders a 12-second loop of the shelter for each of its three states (family alone; with the shepherds; with the Magi), art/post.py and art/film.py turn them into assets/countdown-alive*.mp4, and CountdownScene plays the film for the day's story through a soft mask over the near layer (COUNTDOWN_LAND.alive). Not played with reduced motion; the still picture is always underneath. The renderer refuses to run if any part of a sheep or the child strays from its body. Follow-up 2026-11-29 (owner: kneeling people hovered, splayed fingers, Mary's hair and posture, a lamp in mid-air, a ewe's face through a post; then \"i like the trial a lot better\"): every person is now a MakeHuman body made through the MPFB add-on (art/figures.py), posed on its skeleton with finger joints and dressed in simulated cloth; figures stand on the floor (countdown.py floor_height), the left lamp sits on a ledge, the ewe stands clear of the post; all stills and the three films re-rendered.",
+    "verification": "npx jest tests/unit/countdown.test.js tests/unit/serve.test.js tests/architecture && npx playwright test tests/e2e/countdown.spec.js --workers=2",
+    "priority": 47,
+    "depends_on": [
+      "countdown-alive"
+    ],
+    "passes": true
   }
 ]
