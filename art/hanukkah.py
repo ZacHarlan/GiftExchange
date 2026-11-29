@@ -4,7 +4,7 @@ Writes hanukkah_0.png .. hanukkah_8.png, the same view nine times:
   0 = the menorah waiting, with no candles in it;
   n = night n of Hanukkah: the shamash and n candles, all burning. Candles are set in from the
       viewer's right, one more each night.
-and hanukkah.json: where each flame is in the picture (fractions of its width and height;
+and hanukkah.json: where the tip of each wick is in the picture (fractions of its width and height;
 the shamash first, then the candles from right to left), for the live glow in hanukkah.js.
 
 Quick looks:  ART_SCALE=50 ART_SAMPLES=24 ART_FRAMES=0,8 bash art/render.sh hanukkah
@@ -169,8 +169,11 @@ def build():
     for _, _, lamp in flames + [(0, sf, sl)]:
         lamp.data.use_shadow = True
         lamp.data.shadow_soft_size = 0.05
-    for _, flame, _ in flames + [(0, sf, sl)]:           # a fuller flame than the cut-out's
-        flame.scale = (0.055, 0.055, 0.085)
+    for _, flame, _ in flames + [(0, sf, sl)]:
+        # The flames themselves are drawn live by hanukkah.js, so the camera does not see these;
+        # they stay to be mirrored in the brass and the polished sill.
+        flame.scale = (0.04, 0.04, 0.06)
+        flame.visible_camera = False
     for _, _, lamp in flames + [(0, sf, sl)]:            # and its light from a little higher, off the wax
         lamp.location.z += 0.1
     emit = next(n for n in bpy.data.materials["Flame"].node_tree.nodes if n.type == "EMISSION")
@@ -190,7 +193,8 @@ def main():
     bpy.context.view_layer.update()
 
     def where(flame):
-        v = world_to_camera_view(scene, cam, flame.matrix_world.translation + Vector((0, 0, 0.05)))
+        # The tip of the wick: the flame object sits 0.07 above the candle's top, the wick ends 0.045 above it.
+        v = world_to_camera_view(scene, cam, flame.matrix_world.translation - Vector((0, 0, 0.025)))
         return [round(v.x, 4), round(1 - v.y, 4)]
     with open(os.path.join(OUT, "hanukkah.json"), "w") as fh:
         json.dump({"flames": [where(sf)] + [where(f) for _, f, _ in flames]}, fh)

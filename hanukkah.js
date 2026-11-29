@@ -149,13 +149,13 @@ class HanukkahCalendar {
 // --- The picture ---
 
 // Where things are in the rendered picture, as fractions of its width and height (printed by
-// art/hanukkah.py into art/build/hanukkah.json): the foot of each flame, the shamash first and
-// then the candles from the viewer's right to left, the order they are set in.
+// art/hanukkah.py into art/build/hanukkah.json): the tip of each wick, the shamash first and
+// then the candles from the viewer's right to left, the order they are set in. (The tip of each wick.)
 const HANUKKAH_ART = {
     aspect: 16 / 9,
     src: night => `assets/hanukkah-${night}.webp`,
-    flames: [[0.5, 0.3819], [0.6543, 0.4814], [0.6157, 0.4814], [0.5771, 0.4814], [0.5386, 0.4814],
-        [0.4614, 0.4814], [0.4229, 0.4814], [0.3843, 0.4814], [0.3457, 0.4814]],
+    flames: [[0.5, 0.3967], [0.6542, 0.4961], [0.6157, 0.4961], [0.5771, 0.4961], [0.5386, 0.4961],
+        [0.4614, 0.4961], [0.4229, 0.4961], [0.3843, 0.4961], [0.3458, 0.4961]],
     foot: [0.5, 0.88],          // the menorah's foot: the picture breathes in and out about it
     fits: 2.5,                  // on a narrow screen the picture is at most this many screens wide
 };
@@ -276,37 +276,88 @@ class HanukkahScene {
         b.restore();
     }
 
-    // The living part: over each rendered flame a soft halo that breathes and a small bright
-    // tongue that leans this way and that. Each flame keeps its own time.
+    // The flames. The picture has candles and wicks but no flame of its own: each is drawn
+    // here, alive, as a candle flame really looks — a blue cup about the wick, a dim hollow
+    // just above it, a long pale-gold body brightest at its heart, an amber tip that thins away
+    // to nothing, and a soft glow on the air around. Each sways and breathes in its own time,
+    // and now and then shivers in a draught.
     drawFlames(b, t, at, count, strength) {
-        const s = at.dw * 0.0105;
+        const s = at.dw * 0.0029;                   // half the flame's width at its widest
+        const still = !this.drift;
         b.save();
-        b.globalCompositeOperation = 'lighter';
         for (let i = 0; i < count; i++) {
-            const { x, y } = at.flames[i];
-            const still = !this.drift;
-            const breath = still ? 0.8 : 0.78 + 0.14 * Math.sin(t * 2.3 + i * 1.9) + 0.08 * Math.sin(t * 6.1 + i * 4.3);
-            const lean = still ? 0 : s * 0.22 * (Math.sin(t * 1.7 + i * 2.6) + 0.5 * Math.sin(t * 4.4 + i * 1.3));
-            const tall = s * (1.95 + (still ? 0 : 0.28 * Math.sin(t * 3.4 + i * 3.1)));
-            const cy = y - s * 0.9;
+            const { x, y } = at.flames[i];          // the tip of the wick
+            const a = i * 2.39;                     // this flame's own place in every rhythm
+            const draught = still ? 0 : Math.pow(Math.max(0, Math.sin(t * 0.31 + a * 1.7)), 14);
+            const lean = still ? 0 : s * (0.55 * Math.sin(t * 0.9 + a) + 0.25 * Math.sin(t * 2.3 + a * 1.9) + 1.5 * draught * Math.sin(t * 11 + a));
+            const breath = still ? 1 : 1 + 0.05 * Math.sin(t * 2.9 + a * 3.1) + 0.03 * Math.sin(t * 6.7 + a) - 0.12 * draught;
+            const tall = s * 6.4 * breath;
+            const foot = y + s * 1.1;               // the flame sits down over the wick
+            const tipX = x + lean;
+            const tipY = foot - tall;
+            const glow = (still ? 0.9 : 0.86 + 0.09 * Math.sin(t * 3.7 + a * 2.2) - 0.2 * draught) * strength;
 
-            const halo = b.createRadialGradient(x, cy, 0, x, cy, s * 9);
-            halo.addColorStop(0, `rgba(255, 190, 100, ${0.34 * breath * strength})`);
-            halo.addColorStop(0.3, `rgba(255, 150, 60, ${0.12 * breath * strength})`);
-            halo.addColorStop(1, 'rgba(255, 120, 40, 0)');
-            b.fillStyle = halo;
-            b.fillRect(x - s * 9, cy - s * 9, s * 18, s * 18);
+            // The glow on the air: wide and faint, then close and warm.
+            b.globalCompositeOperation = 'lighter';
+            b.globalAlpha = 1;
+            const cy = foot - tall * 0.45;
+            for (const [radius, inner, outer] of [[s * 26, 0.2, 0.05], [s * 9, 0.3, 0.1]]) {
+                const halo = b.createRadialGradient(x, cy, 0, x, cy, radius);
+                halo.addColorStop(0, `rgba(255, 196, 110, ${inner * glow})`);
+                halo.addColorStop(0.35, `rgba(255, 160, 70, ${outer * glow})`);
+                halo.addColorStop(1, 'rgba(255, 130, 40, 0)');
+                b.fillStyle = halo;
+                b.fillRect(x - radius, cy - radius, radius * 2, radius * 2);
+            }
 
-            const tongue = b.createLinearGradient(x, y + s * 0.4, x + lean, y - tall);
-            tongue.addColorStop(0, `rgba(255, 240, 200, ${0.5 * strength})`);
-            tongue.addColorStop(0.55, `rgba(255, 190, 90, ${0.38 * strength})`);
-            tongue.addColorStop(1, 'rgba(255, 130, 40, 0)');
-            b.fillStyle = tongue;
-            b.beginPath();
-            b.moveTo(x, y + s * 0.45);
-            b.bezierCurveTo(x + s * 0.75, y + s * 0.2, x + s * 0.55 + lean * 0.5, y - tall * 0.55, x + lean, y - tall);
-            b.bezierCurveTo(x - s * 0.55 + lean * 0.5, y - tall * 0.55, x - s * 0.75, y + s * 0.2, x, y + s * 0.45);
-            b.fill();
+            // The body: widest low down, drawn out to a point that leans with the air.
+            const body = (width, low, high, bend) => {
+                const bx = x + lean * bend * 0.3;
+                b.beginPath();
+                b.moveTo(bx, low);
+                b.bezierCurveTo(bx - width * 1.25, low - (low - high) * 0.04, bx - width * 1.0 + lean * bend * 0.35, low - (low - high) * 0.52, x + lean * bend, high);
+                b.bezierCurveTo(bx + width * 1.0 + lean * bend * 0.35, low - (low - high) * 0.52, bx + width * 1.25, low - (low - high) * 0.04, bx, low);
+                b.closePath();
+                b.fill();
+            };
+            b.globalCompositeOperation = 'source-over';
+            b.globalAlpha = strength;
+            b.shadowColor = 'rgba(255, 150, 50, 0.75)';
+            b.shadowBlur = s * 1.6;
+            const fill = b.createLinearGradient(x, foot, tipX, tipY);
+            fill.addColorStop(0, 'rgba(70, 120, 255, 0.5)');
+            fill.addColorStop(0.1, 'rgba(120, 140, 230, 0.55)');
+            fill.addColorStop(0.24, 'rgba(255, 190, 90, 0.9)');
+            fill.addColorStop(0.5, 'rgba(255, 232, 160, 0.98)');
+            fill.addColorStop(0.78, 'rgba(255, 196, 96, 0.9)');
+            fill.addColorStop(1, 'rgba(255, 140, 40, 0)');
+            b.fillStyle = fill;
+            body(s, foot, tipY, 1);
+            b.shadowBlur = 0;
+            b.shadowColor = 'transparent';
+
+            // The dim hollow about the wick, where the wax has not yet caught.
+            const hollow = b.createRadialGradient(x, foot - tall * 0.2, 0, x, foot - tall * 0.2, s * 0.85);
+            hollow.addColorStop(0, 'rgba(96, 60, 40, 0.5)');
+            hollow.addColorStop(1, 'rgba(96, 60, 40, 0)');
+            b.fillStyle = hollow;
+            b.fillRect(x - s, foot - tall * 0.2 - s, s * 2, s * 2);
+
+            // The bright heart, and the blue cup at the foot.
+            b.globalCompositeOperation = 'lighter';
+            b.globalAlpha = glow;
+            const heart = b.createLinearGradient(x, foot - tall * 0.24, tipX, foot - tall * 0.86);
+            heart.addColorStop(0, 'rgba(255, 244, 210, 0)');
+            heart.addColorStop(0.3, 'rgba(255, 250, 228, 0.75)');
+            heart.addColorStop(0.7, 'rgba(255, 236, 180, 0.5)');
+            heart.addColorStop(1, 'rgba(255, 210, 120, 0)');
+            b.fillStyle = heart;
+            body(s * 0.6, foot - tall * 0.2, foot - tall * 0.88, 0.86);
+            const cup = b.createRadialGradient(x, foot - s * 0.35, 0, x, foot - s * 0.35, s * 1.25);
+            cup.addColorStop(0, 'rgba(90, 150, 255, 0.5)');
+            cup.addColorStop(1, 'rgba(60, 110, 255, 0)');
+            b.fillStyle = cup;
+            b.fillRect(x - s * 1.3, foot - s * 1.7, s * 2.6, s * 2.6);
         }
         b.restore();
     }

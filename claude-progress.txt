@@ -344,3 +344,12 @@ reworked, then "50% smaller compared to the people".
   assets/countdown-alive*.mp4 and countdown-alive-mask.webp. Rebase onto main before going on.
   NOT YET SEEN BY ZAC: send him a clip before merging. Check the film's colours against the still
   picture around it (H.264 may shift dark tones).
+
+=== 2026-11-29 (night) — candle flames (branch feat/candle-flames) ===
+PRs #27 (Hanukkah) and #28 (fire) merged and live. Zac: "please make the flames on the candles
+more realistic". art/hanukkah.py now hides the flame meshes from the camera and reports wick
+tips; all nine pictures re-rendered; HanukkahScene.drawFlames redrawn (blue cup, hollow, gold
+body, amber tip, halo, sway, draught). Pictures sent; merge on his go-ahead.
+Living Nativity: base frames (60) rendered; shepherds/magi states still rendering in
+art/build/alive (detached Blender, log art/build/alive.log). Player code is on local branch
+feat/nativity-alive.
