@@ -113,6 +113,34 @@ describe('HanukkahScene', () => {
         expect(ultra.x).toBeCloseTo(320, 5);
     });
 
+    test('the flames only sway and breathe gently: no sudden movements', () => {
+        // Record where each flame's tip is drawn, sixty times a second for two minutes.
+        const tips = [];
+        const b = new Proxy({}, {
+            get: (target, key) => {
+                if (key === 'createRadialGradient' || key === 'createLinearGradient') return () => ({ addColorStop() { } });
+                if (key === 'bezierCurveTo') return (...args) => { if (tips.at(-1).length < 2) tips.at(-1).push([args[4], args[5]]); };
+                if (key === 'beginPath') return () => { tips.push([]); };
+                return typeof target[key] === 'undefined' ? () => { } : target[key];
+            },
+            set: (target, key, value) => { target[key] = value; return true; },
+        });
+        const scene = new HanukkahScene(null);
+        const at = HanukkahScene.place(1920, 1080);
+        const s = at.dw * 0.0029;                                   // half a flame's width
+        let before = null;
+        let fastest = 0;
+        for (let frame = 0; frame < 60 * 120; frame++) {
+            tips.length = 0;
+            scene.drawFlames(b, frame / 60, at, 9, 1);
+            const now = tips.filter((_, i) => i % 2 === 0).map(t => t[0]);   // each flame's body (its heart follows)
+            if (before) now.forEach(([x, y], i) => { fastest = Math.max(fastest, Math.hypot(x - before[i][0], y - before[i][1]) * 60); });
+            before = now;
+        }
+        expect(fastest).toBeGreaterThan(0);                         // they do move,
+        expect(fastest).toBeLessThan(s * 3.2);                      // but a tip never travels more than a flame's width and a half in a second
+    });
+
     test('asks for each night\'s picture once, and without a canvas does nothing', () => {
         const scene = new HanukkahScene(null);
         scene.setNight(3);

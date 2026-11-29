@@ -279,8 +279,8 @@ class HanukkahScene {
     // The flames. The picture has candles and wicks but no flame of its own: each is drawn
     // here, alive, as a candle flame really looks — a blue cup about the wick, a dim hollow
     // just above it, a long pale-gold body brightest at its heart, an amber tip that thins away
-    // to nothing, and a soft glow on the air around. Each sways and breathes in its own time,
-    // and now and then shivers in a draught.
+    // to nothing, and a soft glow on the air around. Each sways and breathes in its own time:
+    // slowly and slightly, never a sudden movement (owner's wish, 2026-11-29).
     drawFlames(b, t, at, count, strength) {
         const s = at.dw * 0.0029;                   // half the flame's width at its widest
         const still = !this.drift;
@@ -288,14 +288,13 @@ class HanukkahScene {
         for (let i = 0; i < count; i++) {
             const { x, y } = at.flames[i];          // the tip of the wick
             const a = i * 2.39;                     // this flame's own place in every rhythm
-            const draught = still ? 0 : Math.pow(Math.max(0, Math.sin(t * 0.31 + a * 1.7)), 14);
-            const lean = still ? 0 : s * (0.55 * Math.sin(t * 0.9 + a) + 0.25 * Math.sin(t * 2.3 + a * 1.9) + 1.5 * draught * Math.sin(t * 11 + a));
-            const breath = still ? 1 : 1 + 0.05 * Math.sin(t * 2.9 + a * 3.1) + 0.03 * Math.sin(t * 6.7 + a) - 0.12 * draught;
+            const lean = still ? 0 : s * (0.55 * Math.sin(t * 0.9 + a) + 0.25 * Math.sin(t * 2.3 + a * 1.9));
+            const breath = still ? 1 : 1 + 0.05 * Math.sin(t * 2.9 + a * 3.1) + 0.03 * Math.sin(t * 6.7 + a);
             const tall = s * 6.4 * breath;
             const foot = y + s * 1.1;               // the flame sits down over the wick
             const tipX = x + lean;
             const tipY = foot - tall;
-            const glow = (still ? 0.9 : 0.86 + 0.09 * Math.sin(t * 3.7 + a * 2.2) - 0.2 * draught) * strength;
+            const glow = (still ? 0.9 : 0.86 + 0.09 * Math.sin(t * 3.7 + a * 2.2)) * strength;
 
             // The glow on the air: wide and faint, then close and warm.
             b.globalCompositeOperation = 'lighter';

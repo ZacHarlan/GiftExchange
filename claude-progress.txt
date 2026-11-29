@@ -353,3 +353,10 @@ body, amber tip, halo, sway, draught). Pictures sent; merge on his go-ahead.
 Living Nativity: base frames (60) rendered; shepherds/magi states still rendering in
 art/build/alive (detached Blender, log art/build/alive.log). Player code is on local branch
 feat/nativity-alive.
+
+=== 2026-11-29 — candle flames calmed (branch fix/calm-flames) ===
+PR #29 (realistic candle flames) merged on Zac's "go". Zac: "much better on the candle flames you
+can get rid of the wild movements on the flames. just the subtle stuff is hitting the mark."
+The draught shiver is removed from HanukkahScene.drawFlames; a unit test holds the flames to
+slow movement. Preference to carry over: he likes slow, subtle motion and dislikes anything sudden
+(same verdict as on the countdown view's travel).
