@@ -918,6 +918,11 @@ class Rigid:
     def __init__(self, root):
         self.root = root
         self.base = {o: o.matrix_local.copy() for o in root.children_recursive}
+        # Where each part is now. Kept here, never read back from Blender: an object's matrix
+        # as Blender reports it is stale until the scene is next evaluated, and building on a
+        # stale one adds each frame's movement to the last (a sheep's head once wandered off
+        # across the picture that way).
+        self.now = {o: m.copy() for o, m in self.base.items()}
 
     def named(self, *starts):
         return [o for o in self.base if o.name.startswith(starts)]
@@ -928,14 +933,24 @@ class Rigid:
 
     def reset(self):
         for o, m in self.base.items():
+            self.now[o] = m.copy()
             o.matrix_local = m
+
+    def strayed(self):
+        """How far (in the root's own units) any part's middle is from where it began."""
+        far = 0.0
+        for o, m in self.base.items():
+            mid = sum((Vector(c) for c in o.bound_box), Vector()) / 8
+            far = max(far, ((self.now[o] @ mid) - (m @ mid)).length)
+        return far
 
     def apply(self, objs, pivot, matrix):
         """matrix (4x4, in the root's space) applied about `pivot`, on top of what is there."""
         from mathutils import Matrix
         t = Matrix.Translation(pivot) @ matrix @ Matrix.Translation(-Vector(pivot))
         for o in objs:
-            o.matrix_local = t @ o.matrix_local
+            self.now[o] = t @ self.now[o]
+            o.matrix_local = self.now[o]
 
 
 def sheep_stir(rigid, u, k):
@@ -949,8 +964,8 @@ def sheep_stir(rigid, u, k):
     look = k["look"] * wave(u, 1, k["shift"] + 0.3)
     rigid.apply(head, neck, Matrix.Rotation(math.radians(look), 4, "Z") @ Matrix.Rotation(math.radians(lift), 4, "Y"))
     for i, ear in enumerate(sorted(rigid.named("Ear"), key=lambda o: o.name)):
-        flick = glance(u, k["flick"][i]) + 0.6 * glance(u, (k["flick"][i] + 0.07) % 1)
-        rigid.apply([ear], ear.matrix_local.translation.copy(), Matrix.Rotation(math.radians(26 * flick * (1 if i else -1)), 4, "X"))
+        flick = glance(u, k["flick"][i], width=0.07)            # an ear turns, slowly, once in the loop
+        rigid.apply([ear], rigid.now[ear].translation.copy(), Matrix.Rotation(math.radians(12 * flick * (1 if i else -1)), 4, "X"))
     body = rigid.named("SheepBody")
     breath = 1 + 0.03 * wave(u, k["breaths"], k["shift"])
     rigid.apply(body, rigid.middle(body), Matrix.Diagonal((1, breath, 1 + (breath - 1) * 0.5, 1)))
@@ -976,23 +991,36 @@ def alive(scene, cam, cast, crib, fold, actors, stages, states):
     mary, joseph = Soft(cast["Mary"]), Soft(cast["Joseph"])
     child = Rigid(crib)
     sheep = [Rigid(r) for r in fold]
-    ways = [dict(lift=11, look=18, shift=0.0, flick=(0.22, 0.61), breaths=4),    # the lamb, looking about
-            dict(lift=14, look=8, shift=0.35, flick=(0.48, 0.9), breaths=3),     # the ewe standing
-            dict(lift=5, look=15, shift=0.6, flick=(0.1, 0.74), breaths=3)]      # the ewe at rest
+    ways = [dict(lift=7, look=11, shift=0.0, flick=(0.22, 0.61), breaths=4),     # the lamb, looking about
+            dict(lift=8, look=5, shift=0.35, flick=(0.48, 0.9), breaths=3),      # the ewe standing
+            dict(lift=4, look=9, shift=0.6, flick=(0.1, 0.74), breaths=3)]       # the ewe at rest
 
     def stir(u):
         # Mary bends over the child and back, her hand moving towards him; Joseph looks from the
         # child to her and shifts his weight on his staff. (Sizes chosen to be seen from across
         # the valley: the figures are small in the picture.)
-        mary.pose(person_stir(mary, False, nod=7 * wave(u, 1) + 2 * wave(u, 2, 0.15), turn=5 * wave(u, 1, 0.3),
-                              lean=1.2 * wave(u, 1, 0.55), bow=3.5 * wave(u, 1, 0.05), reach=7 * wave(u, 1, 0.12),
+        mary.pose(person_stir(mary, False, nod=5 * wave(u, 1) + 1.2 * wave(u, 2, 0.15), turn=3.5 * wave(u, 1, 0.3),
+                              lean=0.9 * wave(u, 1, 0.55), bow=2.6 * wave(u, 1, 0.05), reach=5 * wave(u, 1, 0.12),
                               breath=wave(u, 3)))
-        joseph.pose(person_stir(joseph, True, nod=5 * wave(u, 1, 0.4) + 1.5 * wave(u, 2), turn=11 * wave(u, 1, 0.65),
-                                lean=1.3 * wave(u, 1, 0.2), bow=0.8 * wave(u, 1, 0.45), breath=wave(u, 2, 0.3)))
+        joseph.pose(person_stir(joseph, True, nod=3.5 * wave(u, 1, 0.4) + 1.0 * wave(u, 2), turn=7 * wave(u, 1, 0.65),
+                                lean=1.0 * wave(u, 1, 0.2), bow=0.6 * wave(u, 1, 0.45), breath=wave(u, 2, 0.3)))
         child_stir(child, u)
         for one, way in zip(sheep, ways):
             sheep_stir(one, u, way)
         bpy.context.view_layer.update()
+
+    # Before anything is rendered, the whole loop is walked through twice: every part must stay
+    # close to where it began, and the second round must match the first (nothing may build up).
+    reach = []
+    for lap in range(2):
+        far = 0.0
+        for f in range(ALIVE_FRAMES):
+            stir(f / ALIVE_FRAMES)
+            far = max([far] + [r.strayed() for r in sheep + [child]])
+        reach.append(far)
+    print(f"[art] alive check: parts stray at most {reach[0]:.3f} (second lap {reach[1]:.3f})")
+    if reach[0] > 0.2 or abs(reach[0] - reach[1]) > 1e-6:
+        raise SystemExit("[art] alive: a part wanders from its body; not rendering")
 
     # One part of the frame for every state: everyone who is ever in the shelter.
     for a_ in actors:

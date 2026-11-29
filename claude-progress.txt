@@ -360,3 +360,16 @@ can get rid of the wild movements on the flames. just the subtle stuff is hittin
 The draught shiver is removed from HanukkahScene.drawFlames; a unit test holds the flames to
 slow movement. Preference to carry over: he likes slow, subtle motion and dislikes anything sudden
 (same verdict as on the countdown view's travel).
+
+=== 2026-11-29 (late) — living Nativity (branch feat/nativity-alive) ===
+PR #30 (calm flames) merged on Zac's "go". The first clip of the moving Nativity had the sheep's
+heads (and the child) drifting off their bodies; Zac: "THE FACE OF THE SHEEP FLOATING AROUND...
+horror films". Cause: Rigid.apply built each frame on o.matrix_local read back from Blender, which
+is stale until the scene is evaluated, so every frame's turn was added to the last. Fixed (Rigid
+keeps its own matrices), a pre-render check added, movements made smaller, ear flicks slowed; all
+180 frames re-rendered and every state looked at across the loop before sending. I had checked
+only two still frames the first time: watch the whole loop before sending motion.
+DONE: three films (1.7 MB each), mask, player, tests (354 unit/arch, 50 e2e). Played in Chrome for
+dec10 / dec22 / jan6. NOT CHECKED: Safari and phones (Playwright's WebKit is not installed here);
+the bundled test Chromium cannot play H.264, so the browser test checks what is asked for only.
+NEXT: Zac to judge the corrected clips; merge only on his go.
