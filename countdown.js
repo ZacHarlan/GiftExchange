@@ -264,7 +264,7 @@ const COUNTDOWN_LAND = {
     // the sheep stir (art/countdown.py, ART_ALIVE), laid over that part of the near layer
     // through a soft-edged mask. One film for each state of the shelter.
     alive: {
-        box: [0.4434, 0.5632, 1.0000, 0.8597],
+        box: [0.4434, 0.5632, 0.9996, 0.8604],
         mask: 'assets/countdown-alive-mask.webp',
         films: {
             base: 'assets/countdown-alive.mp4',
