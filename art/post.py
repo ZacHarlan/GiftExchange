@@ -340,6 +340,40 @@ def main():
                 draw(size).save(path, "PNG", optimize=True)
                 print(f"[post] {name}-{size}.png  {os.path.getsize(path) // 1024} KB")
 
+    hanukkah = [f"hanukkah_{i}.png" for i in range(9)]
+    if want("hanukkah") and exists(*hanukkah):
+        # The Hanukkah countdown: the same view of the windowsill nine times (no candles, then
+        # one more each night). Each keeps its whole frame, so the flames stay where
+        # art/build/hanukkah.json says (copy those into HANUKKAH_ART.flames in hanukkah.js). The
+        # top and the sides fade away, so the picture melts into the dark screen around it.
+        W, H = 1920, 1080
+        fade = Image.new("L", (W, H), 255)
+        d = ImageDraw.Draw(fade)
+        top, side = int(H * 0.10), int(W * 0.07)
+        for i in range(top):
+            d.line((0, i, W, i), fill=int(255 * (i / top) ** 1.5))
+        sides = Image.new("L", (W, H), 255)
+        ds = ImageDraw.Draw(sides)
+        for i in range(side):
+            v = int(255 * (i / side) ** 1.5)
+            ds.line((i, 0, i, H), fill=v)
+            ds.line((W - 1 - i, 0, W - 1 - i, H), fill=v)
+        fade = ImageChops.multiply(fade, sides)
+        for n, name in enumerate(hanukkah):
+            im = bloom(load(name).resize((W, H), Image.LANCZOS), threshold=205, radius=14, strength=1.25)
+            if n == 8:
+                # The button on the page: a wide slice across the flames, the menorah to the
+                # right of it so the words on the left have the dark wall behind them.
+                strip = im.crop((int(W * 0.06), int(H * 0.345), int(W * 0.70), int(H * 0.345) + int(W * 0.64 / 4.4))).convert("RGB")
+                strip = strip.resize((1000, round(1000 * strip.height / strip.width)), Image.LANCZOS)
+                path = os.path.join(ASSETS, "hanukkah-strip.webp")
+                strip.save(path, "WEBP", quality=80, method=6)
+                print(f"[post] hanukkah-strip.webp  {strip.width}x{strip.height}  {os.path.getsize(path) // 1024} KB")
+            im.putalpha(fade)
+            path = os.path.join(ASSETS, f"hanukkah-{n}.webp")
+            im.save(path, "WEBP", quality=84, method=6)
+            print(f"[post] hanukkah-{n}.webp  {W}x{H}  {os.path.getsize(path) // 1024} KB")
+
     menorah = [f"menorah_{i}.png" for i in range(10)]
     if want("menorah") and exists(*menorah):
         frames = [load(n) for n in menorah]

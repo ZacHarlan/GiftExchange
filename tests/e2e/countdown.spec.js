@@ -15,16 +15,16 @@ test.describe('Countdown to Christmas', () => {
         const screen = page.locator('#countdownScreen');
         await expect(screen).toBeVisible();
         await expect(page.locator('#countdownTitle')).toHaveText('Christmas is coming');
-        await expect(page.locator('[data-unit="days"] .cd-digits')).toHaveAttribute('data-value', '26');
-        await expect(page.locator('[data-unit="hours"] .cd-digits')).toHaveAttribute('data-value', '15');
+        await expect(page.locator('#countdownScreen [data-unit="days"] .cd-digits')).toHaveAttribute('data-value', '26');
+        await expect(page.locator('#countdownScreen [data-unit="hours"] .cd-digits')).toHaveAttribute('data-value', '15');
         await expect(page.locator('#countdownSleeps')).toHaveText('27 sleeps to go');
         await expect(page.locator('#countdownVerse')).toContainText('Glory to God in the highest');
         await expect(page).toHaveURL(/#countdown$/);
 
         // The seconds really tick.
-        const before = await page.locator('[data-unit="seconds"] .cd-digits').getAttribute('data-value');
+        const before = await page.locator('#countdownScreen [data-unit="seconds"] .cd-digits').getAttribute('data-value');
         await page.clock.runFor(3000);
-        await expect(page.locator('[data-unit="seconds"] .cd-digits')).not.toHaveAttribute('data-value', before);
+        await expect(page.locator('#countdownScreen [data-unit="seconds"] .cd-digits')).not.toHaveAttribute('data-value', before);
 
         // The scene is actually painted: the sky canvas is not blank, and it fills the screen.
         const painted = await page.evaluate(() => {
@@ -168,8 +168,8 @@ test.describe('Countdown to Christmas', () => {
         const title = await page.locator('#countdownTitle').boundingBox();
         expect(title.x + title.width).toBeLessThanOrEqual(390);
         // The top line sits below the row of round buttons, not under them.
-        const eyebrow = await page.locator('.countdown-eyebrow').boundingBox();
-        const buttons = await page.locator('.countdown-controls').boundingBox();
+        const eyebrow = await page.locator('#countdownScreen .countdown-eyebrow').boundingBox();
+        const buttons = await page.locator('#countdownScreen .countdown-controls').boundingBox();
         expect(eyebrow.y).toBeGreaterThanOrEqual(buttons.y + buttons.height);
     });
 
@@ -177,7 +177,7 @@ test.describe('Countdown to Christmas', () => {
         await page.setViewportSize({ width: 1600, height: 900 });
         await page.goto('/#countdown');
         await expect(page.locator('#countdownClock')).toBeVisible();
-        const content = await page.locator('.countdown-content').boundingBox();
+        const content = await page.locator('#countdownScreen .countdown-content').boundingBox();
         const title = await page.locator('#countdownTitle').boundingBox();
         const starX = 1600 * 0.705;                                     // over the shelter's roof
         expect(content.x + content.width).toBeLessThan(starX - 1600 * 0.13);    // beyond the reach of its side rays
@@ -226,7 +226,7 @@ test.describe('Countdown to Christmas', () => {
         const chip = await page.locator('#countdownViewing').boundingBox();
         const read = await page.locator('#countdownVerse').boundingBox();
         expect(chip.x).toBeGreaterThanOrEqual(read.x + read.width);          // beside the verse, not over it
-        await expect(page.locator('[data-unit="days"] .cd-digits')).toHaveAttribute('data-value', '2');   // still today's count
+        await expect(page.locator('#countdownScreen [data-unit="days"] .cd-digits')).toHaveAttribute('data-value', '2');   // still today's count
         await page.click('#countdownToday');
         await expect(page.locator('#countdownVerse')).toContainText('Luke 2:18');
         await expect(page.locator('#countdownViewing')).toBeHidden();

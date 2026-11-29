@@ -937,6 +937,75 @@ class CountdownScene {
     }
 }
 
+// --- The flip clock ---
+
+// Days, hours, minutes and seconds on split-flap cards, built inside `el`. (The Hanukkah
+// countdown in hanukkah.js uses it too.)
+class FlipClock {
+    constructor(el) {
+        this.el = el || null;
+        this.units = {};
+        if (!this.el) return;
+        this.el.replaceChildren();
+        for (const unit of ['days', 'hours', 'minutes', 'seconds']) {
+            const box = FlipClock.make('div', 'cd-unit');
+            box.dataset.unit = unit;
+            const digits = FlipClock.make('div', 'cd-digits');
+            box.append(digits, FlipClock.make('span', 'cd-label', unit));
+            this.el.append(box);
+            this.units[unit] = { digits, label: box.lastChild, cards: [] };
+        }
+    }
+
+    static make(tag, className, text) {
+        const node = document.createElement(tag);
+        node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    static card() {
+        const card = FlipClock.make('span', 'cd-card');
+        card.append(
+            FlipClock.make('span', 'cd-half cd-top'), FlipClock.make('span', 'cd-half cd-bottom'),
+            FlipClock.make('span', 'cd-half cd-flap-top'), FlipClock.make('span', 'cd-half cd-flap-bottom')
+        );
+        return card;
+    }
+
+    // Shows `text` (digits) on one unit, with its label ("day" / "days").
+    set(name, text, label) {
+        const unit = this.units[name];
+        if (!unit) return;
+        unit.label.textContent = label;
+        while (unit.cards.length < text.length) {
+            const card = FlipClock.card();
+            unit.cards.push(card);
+            unit.digits.append(card);
+        }
+        while (unit.cards.length > text.length) unit.cards.shift().remove();
+        unit.digits.dataset.value = text;
+        [...text].forEach((digit, i) => FlipClock.flip(unit.cards[i], digit));
+    }
+
+    // Four pieces per card: the new top waits underneath, the old top folds down, the new
+    // bottom folds into place over the old bottom. With animation off it simply shows the new digit.
+    static flip(card, digit) {
+        const old = card.dataset.value;
+        if (old === digit) return;
+        const [top, bottom, flapTop, flapBottom] = card.children;
+        top.textContent = digit;
+        flapBottom.textContent = digit;
+        bottom.textContent = old === undefined ? digit : old;
+        flapTop.textContent = old === undefined ? digit : old;
+        card.dataset.value = digit;
+        if (old === undefined) return;
+        const a = card.classList.contains('flip-a');
+        card.classList.toggle('flip-a', !a);
+        card.classList.toggle('flip-b', a);
+    }
+}
+
 // --- The screen ---
 
 class CountdownUI {
@@ -992,8 +1061,7 @@ class CountdownUI {
         this.scene.onReady = () => { if (this.isOpen() && this.stillScene()) this.scene.draw(30); };
         this.scene.drift = !this.stillScene();
 
-        this.units = {};
-        this.buildClock();
+        this.flipClock = new FlipClock(this.clock);
         this.buildCalendar();
 
         this.openers.forEach(btn => btn.addEventListener('click', () => this.open()));
@@ -1058,33 +1126,6 @@ class CountdownUI {
     followHash() {
         const hash = this.view && this.view.location ? this.view.location.hash : '';
         if (/^#countdown\b/.test(hash) && !this.isOpen()) this.open();
-    }
-
-    buildClock() {
-        if (!this.clock) return;
-        const make = (tag, className, text) => {
-            const node = document.createElement(tag);
-            node.className = className;
-            if (text !== undefined) node.textContent = text;
-            return node;
-        };
-        this.clock.replaceChildren();
-        for (const [unit, label] of [['days', 'days'], ['hours', 'hours'], ['minutes', 'minutes'], ['seconds', 'seconds']]) {
-            const box = make('div', 'cd-unit');
-            box.dataset.unit = unit;
-            const digits = make('div', 'cd-digits');
-            box.append(digits, make('span', 'cd-label', label));
-            this.clock.append(box);
-            this.units[unit] = { digits, label: box.lastChild, cards: [] };
-        }
-        this.makeCard = () => {
-            const card = make('span', 'cd-card');
-            card.append(
-                make('span', 'cd-half cd-top'), make('span', 'cd-half cd-bottom'),
-                make('span', 'cd-half cd-flap-top'), make('span', 'cd-half cd-flap-bottom')
-            );
-            return card;
-        };
     }
 
     // The Advent calendar: twenty-five doors along the foot of the screen. A door opens on its
@@ -1463,41 +1504,10 @@ class CountdownUI {
         }
         if (state.christmas) return;
 
-        this.setUnit('days', String(state.days), state.days === 1 ? 'day' : 'days');
-        this.setUnit('hours', String(state.hours).padStart(2, '0'), state.hours === 1 ? 'hour' : 'hours');
-        this.setUnit('minutes', String(state.minutes).padStart(2, '0'), state.minutes === 1 ? 'minute' : 'minutes');
-        this.setUnit('seconds', String(state.seconds).padStart(2, '0'), state.seconds === 1 ? 'second' : 'seconds');
-    }
-
-    setUnit(name, text, label) {
-        const unit = this.units[name];
-        if (!unit) return;
-        unit.label.textContent = label;
-        while (unit.cards.length < text.length) {
-            const card = this.makeCard();
-            unit.cards.push(card);
-            unit.digits.append(card);
-        }
-        while (unit.cards.length > text.length) unit.cards.shift().remove();
-        unit.digits.dataset.value = text;
-        [...text].forEach((digit, i) => this.flip(unit.cards[i], digit));
-    }
-
-    // Four pieces per card: the new top waits underneath, the old top folds down, the new
-    // bottom folds into place over the old bottom. With animation off it simply shows the new digit.
-    flip(card, digit) {
-        const old = card.dataset.value;
-        if (old === digit) return;
-        const [top, bottom, flapTop, flapBottom] = card.children;
-        top.textContent = digit;
-        flapBottom.textContent = digit;
-        bottom.textContent = old === undefined ? digit : old;
-        flapTop.textContent = old === undefined ? digit : old;
-        card.dataset.value = digit;
-        if (old === undefined) return;
-        const a = card.classList.contains('flip-a');
-        card.classList.toggle('flip-a', !a);
-        card.classList.toggle('flip-b', a);
+        this.flipClock.set('days', String(state.days), state.days === 1 ? 'day' : 'days');
+        this.flipClock.set('hours', String(state.hours).padStart(2, '0'), state.hours === 1 ? 'hour' : 'hours');
+        this.flipClock.set('minutes', String(state.minutes).padStart(2, '0'), state.minutes === 1 ? 'minute' : 'minutes');
+        this.flipClock.set('seconds', String(state.seconds).padStart(2, '0'), state.seconds === 1 ? 'second' : 'seconds');
     }
 
     // "27 sleeps until Christmas" and a small running clock ("26d 09h 18m 03s") on the buttons
@@ -1528,5 +1538,5 @@ class CountdownUI {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { ChristmasCountdown, CountdownScene, CountdownUI, COUNTDOWN_LAND };
+    module.exports = { ChristmasCountdown, CountdownScene, CountdownUI, FlipClock, COUNTDOWN_LAND };
 }
