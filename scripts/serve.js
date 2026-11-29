@@ -16,6 +16,7 @@ const MIME = {
     '.svg': 'image/svg+xml',
     '.webp': 'image/webp',
     '.mp3': 'audio/mpeg',
+    '.mp4': 'video/mp4',
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
     '.ico': 'image/x-icon',
@@ -24,7 +25,7 @@ const MIME = {
 // Only app files are servable — never tests, configs, art sources, or node_modules.
 const SERVABLE = new Set(['index.html', 'countdown.html', 'script.js', 'bad-santa.js', 'countdown.js', 'hanukkah.js', 'countdown-link.js', 'style.css',
     'sw.js', 'manifest.webmanifest', 'countdown.webmanifest']);
-const ASSET = /^assets\/[a-z0-9-]+\.(webp|mp3|jpg|png)$/;
+const ASSET = /^assets\/[a-z0-9-]+\.(webp|mp3|mp4|jpg|png)$/;
 
 function resolveRequest(urlPath) {
     const clean = decodeURIComponent(urlPath.split('?')[0]);
@@ -59,7 +60,23 @@ function createServer() {
                 res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
                 return;
             }
-            res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+            const type = MIME[path.extname(file)] || 'application/octet-stream';
+            // A film player asks for a file in pieces ("Range: bytes=0-1023"); Safari will not
+            // play one from a server that cannot answer that.
+            const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+            if (range && (range[1] || range[2])) {
+                const start = range[1] ? Number(range[1]) : Math.max(0, data.length - Number(range[2]));
+                const end = range[1] && range[2] ? Math.min(Number(range[2]), data.length - 1) : data.length - 1;
+                if (start > end || start >= data.length) {
+                    res.writeHead(416, { 'Content-Range': `bytes */${data.length}` }).end();
+                    return;
+                }
+                res.writeHead(206, { 'Content-Type': type, 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${start}-${end}/${data.length}`, 'Content-Length': end - start + 1 });
+                res.end(req.method === 'HEAD' ? undefined : data.subarray(start, end + 1));
+                return;
+            }
+            // (Never kept by the browser: on a developer's machine the files change under it.)
+            res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes', 'Content-Length': data.length });
             res.end(req.method === 'HEAD' ? undefined : data);
         });
     });

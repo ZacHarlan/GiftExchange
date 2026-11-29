@@ -895,22 +895,100 @@ class CountdownScene {
         ctx.restore();
     }
 
-    // The shepherds' watch fire: its glow wavers, and now and then a spark climbs and dies.
+    // The shepherds' watch fire. The rendered picture has only a pale shape where it burns;
+    // the fire itself is drawn here, alive: a bed of embers, tongues of flame that rise, lean
+    // and fall each in their own time, the light they throw on the men and the ground, a thread
+    // of smoke, and sparks that climb and die.
     drawFire(ctx, t) {
         const { x, y } = this.at.fire;
         const s = this.at.dw;
-        const flicker = 0.5 + 0.5 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 0.7);
+        const u = s * 0.0021;                       // half the width of the fire: knee-high to the men beside it
+        const foot = y + u * 1.25;                  // where it sits on the ground
+        const live = this.drift ? t : 3;            // a still scene shows one moment of it
+        // The fire's strength wanders: slow swells, quick flutters. 0..1.
+        const power = 0.6 + 0.22 * Math.sin(live * 1.3) * Math.sin(live * 0.53 + 1) + 0.1 * Math.sin(live * 6.7 + 2) + 0.08 * Math.sin(live * 13.1);
         ctx.save();
+
+        // Its light on the men, the sheep and the ground about it.
         ctx.globalCompositeOperation = 'lighter';
-        const glow = s * 0.035;
-        ctx.globalAlpha = 0.16 + 0.14 * flicker;
-        ctx.drawImage(this.warm, x - glow / 2, y - glow * 0.6, glow, glow);
+        const reach = s * 0.07;
+        ctx.globalAlpha = 0.12 + 0.16 * power;
+        ctx.drawImage(this.warm, x - reach / 2, foot - reach * 0.52, reach, reach * 0.8);
+        const pool = s * 0.024;
+        ctx.globalAlpha = 0.22 + 0.26 * power;
+        ctx.drawImage(this.warm, x - pool / 2, foot - pool * 0.3, pool, pool * 0.42);
+
+        // A thread of smoke, climbing and drifting off on the night air.
+        ctx.globalCompositeOperation = 'source-over';
+        for (let i = 0; i < 7; i++) {
+            const p = ((live * 0.055 + i / 7) % 1);
+            const sx = x + (p * p * 5.5 + Math.sin(live * 0.4 + i * 2.1 + p * 4) * 0.8 * p) * u;
+            const sy = foot - u * (3 + p * 15);
+            const r = u * (1.2 + p * 4.2);
+            const smoke = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+            smoke.addColorStop(0, `rgba(150, 140, 135, ${0.085 * Math.sin(p * Math.PI)})`);
+            smoke.addColorStop(1, 'rgba(150, 140, 135, 0)');
+            ctx.fillStyle = smoke;
+            ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+        }
+
+        // The bed of embers, over the pale shape in the picture.
+        const bed = ctx.createRadialGradient(x, foot - u * 0.5, 0, x, foot - u * 0.5, u * 2.1);
+        bed.addColorStop(0, 'rgba(255, 150, 50, 0.98)');
+        bed.addColorStop(0.45, `rgba(${200 + 40 * power}, 70, 18, 0.95)`);
+        bed.addColorStop(1, 'rgba(90, 20, 6, 0)');
+        ctx.fillStyle = bed;
+        ctx.beginPath();
+        ctx.ellipse(x, foot - u * 1.2, u * 1.75, u * 2.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // The flames: dark red at the edges first, then orange, then the bright heart.
+        const tongue = (cx, width, height, lean) => {
+            ctx.beginPath();
+            ctx.moveTo(cx - width, foot);
+            ctx.bezierCurveTo(cx - width * 1.15, foot - height * 0.45, cx - width * 0.25 + lean * 0.5, foot - height * 0.7, cx + lean, foot - height);
+            ctx.bezierCurveTo(cx + width * 0.45 + lean * 0.5, foot - height * 0.62, cx + width * 1.15, foot - height * 0.4, cx + width, foot);
+            ctx.closePath();
+            ctx.fill();
+        };
+        const layers = [
+            { n: 5, spread: 1.15, width: 0.62, height: 4.3, top: 'rgba(190, 40, 8, 0)', mid: 'rgba(235, 90, 20, 0.85)', low: 'rgba(250, 130, 30, 0.95)', mode: 'source-over' },
+            { n: 4, spread: 0.8, width: 0.5, height: 3.4, top: 'rgba(255, 120, 20, 0)', mid: 'rgba(255, 165, 50, 0.9)', low: 'rgba(255, 205, 100, 0.95)', mode: 'source-over' },
+            { n: 3, spread: 0.45, width: 0.34, height: 2.2, top: 'rgba(255, 210, 110, 0)', mid: 'rgba(255, 235, 170, 0.75)', low: 'rgba(255, 250, 225, 0.9)', mode: 'lighter' },
+        ];
+        // (A soft edge: flame has no outline.)
+        ctx.shadowColor = 'rgba(255, 120, 30, 0.9)';
+        ctx.shadowBlur = u * 0.9;
+        layers.forEach((layer, k) => {
+            ctx.globalCompositeOperation = layer.mode;
+            ctx.globalAlpha = 0.92;
+            for (let i = 0; i < layer.n; i++) {
+                const seed = k * 7.3 + i * 2.9;
+                const place = layer.n === 1 ? 0 : (i / (layer.n - 1)) * 2 - 1;
+                // Each tongue leaps and sinks on two rhythms of its own, and leans with the air.
+                const leap = 0.5 + 0.5 * Math.sin(live * (3.1 + i * 0.7 + k) + seed) * Math.sin(live * (1.3 + i * 0.37) + seed * 1.7);
+                const height = u * layer.height * (0.5 + 0.38 * leap + 0.3 * power) * (1 - 0.3 * Math.abs(place));
+                const lean = u * (0.35 * Math.sin(live * 0.9 + 1) + 0.3 * Math.sin(live * (2.3 + i * 0.5) + seed)) + u * 0.25;
+                const cx = x + place * u * layer.spread + u * 0.12 * Math.sin(live * 2.1 + seed);
+                const fill = ctx.createLinearGradient(0, foot, 0, foot - height);
+                fill.addColorStop(0, layer.low);
+                fill.addColorStop(0.5, layer.mid);
+                fill.addColorStop(1, layer.top);
+                ctx.fillStyle = fill;
+                tongue(cx, u * layer.width, height, lean);
+            }
+        });
+
+        // Sparks: each climbs on the heat, wanders, and goes out.
+        ctx.shadowBlur = 0;
+        ctx.shadowColor = 'transparent';
+        ctx.globalCompositeOperation = 'lighter';
         for (const spark of this.sparks) {
-            const p = ((t + spark.offset) % spark.life) / spark.life;
-            const sx = x + (spark.lean * 0.006 + Math.sin(p * 5 + spark.sway) * 0.002 + p * 0.004) * s;
-            const sy = y - p * s * 0.03;
-            const size = s * 0.0026 * (1 - p * 0.5);
-            ctx.globalAlpha = 0.9 * (1 - p) * (1 - p);
+            const p = ((live + spark.offset) % spark.life) / spark.life;
+            const sx = x + (spark.lean * 1.6 + Math.sin(p * 6 + spark.sway) * 0.7 * p + p * p * 1.6) * u;
+            const sy = foot - u * (2.5 + p * 11);
+            const size = u * 0.5 * (1 - p * 0.6);
+            ctx.globalAlpha = 0.95 * Math.pow(1 - p, 1.6);
             ctx.drawImage(this.warm, sx - size, sy - size, size * 2, size * 2);
         }
         ctx.restore();

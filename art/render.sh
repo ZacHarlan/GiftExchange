@@ -3,6 +3,10 @@
 # the running app, so it needs the other pictures in place and the dev server up.)
 #   bash art/render.sh              # every scene
 #   bash art/render.sh gift menorah # just these
+#   bash art/render.sh alive        # the Nativity's living loop (hours; not part of "every scene"):
+#                                   # 60 frames of the shelter for each of its three states, then
+#                                   # the films assets/countdown-alive*.mp4. It carries on where it
+#                                   # stopped if run again (delete art/build/alive to start afresh).
 # Needs Blender (set BLENDER=/path/to/blender if not in /Applications) and python3 + Pillow.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -26,6 +30,10 @@ fi
 mkdir -p art/build
 for s in "${scenes[@]}"; do
   echo "[render] $s"
+  if [[ "$s" == alive ]]; then
+    ART_ALIVE=base,shepherds-manger,magi-manger "$BLENDER" -b --factory-startup -P art/countdown.py -- art/build 2>&1 | grep -E '\[art\] (alive|wrote)|Error|Traceback' || true
+    continue
+  fi
   if [[ "$s" == icons ]]; then continue; fi    # drawn by art/post.py itself (the home-screen icons)
   if [[ "$s" == share ]]; then
     # Not a Blender scene: screenshots of the running app (link previews, the countdown strip).
@@ -36,3 +44,11 @@ for s in "${scenes[@]}"; do
   "$BLENDER" -b --factory-startup -P "art/$s.py" -- art/build 2>&1 | grep -E '\[art\]|Error|Traceback' || true
 done
 python3 art/post.py "${scenes[@]}"
+if [[ " ${scenes[*]} " == *" alive "* ]]; then
+  # The films of the living loop, from the frames art/post.py has just finished.
+  for pair in base: shepherds-manger:-shepherds magi-manger:-magi; do
+    state="${pair%%:*}"; suffix="${pair#*:}"
+    [[ -d "art/build/alive-film/$state" ]] || continue
+    "$BLENDER" -b --factory-startup -P art/film.py -- "art/build/alive-film/$state" "assets/countdown-alive$suffix.mp4" 20 2>&1 | grep -E '\[art\]|Error|Traceback' || true
+  done
+fi

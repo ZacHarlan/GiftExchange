@@ -65,6 +65,30 @@ describe('dev server (scripts/serve.js)', () => {
         }
     });
 
+    test('answers a request for part of a file, as a film or music player makes', async () => {
+        const part = (range, method = 'GET') => new Promise((resolve, reject) => {
+            const req = http.request({ host: '127.0.0.1', port, path: '/assets/music-christmas.mp3', method, headers: range ? { Range: range } : {} }, res => {
+                let size = 0;
+                res.on('data', c => (size += c.length));
+                res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, size }));
+            });
+            req.on('error', reject);
+            req.end();
+        });
+        const whole = await part(null, 'HEAD');
+        expect(whole.status).toBe(200);
+        expect(whole.headers['accept-ranges']).toBe('bytes');
+        const total = Number(whole.headers['content-length']);
+        expect(total).toBeGreaterThan(100000);
+        const first = await part('bytes=0-99');
+        expect([first.status, first.size, first.headers['content-range']]).toEqual([206, 100, `bytes 0-99/${total}`]);
+        const rest = await part(`bytes=${total - 50}-`);
+        expect([rest.status, rest.size]).toEqual([206, 50]);
+        const tail = await part('bytes=-10');
+        expect([tail.status, tail.size, tail.headers['content-range']]).toEqual([206, 10, `bytes ${total - 10}-${total - 1}/${total}`]);
+        expect((await part(`bytes=${total + 5}-`)).status).toBe(416);
+    });
+
     test('serves the offline worker, both app manifests and the app icons', async () => {
         expect((await get(port, '/sw.js')).type).toMatch(/javascript/);
         for (const name of ['manifest.webmanifest', 'countdown.webmanifest']) {
