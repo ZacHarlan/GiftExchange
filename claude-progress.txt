@@ -390,3 +390,15 @@ stiffly; Mary's hair lies behind her shoulders under the veil. NOT CHECKED: Safa
 LEFTOVER for Zac to delete (guard blocks me): duplicate MakeHuman downloads at
 ~/Library/Application Support/Blender/5.2/mpfb/data and ~/Library/Caches/giftexchange-art/mpfb.
 NEXT: Zac to judge the new clips; merge PR #31 only on his go.
+
+=== 2026-11-29 (evening) — torsos line up (branch feat/nativity-alive, PR #31) ===
+Zac on the MakeHuman proofs: "make sure the body torsos line up" / "the proofs have misaligned
+bodies". Cause: the skirt's waist ring was cut level, at a height measured straight up from the
+hips, so on a bowed or kneeling figure it was a wide flat hoop round a leaning torso. Fixed in
+art/figures.py: along_spine() finds the waist along the bent spine, waist_outline()/skirt_cloth()
+cut and hang the skirt square to the spine, blouse() lets the tunic out over the belt to meet the
+skirt. Everything re-rendered again (stills, patches, 3 x 60 frames, films, share pictures);
+every frame looked at. Tests 354 unit/arch, 50 e2e, sweep clean. Lesson: look at the people
+enlarged, not only at whole-scene contact sheets, before sending proofs.
+NEXT: Zac to judge the new clips; merge PR #31 only on his go. Leftovers and unchecked items as
+in the block above.

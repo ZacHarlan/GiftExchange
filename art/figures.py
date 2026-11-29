@@ -363,24 +363,46 @@ def grid_cloth(name, width, length, nx, ny, origin, pin, hole=None):
     return o
 
 
-def waist_outline(body, z, segs=96, ease=0.014):
-    """The outline of the torso at height z: its centre, and how far the body reaches from it in
-    each of `segs` directions (plus a little ease, so cloth lies on it rather than in it)."""
+def along_spine(rig, distance):
+    """The point `distance` up the spine from the hip joint, following the spine's own bend,
+    and the way the spine runs there. A bowed figure's waist is forward of the hips, not above."""
+    chain = [joint(rig, n) for n in ("spine05", "spine04", "spine03", "spine02", "spine01")]
+    for a, b in zip(chain, chain[1:]):
+        step = (b - a).length
+        if distance <= step or b is chain[-1]:
+            return a + (b - a).normalized() * distance, (b - a).normalized()
+        distance -= step
+
+
+def ring_frame(axis):
+    """Two directions at right angles to `axis` and to each other: across the body, and front to back."""
+    u = Vector((1, 0, 0)) - axis * axis.x
+    u.normalize()
+    return u, axis.cross(u)
+
+
+def waist_outline(body, origin, axis, segs=96, ease=0.007):
+    """The outline of the torso where the plane through `origin` square to the spine (`axis`)
+    cuts it: its centre, and how far the body reaches from it in each of `segs` directions
+    (plus a little ease, so cloth lies on it rather than in it). Cutting square to the spine
+    matters: a level cut through a bowed torso is a long oval that the body does not fill."""
     torso = weights(body, ["hips", "spine", "chest"])
-    band = [v.co for v in body.data.vertices if abs(v.co.z - z) < 0.03 and torso[v.index] > 0.5]
-    cx = (min(v.x for v in band) + max(v.x for v in band)) / 2
-    cy = (min(v.y for v in band) + max(v.y for v in band)) / 2
+    u, w = ring_frame(axis)
+    band = [v.co - origin for v in body.data.vertices if abs((v.co - origin).dot(axis)) < 0.018 and torso[v.index] > 0.5]
+    flat = [(d.dot(u), d.dot(w)) for d in band]
+    cu = (min(f[0] for f in flat) + max(f[0] for f in flat)) / 2
+    cw = (min(f[1] for f in flat) + max(f[1] for f in flat)) / 2
     reach = [0.0] * segs
-    for v in band:
-        a = math.atan2(v.y - cy, v.x - cx) % (2 * math.pi)
+    for fu, fw in flat:
+        a = math.atan2(fw - cw, fu - cu) % (2 * math.pi)
         k = int(a / (2 * math.pi) * segs) % segs
-        reach[k] = max(reach[k], math.hypot(v.x - cx, v.y - cy))
+        reach[k] = max(reach[k], math.hypot(fu - cu, fw - cw))
     known = [r for r in reach if r > 0]
     typical = sum(known) / len(known)
     reach = [r if r > 0 else typical for r in reach]
     for _ in range(4):                                              # even out the jitter between neighbours
         reach = [(reach[k - 1] + 2 * reach[k] + reach[(k + 1) % segs]) / 4 for k in range(segs)]
-    return (cx, cy), [r + ease for r in reach]
+    return origin + u * cu + w * cw, [r + ease for r in reach]
 
 
 def smoothstep01(t):
@@ -388,21 +410,31 @@ def smoothstep01(t):
     return t * t * (3 - 2 * t)
 
 
-def skirt_cloth(name, body, top_z, hem_z, hem_r, segs=96, rows=50, pleats=11, depth=0.07):
-    """The skirt of a tunic. Its top edge follows the wearer's own waist, held there as a belt
-    would hold it, so body and robe are one continuous garment; below that it widens into
-    soft pleats and is left to fall. Returns (cloth, the waist ring for the belt)."""
-    (cx, cy), waist = waist_outline(body, top_z, segs)
+def skirt_cloth(name, body, origin, axis, hem_z, hem_r, segs=96, rows=50, pleats=11, depth=0.07):
+    """The skirt of a tunic. Its top edge follows the wearer's own waist, square to the spine
+    and held there as a belt would hold it, so body and robe are one continuous garment; from
+    there it runs down over the hips, turns to hang plumb, widens into soft pleats and is left
+    to fall. Returns (cloth, the waist ring for the belt)."""
+    centre, waist = waist_outline(body, origin, axis, segs)
+    up = Vector((0, 0, 1))
+    leans = []
+    for r in range(rows + 1):                                       # which way each row faces: with the spine at the belt, plumb below the hips
+        n = axis.lerp(up, smoothstep01(r / rows / 0.3))
+        leans.append(n.normalized())
+    step = (centre.z - hem_z) / sum(n.z for n in leans[1:])
     verts, faces = [], []
+    at = centre.copy()
     for r in range(rows + 1):
         f = r / rows
-        z = top_z + (hem_z - top_z) * f
+        if r:
+            at = at - leans[r] * step
+        u, w = ring_frame(leans[r])
         open_out = smoothstep01(f / 0.3)                           # snug at the belt, full by the hips
         for s in range(segs):
             a = 2 * math.pi * s / segs
             full = (waist[s] + (hem_r - waist[s]) * f ** 0.8) * (1 + depth * math.sin(pleats * a + 0.7 * math.sin(3 * a)))
             rad = waist[s] * (1 - open_out) + max(full, waist[s]) * open_out
-            verts.append((cx + rad * math.cos(a), cy + rad * math.sin(a), z))
+            verts.append(tuple(at + u * (rad * math.cos(a)) + w * (rad * math.sin(a))))
     for r in range(rows):
         for s in range(segs):
             a, b = r * segs + s, r * segs + (s + 1) % segs
@@ -412,9 +444,43 @@ def skirt_cloth(name, body, top_z, hem_z, hem_r, segs=96, rows=50, pleats=11, de
     o = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(o)
     o.vertex_groups.new(name="Pin").add(list(range(segs * 3)), 1.0, "REPLACE")
-    ring = [(cx + (waist[s] + 0.006) * math.cos(2 * math.pi * s / segs), cy + (waist[s] + 0.006) * math.sin(2 * math.pi * s / segs), top_z - 0.02)
+    u, w = ring_frame(axis)
+    low = centre - axis * 0.016
+    ring = [tuple(low + u * ((waist[s] + 0.003) * math.cos(2 * math.pi * s / segs)) + w * ((waist[s] + 0.003) * math.sin(2 * math.pi * s / segs)))
             for s in range(0, segs, 6)]
-    return o, ring
+    return o, ring, centre
+
+
+def blouse(top, skirt, centre, axis, segs=96, reach=0.17):
+    """Lets the tunic out over the belt, as a belted tunic does, until it is as full as the
+    skirt just below: without this the skirt's gathered top stands out round a narrower torso
+    like the rim of a tub, and upper and lower body look like two pieces that do not meet."""
+    u, w = ring_frame(axis)
+
+    def polar(co):
+        d = co - centre
+        return d.dot(axis), math.hypot(d.dot(u), d.dot(w)), int((math.atan2(d.dot(w), d.dot(u)) % (2 * math.pi)) / (2 * math.pi) * segs) % segs
+
+    rim = [0.0] * segs
+    for v in skirt.data.vertices:
+        h, r, k = polar(v.co)
+        if h > -0.04:
+            rim[k] = max(rim[k], r)
+    typical = sum(rim) / segs
+    rim = [r or typical for r in rim]
+    for _ in range(6):
+        rim = [(rim[k - 1] + 2 * rim[k] + rim[(k + 1) % segs]) / 4 for k in range(segs)]
+    torso = weights(top, ["hips", "spine", "chest"])
+    for v in top.data.vertices:
+        h, r, k = polar(v.co)
+        if torso[v.index] <= 0.5 or not -0.03 < h < reach or r < 1e-4:
+            continue
+        t = 1 - smoothstep01((h - 0.02) / (reach - 0.02))
+        more = max(0.0, rim[k] - 0.003 - r) * t * smoothstep01((torso[v.index] - 0.5) / 0.3)
+        d = v.co - centre
+        out = (u * d.dot(u) + w * d.dot(w)) / r
+        v.co = v.co + out * more
+    top.data.update()
 
 
 def make_cloth(o, stiffness=10.0, bending=0.35, mass=0.22):
@@ -627,7 +693,7 @@ def head_wrap(body, mat, rng, loops=6):
 
 def rope_belt(ring, mat):
     """A cord tied round the waist, lying on the cloth all the way round."""
-    o = curve_tube("Belt", ring, 0.012, resolution=6, closed=True)
+    o = curve_tube("Belt", ring, 0.009, resolution=6, closed=True)
     o.data.materials.append(mat)
     return o
 
@@ -834,7 +900,7 @@ def figure(name, pose, look, mats, seed=1):
     for side in ("L", "R"):
         curl(rig, side, 2.3 if side in info.get("grip", "") else look.get("fingers", 1.0))
     bpy.context.view_layer.update()
-    waist_z = joint(rig, "spine05").z + waist_above
+    waist, spine = along_spine(rig, waist_above)
     # Keep everyone as they stand: bake the pose into the meshes and let the skeleton go.
     made = [body] + parts
     for o in made:
@@ -856,7 +922,8 @@ def figure(name, pose, look, mats, seed=1):
     bpy.context.view_layer.update()
     select_only(*made, *caps)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    waist_z -= drop
+    waist = waist - Vector((0, 0, drop))
+    waist_z = waist.z
     collide(body)
     for o in parts:
         if o.get("part") == "Hair":
@@ -866,9 +933,10 @@ def figure(name, pose, look, mats, seed=1):
     top = tunic(body, mats[look["tunic"]])
     collide(top)
     kneeling = bool(info.get("kneel"))
-    skirt, ring = skirt_cloth("Skirt", top, waist_z + 0.02, -0.22 if kneeling else 0.02, look.get("skirt_hem", 0.32))
+    skirt, ring, centre = skirt_cloth("Skirt", top, waist + spine * 0.02, spine, -0.22 if kneeling else 0.02, look.get("skirt_hem", 0.32))
     make_cloth(skirt, stiffness=7.5, bending=0.1 if kneeling else 0.28)
     settle([skirt], 55)
+    blouse(top, skirt, centre, spine)
     assign(skirt, mats[look["tunic"]])
     rope_belt(ring, mats[look.get("belt", "rope")])
 

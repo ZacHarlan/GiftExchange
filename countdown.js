@@ -254,11 +254,11 @@ const COUNTDOWN_LAND = {
     patches: {
         'shepherds-field': { src: 'assets/countdown-shepherds-field.webp', box: [0.1449, 0.5951, 0.2793, 0.7285] },
         'shepherds-road': { src: 'assets/countdown-shepherds-road.webp', box: [0.2473, 0.5437, 0.4746, 0.7542] },
-        'shepherds-manger': { src: 'assets/countdown-shepherds-manger.webp', box: [0.5367, 0.5590, 0.8914, 0.8493], near: true },
+        'shepherds-manger': { src: 'assets/countdown-shepherds-manger.webp', box: [0.5367, 0.5590, 0.8914, 0.8486], near: true },
         'magi-far': { src: 'assets/countdown-magi-far.webp', box: [0.3832, 0.4799, 0.5652, 0.6403] },
         'magi-mid': { src: 'assets/countdown-magi-mid.webp', box: [0.3324, 0.5361, 0.5449, 0.6979] },
         'magi-near': { src: 'assets/countdown-magi-near.webp', box: [0.3063, 0.5618, 0.5359, 0.7368] },
-        'magi-manger': { src: 'assets/countdown-magi-manger.webp', box: [0.5320, 0.5507, 0.8902, 0.8493], near: true },
+        'magi-manger': { src: 'assets/countdown-magi-manger.webp', box: [0.5320, 0.5507, 0.8910, 0.8514], near: true },
     },
     // The living loop: a short silent film of the shelter in which Mary, Joseph, the child and
     // the sheep stir (art/countdown.py, ART_ALIVE), laid over that part of the near layer
