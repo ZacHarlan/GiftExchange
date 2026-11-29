@@ -611,7 +611,12 @@ class MusicService {
 
     static get TRACKS() {
         // One calm track suits both themes; give Hanukkah its own file here to switch per theme.
-        return { christmas: 'assets/music-christmas.mp3', hanukkah: 'assets/music-christmas.mp3' };
+        // `countdown` is the Christmas countdown's own music (Silent Night), see setPlace.
+        return {
+            christmas: 'assets/music-christmas.mp3',
+            hanukkah: 'assets/music-christmas.mp3',
+            countdown: 'assets/music-silent-night.mp3',
+        };
     }
 
     constructor(createAudio, tracks) {
@@ -620,6 +625,7 @@ class MusicService {
         this.enabled = true;
         this.started = false;
         this.theme = 'christmas';
+        this.place = null;
         this.audio = null;
         this.src = null;
         this.fades = new Map();
@@ -646,14 +652,30 @@ class MusicService {
 
     setTheme(theme) {
         this.theme = theme === 'hanukkah' ? 'hanukkah' : 'christmas';
-        if (!this.audio || this.src === this.tracks[this.theme]) return;
+        this.retune();
+    }
+
+    // A part of the page with music of its own ('countdown'); null goes back to the theme's.
+    setPlace(place) {
+        this.place = place || null;
+        this.retune();
+    }
+
+    // The track that should be playing: the place's own if it has one, else the theme's.
+    track() {
+        return (this.place && this.tracks[this.place]) || this.tracks[this.theme];
+    }
+
+    // Fades over to the right track if a different one is playing.
+    retune() {
+        if (!this.audio || this.src === this.track()) return;
         this.fadeOut(this.audio);
         this.audio = null;
         if (this.started && this.enabled) this.play();
     }
 
     play() {
-        const src = this.tracks[this.theme];
+        const src = this.track();
         if (!this.audio) {
             try {
                 this.audio = this.createAudio(src) || null;
@@ -2480,6 +2502,7 @@ if (typeof document !== 'undefined') {
                 music: ui.music ? {
                     isOn: () => ui.music.isEnabled(),
                     toggle: () => ui.toggleMusic(),
+                    scene: on => ui.music.setPlace(on ? 'countdown' : null),
                 } : null,
                 onSnowLevel: level => pageSnow.setLevel(level),
             });

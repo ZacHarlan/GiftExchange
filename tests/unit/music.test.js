@@ -47,6 +47,32 @@ describe('MusicService', () => {
         expect(made[0].paused).toBe(false);
     });
 
+    test('the countdown has music of its own, and the page music returns on leaving it', () => {
+        const { factory, made } = fakeAudio();
+        const music = new MusicService(factory);
+        expect(MusicService.TRACKS.countdown).toBe('assets/music-silent-night.mp3');
+        music.start();
+        music.setPlace('countdown');
+        jest.advanceTimersByTime(5000);
+        expect(made[0].paused).toBe(true);
+        expect(made[1].src).toBe('assets/music-silent-night.mp3');
+        expect(made[1].paused).toBe(false);
+        music.setTheme('hanukkah');                          // the theme does not change it here
+        expect(factory).toHaveBeenCalledTimes(2);
+        music.setPlace(null);
+        jest.advanceTimersByTime(5000);
+        expect(made[1].paused).toBe(true);
+        expect(made[2].src).toBe('assets/music-christmas.mp3');
+    });
+
+    test('opened straight on the countdown, the first music heard is the countdown\'s', () => {
+        const { factory, made } = fakeAudio();
+        const music = new MusicService(factory);
+        music.setPlace('countdown');
+        music.start();
+        expect(made[0].src).toBe('assets/music-silent-night.mp3');
+    });
+
     test('with a different track per theme, switching crossfades to the new one', () => {
         const { factory, made } = fakeAudio();
         const music = new MusicService(factory, { christmas: 'assets/a.mp3', hanukkah: 'assets/b.mp3' });

@@ -247,17 +247,58 @@ describe('CountdownScene', () => {
         expect(CountdownScene.place(1600, 900, 1)).toEqual(CountdownScene.place(1600, 900, 0));
     });
 
+    test('the view never jolts: it glides out and back slowly, and a turn gathers speed gradually', () => {
+        const scene = new CountdownScene(null);
+        const { rest, glide, stay } = CountdownScene.ROUND;
+        // Its own round: no step between one frame and the next is more than a crawl.
+        let worst = 0;
+        for (let t = 0; t < (rest + glide + stay + glide) * 2; t += 1 / 60) {
+            worst = Math.max(worst, Math.abs(scene.lookGoal(t + 1 / 60) - scene.lookGoal(t)) * 60);
+        }
+        expect(worst).toBeLessThan(0.05);                   // at most a twentieth of the way per second
+        expect(glide).toBeGreaterThanOrEqual(40);
+
+        // Told to look at the field: it starts from rest and gathers speed, with no first lurch.
+        scene.lookTo(1, 60);
+        scene.turn(1, 1 / 60);
+        expect(scene.look).toBeLessThan(0.0001);
+        let fastest = 0;
+        for (let i = 0; i < 60 * 40; i++) {
+            const before = scene.look;
+            scene.turn(1, 1 / 60);
+            fastest = Math.max(fastest, (scene.look - before) * 60);
+        }
+        expect(fastest).toBeLessThan(0.13);
+        expect(scene.look).toBeGreaterThan(0.99);           // and it does arrive
+        expect(scene.look).toBeLessThanOrEqual(1.0001);     // without swinging past
+
+        // A drag is followed closely.
+        scene.lookTo(0.2, 25, true);
+        for (let i = 0; i < 30; i++) scene.turn(0.2, 1 / 60);
+        expect(scene.look).toBeCloseTo(0.2, 1);
+
+        // Where the picture only just overflows the screen, the whole turn is movement.
+        const a = CountdownScene.place(1280, 800, 0).x;
+        const b = CountdownScene.place(1280, 800, 0.5).x;
+        const c = CountdownScene.place(1280, 800, 1).x;
+        expect(b - a).toBeCloseTo(c - b, 5);
+        expect(c).toBeGreaterThan(a);
+    });
+
     test('left alone the view rests on the shelter and visits the fields every so often; a turn by hand holds for a while', () => {
         const scene = new CountdownScene(null);
+        const { rest, glide, stay } = CountdownScene.ROUND;
+        const round = rest + glide + stay + glide;
         expect(scene.lookGoal(5)).toBe(0);
-        expect(scene.lookGoal(40)).toBe(1);
-        expect(scene.lookGoal(60)).toBe(0);
-        expect(scene.lookGoal(76 + 40)).toBe(1);
+        expect(scene.lookGoal(rest + glide + 1)).toBe(1);
+        expect(scene.lookGoal(round - 0.001)).toBeCloseTo(0, 5);
+        expect(scene.lookGoal(round + rest + glide + 1)).toBe(1);
+        expect(scene.lookGoal(rest + glide / 2)).toBeCloseTo(0.5, 5);   // half way out, half way there
         scene.lastT = 10;
         scene.lookTo(0.7, 25);
         expect(scene.lookGoal(12)).toBe(0.7);
         expect(scene.lookGoal(34)).toBe(0.7);
-        expect(scene.lookGoal(36)).toBe(1);                 // released: back to its own round
+        expect(scene.lookGoal(36)).toBe(0);                 // released: back to its own round
         scene.lookTo(5);
         expect(scene.lookGoal(11)).toBe(1);                 // never past the field
         scene.drift = false;                                // reduced motion: it does not travel by itself
@@ -479,7 +520,18 @@ describe('CountdownUI', () => {
         expect(ui.scene.story.shepherds).toBe('manger');
     });
 
-    test('the music button is the page\'s own music switch: the same music plays on here', () => {
+    test('the countdown asks for its own music while it is open, and gives it back on closing', () => {
+        const music = { isOn: () => true, toggle: jest.fn(), scene: jest.fn() };
+        const { btn } = make([2026, 10, 28, 8, 17, 30], { music });
+        expect(music.scene).not.toHaveBeenCalled();
+        btn.click();
+        expect(music.scene).toHaveBeenLastCalledWith(true);
+        document.getElementById('countdownClose').click();
+        expect(music.scene).toHaveBeenLastCalledWith(false);
+        expect(music.toggle).not.toHaveBeenCalled();
+    });
+
+    test('the music button is the music switch here too', () => {
         let on = true;
         const music = { isOn: () => on, toggle: jest.fn(() => { on = !on; return on; }) };
         const { btn } = make([2026, 10, 28, 8, 17, 30], { music });

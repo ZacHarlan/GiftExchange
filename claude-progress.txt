@@ -298,3 +298,17 @@ localhost unless ?sw=1), sound by ear.
 GOTCHAS: do not edit art/render.sh while it is running (bash re-reads it). Blender can crash at
 start-up compiling Metal kernels when launched in the background; just run it again.
 NEXT: send pictures; merge only on Zac's go-ahead; then check the live site and that sw.js registers.
+
+=== 2026-11-29 — countdown follow-up (branch feat/countdown-awesome, PR #26) ===
+Zac: "for the countdown page use the silent night mp3 i just downloaded"; "i like the slow subtle
+movement... but not the super fast jerky movement"; then "after you fix those, then merge the PR
+and push it out".
+- Music: assets/music-silent-night.mp3 (his download, marlowemusic "Silent Night", Pixabay).
+  MusicService.setPlace('countdown') while the countdown is open; page music returns on closing.
+- Jerky movement = the view's trip to the fields: it started at full speed (exponential chase of a
+  goal that flipped 0 -> 1) and, where the picture only just overflowed the window, spent most of
+  the turn pinned against the picture's edge and so moved in a short burst. Now: ROUND (rest 50 s,
+  glide 45 s eased, stay 20 s, glide back), turn() is a critically damped spring (quick only for a
+  drag), place() interpolates between the two clamped ends. The slow zoom and sway are unchanged.
+- He did not follow the offline explanation; it stays in (he asked for the merge). Explain it
+  plainly in the closing note.

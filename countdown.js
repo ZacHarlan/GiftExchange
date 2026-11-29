@@ -278,6 +278,8 @@ class CountdownScene {
         this.look = 0;             // where the view rests: 0 the shelter .. 1 the shepherds' field
         this.lookTarget = null;    // set by a drag or a glance; null lets the view travel by itself
         this.lookUntil = 0;        // scene seconds until which lookTarget holds
+        this.lookQuick = false;    // a drag: the view keeps up with the finger
+        this.lookSpeed = 0;        // how fast the view is turning, so it never starts or stops with a jolt
         this.lastT = 0;
         this.onReady = null;       // called when a picture arrives, so a still scene can repaint
         this.story = { shepherds: 'field', magi: null, host: false, star: 0 };
@@ -349,20 +351,50 @@ class CountdownScene {
     }
 
     // Turns the view: 0 rests on the shelter, 1 on the shepherds' field. It stays there for
-    // `seconds`, then goes back to travelling by itself.
-    lookTo(look, seconds = 25) {
+    // `seconds`, then goes back to travelling by itself. `quick` is for a drag, where the
+    // view must keep up with the finger; otherwise it turns slowly.
+    lookTo(look, seconds = 25, quick = false) {
         this.lookTarget = Math.max(0, Math.min(1, look));
         this.lookUntil = this.lastT + seconds;
+        this.lookQuick = Boolean(quick);
     }
 
-    // Where the view should be heading at scene time t. Left alone it rests on the shelter,
-    // travels out to the fields for a while every minute and a quarter, and comes back.
+    // The view's own round, in seconds: it rests on the shelter, glides out to the fields,
+    // stays a while, and glides back. The glides are long and ease in and out, so the picture
+    // is never seen to start or stop.
+    static get ROUND() {
+        return { rest: 50, glide: 45, stay: 20 };
+    }
+
+    // Where the view should be heading at scene time t.
     lookGoal(t) {
         if (this.lookTarget !== null && t < this.lookUntil) return this.lookTarget;
         this.lookTarget = null;
+        this.lookQuick = false;
         if (!this.drift) return 0;
-        const phase = t % 76;
-        return phase >= 34 && phase < 56 ? 1 : 0;
+        const { rest, glide, stay } = CountdownScene.ROUND;
+        const phase = t % (rest + glide + stay + glide);
+        const ease = p => p * p * p * (p * (p * 6 - 15) + 10);
+        if (phase < rest) return 0;
+        if (phase < rest + glide) return ease((phase - rest) / glide);
+        if (phase < rest + glide + stay) return 1;
+        return 1 - ease((phase - rest - glide - stay) / glide);
+    }
+
+    // Moves the view towards where it is heading, over dt seconds. It gathers and loses speed
+    // gradually (a critically damped spring), so a change of mind is never a jolt.
+    turn(goal, dt) {
+        if (!this.drift) {
+            this.look = goal;
+            this.lookSpeed = 0;
+            return;
+        }
+        const rate = this.lookQuick ? 14 : 0.32;
+        const gap = this.look - goal;
+        const step = (this.lookSpeed + rate * gap) * dt;
+        const decay = Math.exp(-rate * dt);
+        this.lookSpeed = (this.lookSpeed - rate * step) * decay;
+        this.look = goal + (gap + step) * decay;
     }
 
     // Where the picture is drawn: it spans the screen and stands on its bottom edge. Its own
@@ -374,8 +406,10 @@ class CountdownScene {
         const wide = w / h >= 1.15;
         const dh = Math.max(w / aspect, h * (wide ? 1 : 0.62));   // drawn height
         const dw = dh * aspect;
-        const centre = roof[0] + (field - roof[0]) * Math.max(0, Math.min(1, look));
-        const x = Math.min(0, Math.max(w - dw, w / 2 - centre * dw));
+        // The two ends of the turn are worked out first and the view moves evenly between
+        // them, so the whole of a turn is movement (none of it spent against the picture's edge).
+        const edge = centre => Math.min(0, Math.max(w - dw, w / 2 - centre * dw));
+        const x = edge(roof[0]) + (edge(field) - edge(roof[0])) * Math.max(0, Math.min(1, look));
         const roofX = x + roof[0] * dw;
         const y = h - dh;
         const roofY = y + roof[1] * dh;
@@ -562,8 +596,7 @@ class CountdownScene {
         this.lastT = t;
         const { b, w, h } = this;
         // The view turns gently towards where it is heading (at once, when nothing moves).
-        const goal = this.lookGoal(t);
-        this.look = this.drift ? this.look + (goal - this.look) * (1 - Math.exp(-dt * 0.45)) : goal;
+        this.turn(this.lookGoal(t), dt);
         const at = this.at = CountdownScene.place(w, h, this.look);
         b.globalAlpha = 1;
         b.globalCompositeOperation = 'source-over';
@@ -1130,7 +1163,7 @@ class CountdownUI {
         this.tick(true);
         // Turn to where that day's story is: out in the fields, or at the manger.
         const story = ChristmasCountdown.story(this.storyDate());
-        if (day !== null) this.scene.lookTo(story.shepherds === 'manger' ? 0 : 1, 14);
+        if (day !== null) this.scene.lookTo(story.shepherds === 'manger' ? 0 : 1, 40);
         else this.scene.lookTo(0, 1);
         if (this.stillScene()) this.scene.draw(30);
     }
@@ -1188,7 +1221,7 @@ class CountdownUI {
         this.root.addEventListener('pointermove', e => {
             if (!this.drag) return;
             const span = this.scene.at.dw * (COUNTDOWN_LAND.roof[0] - COUNTDOWN_LAND.field);
-            this.scene.lookTo(this.drag.look + (e.clientX - this.drag.x) / span);
+            this.scene.lookTo(this.drag.look + (e.clientX - this.drag.x) / span, 25, true);
             if (this.stillScene()) this.scene.draw(30);
         });
         ['pointerup', 'pointercancel', 'pointerleave'].forEach(type => this.root.addEventListener(type, end));
@@ -1216,6 +1249,7 @@ class CountdownUI {
         if (this.closeBtn) this.closeBtn.focus();
         if (this.sound) this.sound.play('chime');
         this.setAppIdentity(true);
+        if (this.music && this.music.scene) this.music.scene(true);   // this screen has its own music
         this.renderMusic();
         this.onOpen();
     }
@@ -1279,6 +1313,7 @@ class CountdownUI {
         this.frame = null;
         this.viewDay = null;
         this.setAppIdentity(false);
+        if (this.music && this.music.scene) this.music.scene(false);
         this.keepAwake(false);
         if (document.fullscreenElement && document.exitFullscreen) {
             Promise.resolve(document.exitFullscreen()).catch(() => { });
