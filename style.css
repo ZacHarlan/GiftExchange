@@ -2592,6 +2592,128 @@ body.countdown-open {
     box-shadow: 0 0 0 2px rgba(245, 196, 90, 0.6);
 }
 
+/* The twelve days of Christmas (26 December to Epiphany): the counting is over */
+.is-after .countdown-clock { display: none; }
+.is-after .countdown-title { margin-top: calc(var(--u) * 3); }
+.is-after .countdown-sleeps { font-size: calc(var(--u) * 2.4); }
+
+/* The Advent calendar: a row of small doors along the foot of the screen. A shut door is
+   dark wood with its number; an open one is lit from within. */
+.countdown-calendar {
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--u) * 1);
+    transform: translateX(-50%);
+    display: flex;
+    gap: calc(var(--u) * 0.42);
+    max-width: calc(100% - var(--u) * 2);
+    padding: calc(var(--u) * 0.5);
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-radius: calc(var(--u) * 1);
+    background: rgba(6, 10, 26, 0.5);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: opacity 0.6s ease;
+}
+
+.countdown-calendar[hidden],
+.countdown-viewing[hidden],
+.final-ten .countdown-calendar,
+.final-ten .countdown-viewing { display: none; }
+.countdown-calendar::-webkit-scrollbar { display: none; }
+.countdown.idle .countdown-calendar { opacity: 0; }
+.countdown-calendar:focus-within { opacity: 1 !important; }
+
+.cd-door {
+    flex: none;
+    width: calc(var(--u) * 2.5);
+    height: calc(var(--u) * 2.9);
+    min-width: 30px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: calc(var(--u) * 0.35) calc(var(--u) * 0.35) 3px 3px;
+    font-family: var(--font-heading);
+    font-size: max(13px, calc(var(--u) * 1.1));
+    font-weight: 700;
+    color: rgba(239, 228, 200, 0.5);
+    background: linear-gradient(180deg, #2c1c12, #1b100a);
+    border: 1px solid rgba(245, 196, 90, 0.22);
+    cursor: default;
+}
+
+.cd-door.open {
+    color: #3a2204;
+    background: radial-gradient(circle at 50% 78%, #fff3cf 0%, #f5c45a 55%, #c98a2b 100%);
+    border-color: rgba(255, 236, 190, 0.85);
+    box-shadow: 0 0 calc(var(--u) * 0.9) rgba(245, 196, 90, 0.45);
+    cursor: pointer;
+}
+
+.cd-door.open:hover,
+.cd-door.open:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff3cf, 0 0 calc(var(--u) * 1.2) rgba(245, 196, 90, 0.8); }
+.cd-door.today { transform: translateY(calc(var(--u) * -0.35)); }
+.cd-door.looking { box-shadow: 0 0 0 2px #fff, 0 0 calc(var(--u) * 1.6) rgba(255, 236, 190, 0.95); }
+.cd-door.rattle { animation: cdRattle 0.4s ease; }
+@keyframes cdRattle { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px) rotate(-2deg); } 75% { transform: translateX(3px) rotate(2deg); } }
+
+/* "12 December — Back to today", while a door is being looked behind */
+.countdown-viewing {
+    position: absolute;
+    right: calc(var(--u) * 2.4);                 /* clear of the verse, which keeps to the left */
+    bottom: calc(var(--u) * 5.6 + 12px);
+    display: flex;
+    align-items: center;
+    gap: 0.8em;
+    margin: 0;
+    padding: 0.4em 0.5em 0.4em 1.1em;
+    white-space: nowrap;
+    border-radius: 999px;
+    font-family: var(--font-heading);
+    font-style: italic;
+    font-size: max(15px, calc(var(--u) * 1.3));
+    color: #fff3cf;
+    background: rgba(6, 10, 26, 0.72);
+    border: 1px solid rgba(245, 196, 90, 0.55);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+.countdown-today {
+    padding: 0.35em 0.9em;
+    border-radius: 999px;
+    font-family: var(--font-body);
+    font-style: normal;
+    font-size: 0.82em;
+    font-weight: 600;
+    color: #2a1a04;
+    background: linear-gradient(180deg, #ffe39a, #f5c45a);
+    border: 0;
+    cursor: pointer;
+}
+
+/* The verse stands clear of the calendar. */
+.countdown-verse { bottom: calc(var(--u) * 5.8 + 14px); }
+
+/* The picture can be turned by hand where the screen is too narrow for all of it. */
+.countdown { touch-action: pan-y; }
+.countdown.dragging { cursor: grabbing; }
+
+/* Picture mode: the scene has the screen; a small clock keeps to the top left corner. */
+.picture-mode .countdown-content { width: auto; padding: calc(var(--u) * 1.6) 0 0 calc(var(--u) * 2.2); align-items: flex-start; text-align: left; }
+.picture-mode .countdown-eyebrow,
+.picture-mode .countdown-title,
+.picture-mode .countdown-date { display: none; }
+.picture-mode .cd-digits { font-size: calc(var(--u) * 3.1); }
+.picture-mode .cd-label { font-size: calc(var(--u) * 0.72); }
+.picture-mode .countdown-clock { display: flex; gap: calc(var(--u) * 0.9); }
+.picture-mode .countdown-when { margin-top: calc(var(--u) * 0.6); }
+.picture-mode .countdown-sleeps { font-size: calc(var(--u) * 1.5); }
+.picture-mode.is-christmas .countdown-title,
+.picture-mode.is-after .countdown-title { display: block; margin-top: 0; font-size: calc(var(--u) * 4.2); }
+.picture-mode.final-ten .countdown-content { width: 100%; padding: 0; align-items: center; text-align: center; }
+.countdown-control[aria-pressed="true"]#countdownLayout { background: rgba(245, 196, 90, 0.3); }
+
 /* Tall, narrow screens: the clock becomes two rows of two */
 @media (max-aspect-ratio: 4/5) {
     .countdown { --u: min(2.3vw, 0.92vh); }
@@ -2600,6 +2722,8 @@ body.countdown-open {
     .countdown-title { font-size: calc(var(--u) * 6); }
     .cd-digits { font-size: calc(var(--u) * 7); }
     .cd-label { font-size: calc(var(--u) * 1.05); }
+    .picture-mode .countdown-content { padding-top: calc(var(--u) * 9.5); }
+    .countdown-viewing { right: auto; left: 50%; transform: translateX(-50%); }
     .countdown-verse { position: static; width: auto; max-width: 30em; margin-top: calc(var(--u) * 1.4); padding: 0 1.4em; text-align: center; font-size: calc(var(--u) * 1.5); }
     .countdown-verse.long { font-size: calc(var(--u) * 1.25); line-height: 1.4; }
     .countdown-clock {
@@ -2613,6 +2737,7 @@ body.countdown-open {
     .countdown,
     .countdown-title,
     .is-christmas .countdown-title,
+    .cd-door.rattle,
     .countdown-big.pop-a,
     .countdown-big.pop-b,
     .flip-a .cd-flap-top,

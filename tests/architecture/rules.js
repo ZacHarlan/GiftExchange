@@ -66,7 +66,7 @@ const RULES = [
     },
     {
         id: 'no-network-calls',
-        why: 'Participant names and wishlists never leave the browser. Any network call is a privacy change that needs a human decision. The one approved exception is Google Analytics (owner, 2026-11-17), which is confined by the analytics-contained rule.',
+        why: 'Participant names and wishlists never leave the browser. Any network call is a privacy change that needs a human decision. The approved exceptions are Google Analytics (owner, 2026-11-17), confined by the analytics-contained rule, and the offline worker sw.js, which is not page code and is confined by offline-worker-contained.',
         fix: 'Remove the network call. If a feature truly needs one, get explicit approval and update this rule first.',
         scan: (bodies, src, files = { 'script.js': src }) =>
             Object.fromEntries(Object.entries(files).map(([f, text]) => [f, count(text.replace(/^\s*\/\/.*$/gm, ''), NETWORK)])),
@@ -121,6 +121,20 @@ const RULES = [
             const counts = Object.fromEntries(Object.entries(files).map(([f, text]) => [f, count(outside(text), THIRD_PARTY)]));
             counts['index.html'] = count(read('index.html'), THIRD_PARTY);
             return counts;
+        },
+    },
+    {
+        id: 'offline-worker-contained',
+        why: 'sw.js keeps a copy of the app\'s own files so it opens offline (owner request, 2026-11-28). A service worker sees every request the page makes, so it is held to one job: pass a same-origin GET to the network exactly as the browser made it, and keep the reply. It must never build a request of its own, name another host, read what a request carries, or message anyone.',
+        fix: 'Keep sw.js to the single fetch(request) pass-through behind the same-origin GET guard. Anything else that needs the network is a privacy change: get explicit approval and update this rule first.',
+        scan: () => {
+            if (!fs.existsSync(path.join(ROOT, 'sw.js'))) return { 'sw.js': 0 };
+            const text = read('sw.js').replace(/^\s*\/\/.*$/gm, '');
+            const passThrough = count(text, /\bfetch\(request\)/);
+            const otherCalls = count(text, NETWORK) - passThrough;
+            const reach = count(text, /https?:\/\/|importScripts|new Request\b|postMessage|\.headers\b|\.body\b|\.text\(|\.json\(/);
+            const guarded = /if \(request\.method !== 'GET' \|\| new URL\(request\.url\)\.origin !== self\.location\.origin\) return;/.test(text);
+            return { 'sw.js': Math.max(0, otherCalls) + Math.max(0, passThrough - 1) + reach + (guarded ? 0 : 1) };
         },
     },
     {

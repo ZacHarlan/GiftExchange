@@ -1,0 +1,14 @@
+{
+  "name": "Holiday Gift Exchange",
+  "short_name": "Gift Exchange",
+  "description": "Draw names for your family's Secret Santa. Free and private: names never leave your browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1a0509",
+  "theme_color": "#2a0810",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

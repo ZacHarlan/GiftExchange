@@ -74,6 +74,39 @@ module.exports = { Person };
         expect(run(id)[key]).toBeGreaterThan(0);
     });
 
+    describe('offline-worker-contained', () => {
+        const fs = require('fs');
+        const path = require('path');
+        const rule = RULES.find(r => r.id === 'offline-worker-contained');
+        const file = path.join(__dirname, '../..', 'sw.js');
+        const real = fs.readFileSync(file, 'utf8');
+        const withWorker = (text, check) => {
+            const spy = jest.spyOn(fs, 'readFileSync').mockImplementation((p, ...rest) =>
+                (path.resolve(String(p)) === file ? text : jest.requireActual('fs').readFileSync(p, ...rest)));
+            try { check(); } finally { spy.mockRestore(); }
+        };
+
+        test('the real sw.js passes', () => {
+            expect(rule.scan()).toEqual({ 'sw.js': 0 });
+        });
+
+        test.each([
+            ['a request of its own making', "fetch('https://elsewhere.example/collect');"],
+            ['a second pass-through', 'fetch(request);'],
+            ['another host named', "const where = 'https://elsewhere.example';"],
+            ['a built request', 'const r = new Request(request, { headers: {} });'],
+            ['reading what a reply holds', 'reply.text();'],
+            ['messaging a page', 'client.postMessage(1);'],
+            ['more code loaded', "importScripts('x.js');"],
+        ])('catches %s', (_what, line) => {
+            withWorker(`${real}\n${line}\n`, () => expect(rule.scan()['sw.js']).toBeGreaterThan(0));
+        });
+
+        test('catches the same-origin GET guard being dropped', () => {
+            withWorker(real.replace(/if \(request\.method !== 'GET'[^\n]*\n/, ''), () => expect(rule.scan()['sw.js']).toBeGreaterThan(0));
+        });
+    });
+
     test('comments do not count as violations', () => {
         const b = classBodies('class Person {\n    // uses document and fetch( in prose\n}\n');
         expect(RULES.find(r => r.id === 'domain-no-browser-apis').scan(b, '').Person).toBe(0);

@@ -11,7 +11,7 @@ BLENDER="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
 python3 -c 'import PIL' 2>/dev/null || { echo "Pillow missing: python3 -m pip install pillow" >&2; exit 1; }
 
 scenes=("$@")
-(( ${#scenes[@]} )) || scenes=(gift hero dreidel menorah latkes gelt countdown share)
+(( ${#scenes[@]} )) || scenes=(gift hero dreidel menorah latkes gelt countdown icons share)
 
 # The countdown's Nativity figures start from Blender Studio's "Human Base Meshes" (CC0, public
 # domain). They are fetched once into a cache folder and are not kept in this repo.
@@ -26,6 +26,7 @@ fi
 mkdir -p art/build
 for s in "${scenes[@]}"; do
   echo "[render] $s"
+  if [[ "$s" == icons ]]; then continue; fi    # drawn by art/post.py itself (the home-screen icons)
   if [[ "$s" == share ]]; then
     # Not a Blender scene: screenshots of the running app (link previews, the countdown strip).
     curl -fsS "http://localhost:${PORT:-8085}/health" >/dev/null || { echo "start the dev server first: bash init.sh" >&2; exit 1; }

@@ -65,6 +65,19 @@ describe('dev server (scripts/serve.js)', () => {
         }
     });
 
+    test('serves the offline worker, both app manifests and the app icons', async () => {
+        expect((await get(port, '/sw.js')).type).toMatch(/javascript/);
+        for (const name of ['manifest.webmanifest', 'countdown.webmanifest']) {
+            const res = await get(port, `/${name}`);
+            expect([name, res.status, res.type]).toEqual([name, 200, 'application/manifest+json']);
+            expect(JSON.parse(res.body).icons).toHaveLength(2);
+        }
+        for (const name of ['icon-192.png', 'icon-countdown-512.png']) {
+            const res = await get(port, `/assets/${name}`);
+            expect([name, res.status, res.type]).toEqual([name, 200, 'image/png']);
+        }
+    });
+
     test('serves rendered art from assets/ as image/webp', async () => {
         const res = await get(port, '/assets/gift.webp');
         expect(res.status).toBe(200);

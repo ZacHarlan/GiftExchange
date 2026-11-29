@@ -14,6 +14,7 @@ with one group of figures added, rendered only where they stand —
   countdown-shepherds-road.png    on their way down to Bethlehem
   countdown-shepherds-manger.png  kneeling at the manger
   countdown-magi-far/-mid/-near.png   three riders on camels, a little nearer each time
+  countdown-magi-manger.png       the Magi kneeling with their gifts (Epiphany, 6 January)
 
 art/post.py cuts each stage out as a patch that countdown.js lays over the picture.
     ART_STAGES=base,magi-far   render only these        ART_PROBE=1   list places the camera can see
@@ -751,7 +752,9 @@ def anchors(scene, cam):
     these into COUNTDOWN_LAND there."""
     from bpy_extras.object_utils import world_to_camera_view
     for label, p in [("roof", Vector((0, 0.9, ROOF + 0.75))), ("manger", Vector((0.1, 0.55, 0.64))),
-                     ("fire", Vector((FIRE.x, FIRE.y, FIRE_LEVEL + 0.5)))]:
+                     ("fire", Vector((FIRE.x, FIRE.y, FIRE_LEVEL + 0.5))),
+                     # The three oil lamps in the shelter (countdown.js lets their flames waver).
+                     ("lamp", Vector((-0.78, -1.45, 0.27))), ("lamp", Vector((2.31, 1.55, 1.35))), ("lamp", Vector((-2.13, 1.9, 1.1)))]:
         v = world_to_camera_view(scene, cam, p)
         print(f"[art] anchor {label} x={v.x:.4f} y={1 - v.y:.4f}")
 
@@ -987,13 +990,18 @@ def land():
             stand("Shepherd", -1.5, -0.42, deg(124)),                  # on his knees, hands together
             stand("Youth", 1.42, -0.5, deg(-128)),                     # the boy
             stand("Elder", 2.0, 0.62, deg(-74))],                      # the old man on his staff
+        # Epiphany: "they saw the young child with Mary his mother, and fell down, and worshipped him".
+        "magi-manger": lambda: [
+            stand("Balthasar", -1.5, -0.42, deg(124)),                 # bowed low, the myrrh set down before him
+            stand("Melchior", 1.42, -0.5, deg(-128)),                  # kneeling, holding out the gold
+            stand("Caspar", 2.0, 0.62, deg(-74))],                     # standing with the frankincense
         "magi-far": lambda: caravan_at(*MAGI["far"]),
         "magi-mid": lambda: caravan_at(*MAGI["mid"]),
         "magi-near": lambda: caravan_at(*MAGI["near"]),
     }
     for o in (lamp, glow, pole):
         o.hide_render = True
-    actors = [cast[n] for n in ("Shepherd", "Youth", "Elder", "ShepherdWalk", "YouthWalk")] + caravan
+    actors = [cast[n] for n in ("Shepherd", "Youth", "Elder", "ShepherdWalk", "YouthWalk", "Melchior", "Caspar", "Balthasar")] + caravan
     for a_ in actors:
         show(a_, False)
 

@@ -14,4 +14,15 @@ test.describe('Background music', () => {
         await expect(page.locator('#musicToggle')).toHaveAttribute('aria-pressed', 'false');
         await expect(page.locator('#musicToggle')).toHaveClass(/muted/);
     });
+
+    test('the countdown plays Silent Night, and the page music comes back on leaving it', async ({ page }) => {
+        await page.goto('/');
+        const carol = page.waitForRequest(/assets\/music-silent-night\.mp3/);
+        await page.click('#countdownBtn');
+        const reply = await (await carol).response();
+        expect(reply.status()).toBeLessThan(400);
+        const back = page.waitForRequest(/assets\/music-christmas\.mp3/);
+        await page.click('#countdownClose');
+        await back;
+    });
 });

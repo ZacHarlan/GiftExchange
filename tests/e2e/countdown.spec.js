@@ -87,7 +87,7 @@ test.describe('Countdown to Christmas', () => {
         expect(Math.abs((await sample()) - road)).toBeGreaterThan(2000);
     });
 
-    test('the music button plays the carol in place of the page’s music, and the link button copies a shareable address', async ({ page, context }) => {
+    test('the music button is the page’s own music switch, and the link button copies a shareable address', async ({ page, context }) => {
         await context.grantPermissions(['clipboard-read', 'clipboard-write']);
         await page.goto('/');
         await page.click('#countdownBtn');
@@ -182,5 +182,178 @@ test.describe('Countdown to Christmas', () => {
         const starX = 1600 * 0.705;                                     // over the shelter's roof
         expect(content.x + content.width).toBeLessThan(starX - 1600 * 0.13);    // beyond the reach of its side rays
         expect(title.x + title.width).toBeLessThan(starX - 1600 * 0.13);
+    });
+
+    test('the picture comes in two layers, far and near, and both are painted', async ({ page }) => {
+        const seen = [];
+        page.on('response', r => { if (/assets\/countdown-(land|near)\.webp/.test(r.url())) seen.push([r.url().split('/').pop(), r.status()]); });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.goto('/#countdown');
+        await expect.poll(() => seen.map(r => r[0]).sort()).toEqual(['countdown-land.webp', 'countdown-near.webp']);
+        expect(seen.every(r => r[1] === 200)).toBe(true);
+        // The lit wall of the shelter (near layer) and the village (far layer) are both there.
+        const bright = at => page.evaluate(([fx, fy]) => {
+            const c = document.getElementById('countdownSky');
+            const d = c.getContext('2d').getImageData(Math.round(c.width * fx) - 15, Math.round(c.height * fy) - 15, 30, 30).data;
+            let sum = 0;
+            for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+            return sum / (d.length / 4);
+        }, at);
+        await expect.poll(() => bright([0.66, 0.62])).toBeGreaterThan(250);
+        await expect.poll(() => bright([0.4, 0.55])).toBeGreaterThan(60);
+    });
+
+    test('the Advent calendar: doors open up to today; behind one are that day’s verse and scene', async ({ page }) => {
+        await page.clock.install({ time: new Date(2026, 11, 22, 20, 0, 0) });
+        await page.goto('/#countdown');
+        const doors = page.locator('#countdownCalendar .cd-door');
+        await expect(doors).toHaveCount(25);
+        await expect(page.locator('#countdownCalendar .cd-door.open')).toHaveCount(22);
+        await expect(doors.nth(21)).toHaveClass(/today/);
+        await expect(page.locator('#countdownVerse')).toContainText('Luke 2:18');
+        // The row sits at the foot of the screen, clear of the verse.
+        const row = await page.locator('#countdownCalendar').boundingBox();
+        const verse = await page.locator('#countdownVerse').boundingBox();
+        expect(row.y + row.height).toBeLessThanOrEqual(720);
+        expect(verse.y + verse.height).toBeLessThanOrEqual(row.y);
+
+        const asked = page.waitForResponse(r => /countdown-shepherds-field\.webp/.test(r.url()));
+        await doors.nth(12).click();                                         // 13 December
+        expect((await asked).status()).toBe(200);
+        await expect(page.locator('#countdownVerse')).toContainText('Luke 2:9');
+        await expect(page.locator('#countdownViewing')).toBeVisible();
+        await expect(page.locator('#countdownViewingText')).toHaveText('13 December');
+        const chip = await page.locator('#countdownViewing').boundingBox();
+        const read = await page.locator('#countdownVerse').boundingBox();
+        expect(chip.x).toBeGreaterThanOrEqual(read.x + read.width);          // beside the verse, not over it
+        await expect(page.locator('[data-unit="days"] .cd-digits')).toHaveAttribute('data-value', '2');   // still today's count
+        await page.click('#countdownToday');
+        await expect(page.locator('#countdownVerse')).toContainText('Luke 2:18');
+        await expect(page.locator('#countdownViewing')).toBeHidden();
+
+        await doors.nth(23).click({ force: true });                          // Christmas Eve: not yet (it is marked disabled)
+        await expect(page.locator('#countdownVerse')).toContainText('Luke 2:18');
+        await expect(page.locator('#countdownViewing')).toBeHidden();
+    });
+
+    test('on a phone the calendar scrolls within the screen, and dragging the picture turns the view to the fields', async ({ page }) => {
+        await page.clock.install({ time: new Date(2026, 11, 22, 20, 0, 0) });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/#countdown');
+        const row = await page.locator('#countdownCalendar').boundingBox();
+        expect(row.x).toBeGreaterThanOrEqual(0);
+        expect(row.x + row.width).toBeLessThanOrEqual(390);
+        await expect(page.locator('#countdownCalendar .cd-door.today')).toBeInViewport();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+        const picture = () => page.evaluate(() => {
+            const c = document.getElementById('countdownSky');
+            const d = c.getContext('2d').getImageData(0, Math.round(c.height * 0.6), c.width, Math.round(c.height * 0.2)).data;
+            let sum = 0;
+            for (let i = 0; i < d.length; i += 16) sum += d[i] + d[i + 1] + d[i + 2];
+            return sum;
+        });
+        await page.clock.runFor(1500);
+        const shelter = await picture();                                     // the lit shelter fills the view
+        await page.mouse.move(80, 560);
+        await page.mouse.down();
+        await page.mouse.move(330, 560, { steps: 6 });
+        await page.mouse.up();
+        const fields = await picture();                                      // now the dark fields and the village
+        expect(fields).toBeLessThan(shelter * 0.88);
+        await page.mouse.move(330, 560);
+        await page.mouse.down();
+        await page.mouse.move(40, 560, { steps: 6 });
+        await page.mouse.up();
+        expect(await picture()).toBeGreaterThan(fields * 1.12);              // and back
+    });
+
+    test('the twelve days: after Christmas the clock gives way to the day of Christmas, and on Epiphany the wise men arrive', async ({ page }) => {
+        await page.clock.install({ time: new Date(2026, 10, 28, 8, 17, 30) });
+        await page.goto('/#countdown=dec27');
+        await expect(page.locator('#countdownTitle')).toHaveText('Merry Christmas');
+        await expect(page.locator('#countdownSleeps')).toHaveText('The third day of Christmas');
+        await expect(page.locator('#countdownDate')).toHaveText('The wise men are 10 days away');
+        await expect(page.locator('#countdownClock')).toBeHidden();
+        await expect(page.locator('#countdownVerse')).toContainText('Matthew 2:1');
+        await expect(page.locator('#countdownCalendar .cd-door.open')).toHaveCount(25);
+
+        const magi = page.waitForResponse(r => /countdown-magi-manger\.webp/.test(r.url()));
+        await page.goto('about:blank');
+        await page.goto('/#countdown=jan6');
+        expect((await magi).status()).toBe(200);
+        await expect(page.locator('#countdownSleeps')).toHaveText('Epiphany');
+        await expect(page.locator('#countdownDate')).toHaveText('The wise men have come');
+        await expect(page.locator('#countdownVerse')).toContainText('gold, and frankincense, and myrrh');
+    });
+
+    test('picture mode moves a small clock into the corner and leaves the scene the screen', async ({ page }) => {
+        await page.setViewportSize({ width: 1600, height: 900 });
+        await page.goto('/#countdown');
+        const big = await page.locator('#countdownClock').boundingBox();
+        await page.click('#countdownLayout');
+        await expect(page.locator('#countdownTitle')).toBeHidden();
+        const small = await page.locator('#countdownClock').boundingBox();
+        expect(small.width).toBeLessThan(big.width * 0.6);
+        expect(small.x).toBeLessThan(80);
+        expect(small.y).toBeLessThan(80);
+        await expect(page.locator('#countdownSleeps')).toBeVisible();
+        await page.keyboard.press('p');
+        await expect(page.locator('#countdownTitle')).toBeVisible();
+    });
+
+    test('the sky follows the hour: paler towards morning than in the dead of night', async ({ browser }) => {
+        const skyAt = async hour => {
+            const page = await browser.newPage();
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+            await page.clock.install({ time: new Date(2026, 11, 10, hour, 0, 0) });
+            await page.goto('/#countdown');
+            await page.clock.runFor(1000);
+            const sum = await page.evaluate(() => {
+                const c = document.getElementById('countdownSky');
+                const d = c.getContext('2d').getImageData(Math.round(c.width * 0.45), Math.round(c.height * 0.3), 80, 80).data;
+                let total = 0;
+                for (let i = 0; i < d.length; i += 4) total += d[i] + d[i + 1] + d[i + 2];
+                return total;
+            });
+            await page.close();
+            return sum;
+        };
+        const night = await skyAt(2);
+        const morning = await skyAt(7);
+        expect(morning).toBeGreaterThan(night * 1.4);
+    });
+
+    test('added to the home screen from the countdown, it is the countdown that installs', async ({ page }) => {
+        await page.goto('/');
+        await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', 'manifest.webmanifest');
+        await page.click('#countdownBtn');
+        await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', 'countdown.webmanifest');
+        await page.keyboard.press('Escape');
+        await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', 'manifest.webmanifest');
+    });
+
+    test('once visited, the page and the countdown open without a connection', async ({ browser }) => {
+        const context = await browser.newContext();
+        const page = await context.newPage();
+        await page.goto('/?sw=1');
+        await page.evaluate(() => navigator.serviceWorker.ready);
+        await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+        await page.reload();                                      // a visit with the worker in charge: it keeps what is fetched
+        await expect(page.locator('header h1')).toBeVisible();
+        await context.setOffline(true);
+        await page.reload();
+        await expect(page.locator('header h1')).toHaveText('Holiday Gift Exchange');
+        await page.click('#countdownBtn');
+        await expect(page.locator('#countdownClock')).toBeVisible();
+        const painted = await page.evaluate(() => new Promise(resolve => {
+            const img = new Image();
+            img.onload = () => resolve(img.naturalWidth);
+            img.onerror = () => resolve(0);
+            img.src = 'assets/countdown-near.webp';
+        }));
+        expect(painted).toBeGreaterThan(1000);                    // the picture too
+        await context.close();
     });
 });

@@ -8,10 +8,11 @@
 Run with system python3 (needs Pillow):  python3 art/post.py
 """
 import json
+import math
 import os
 import sys
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageMath
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = os.path.join(ROOT, "art", "build")
@@ -100,6 +101,97 @@ def night_haze(im, depth, color=(26, 40, 78), strength=0.62):
     hazed = Image.composite(Image.new("RGB", im.size, color), im.convert("RGB"), far)
     hazed.putalpha(im.getchannel("A"))
     return hazed
+
+
+def divide(top, bottom):
+    """top * 255 / bottom for two "L" pictures (a weighted average once both have been blurred)."""
+    run = getattr(ImageMath, "lambda_eval", None)
+    if run:
+        return run(lambda a: a["convert"](a["min"](a["t"] * 255 / a["max"](a["b"], 1), 255), "L"), t=top, b=bottom)
+    return ImageMath.eval("convert(min(t * 255 / max(b, 1), 255), 'L')", t=top, b=bottom)
+
+
+def near_mask(depth, size):
+    """How much of each pixel belongs to the near layer (the shelter, the rock behind it, the
+    ground at our feet): white = near. `depth` is art/countdown.py's depth picture: black is
+    16 m from the camera or nearer, white 420 m (stored with the usual screen curve, so grey 48
+    is about 29 m and grey 62 about 35 m); its sky is transparent, and counts as far. Things
+    stand wholly in one layer or the other; only the open ground passes gradually between."""
+    solid = Image.new("RGBA", depth.size, (255, 255, 255, 255))
+    solid.alpha_composite(depth.convert("RGBA"))
+    d = solid.convert("L").resize(size, Image.BILINEAR)
+    mask = d.point(lambda v: 255 if v <= 48 else 0 if v >= 62 else int(255 * (62 - v) / 14))
+    return mask.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
+
+
+def fill_behind(im, hole):
+    """The far layer: `im` with the part marked in `hole` (white) painted over from what
+    surrounds it — colours and transparency both — so that when the near layer shifts a little
+    in front of it, more of the same shows at its edges rather than a gap. (The result is not
+    looked at for long: all but a narrow band of it stays hidden.)"""
+    keep = ImageChops.invert(hole)
+    r, g, b, a = im.split()
+    weight = ImageChops.multiply(a, keep)                    # colour counts where it is kept and not sky
+    parts = [ImageChops.multiply(c, weight) for c in (r, g, b)]
+    out = im.copy()
+    known = keep.copy()
+    guess = None
+    for radius in (5, 12, 28, 64, 150):
+        blur = ImageFilter.GaussianBlur(radius)
+        w = weight.filter(blur)
+        k = keep.filter(blur)
+        guess = Image.merge("RGBA", [divide(c.filter(blur), w) for c in parts] + [divide(w, k)])
+        newly = ImageChops.multiply(ImageChops.invert(known), k.point(lambda v: 255 if v > 26 else 0))
+        out.paste(guess, (0, 0), newly)
+        known = ImageChops.lighter(known, newly)
+    out.paste(guess, (0, 0), ImageChops.invert(known))      # the middle, never seen
+    return out
+
+
+def star_icon(size):
+    """The countdown's app icon: the Star of Bethlehem over the dark hills."""
+    big = size * 4
+    im = Image.new("RGB", (big, big))
+    d = ImageDraw.Draw(im)
+    for y in range(big):                                     # night sky, paler towards the hills
+        t = y / big
+        d.line([(0, y), (big, y)], fill=(int(3 + 26 * t ** 1.5), int(8 + 42 * t ** 1.5), int(28 + 76 * t ** 1.3)))
+    cx, cy = big * 0.5, big * 0.4
+    glow = Image.new("L", (big, big), 0)
+    g = ImageDraw.Draw(glow)
+    for radius, level in ((0.34, 60), (0.2, 110), (0.1, 200)):
+        g.ellipse((cx - big * radius, cy - big * radius, cx + big * radius, cy + big * radius), fill=level)
+    glow = glow.filter(ImageFilter.GaussianBlur(big * 0.06))
+    im = Image.composite(Image.new("RGB", (big, big), (255, 236, 196)), im, glow.point(lambda v: int(v * 0.75)))
+    rays = Image.new("L", (big, big), 0)
+    g = ImageDraw.Draw(rays)
+    for dx, dy, length, half in ((0, 1, 0.42, 0.016), (0, -1, 0.3, 0.014), (1, 0, 0.26, 0.013), (-1, 0, 0.26, 0.013),
+                                 (0.7, 0.7, 0.11, 0.009), (-0.7, 0.7, 0.11, 0.009), (0.7, -0.7, 0.11, 0.009), (-0.7, -0.7, 0.11, 0.009)):
+        tip = (cx + dx * big * length, cy + dy * big * length)
+        g.polygon([(cx - dy * big * half, cy + dx * big * half), tip, (cx + dy * big * half, cy - dx * big * half)], fill=255)
+    g.ellipse((cx - big * 0.035, cy - big * 0.035, cx + big * 0.035, cy + big * 0.035), fill=255)
+    rays = rays.filter(ImageFilter.GaussianBlur(big * 0.004))
+    im = Image.composite(Image.new("RGB", (big, big), (255, 250, 236)), im, rays)
+    d = ImageDraw.Draw(im)                                   # the hills and the shelter's roof, dark against the sky
+    hills = [(0, big)] + [(x, big * (0.84 - 0.05 * math.sin(x / big * 5.2 + 0.6) - 0.025 * math.sin(x / big * 13))) for x in range(0, big + 1, 8)] + [(big, big)]
+    d.polygon(hills, fill=(7, 9, 20))
+    d.polygon([(big * 0.36, big * 0.8), (big * 0.5, big * 0.715), (big * 0.64, big * 0.8), (big * 0.64, big * 0.9), (big * 0.36, big * 0.9)], fill=(16, 12, 14))
+    d.rectangle((big * 0.455, big * 0.8, big * 0.545, big * 0.9), fill=(255, 196, 110))
+    return im.resize((size, size), Image.LANCZOS)
+
+
+def gift_icon(size):
+    """The app's icon: the wrapped present on the page's wine-red night."""
+    im = Image.new("RGB", (size, size))
+    d = ImageDraw.Draw(im)
+    for y in range(size):
+        t = y / size
+        d.line([(0, y), (size, y)], fill=(int(58 - 34 * t), int(13 - 8 * t), int(23 - 13 * t)))
+    gift = Image.open(os.path.join(ASSETS, "gift.webp")).convert("RGBA")
+    side = int(size * 0.74)
+    gift = gift.resize((side, side), Image.LANCZOS)
+    im.paste(gift, ((size - side) // 2, (size - side) // 2 + int(size * 0.02)), gift)
+    return im
 
 
 def save(im, name, size):
@@ -196,9 +288,19 @@ def main():
             im = bloom(im, threshold=236, radius=max(6, im.width // 260), strength=0.6, tint=(255, 190, 110))
             return im.resize((W, H), Image.LANCZOS)
 
-        path = os.path.join(ASSETS, "countdown-land.webp")
-        finish(raw).save(path, "WEBP", quality=82, method=6)
-        print(f"[post] countdown-land.webp  {W}x{H}  {os.path.getsize(path) // 1024} KB")
+        # Two layers, so countdown.js can move the near things a little against the far ones.
+        whole = finish(raw)
+        near_a = near_mask(depth, (W, H)) if depth is not None else Image.new("L", (W, H), 0)
+        near = whole.copy()
+        near.putalpha(ImageChops.multiply(whole.getchannel("A"), near_a))
+        # What is wholly near is painted over in the far layer — and a few pixels beyond, so no
+        # outline of a roof or a tree is left behind in it.
+        far = fill_behind(whole, near_a.point(lambda v: 255 if v >= 250 else 0).filter(ImageFilter.MaxFilter(9)))
+        for layer, name in ((far, "countdown-land.webp"), (near, "countdown-near.webp")):
+            path = os.path.join(ASSETS, name)
+            layer.save(path, "WEBP", quality=82, method=6)
+            print(f"[post] {name}  {W}x{H}  {os.path.getsize(path) // 1024} KB")
+        near_wide = near_a.filter(ImageFilter.MaxFilter(9))
 
         # The figures that come and go through Advent. Each stage was rendered only inside its
         # box; it is set into the full picture, finished exactly like it, and cut out again as
@@ -223,10 +325,20 @@ def main():
             edge.paste(255, (feather, feather, patch.width - feather, patch.height - feather))
             edge = edge.filter(ImageFilter.GaussianBlur(feather / 2.2))
             patch.putalpha(ImageChops.multiply(patch.getchannel("A"), edge))
+            if name.endswith("-manger"):                # in the shelter: this patch rides on the near layer
+                patch.putalpha(ImageChops.multiply(patch.getchannel("A"), near_wide.crop((x0, y0, x1, y1))))
             path = os.path.join(ASSETS, f"countdown-{name}.webp")
             patch.save(path, "WEBP", quality=84, method=6)
             print(f"[post] countdown-{name}.webp  {patch.width}x{patch.height}  {os.path.getsize(path) // 1024} KB"
                   f"  box: [{x0 / W:.4f}, {y0 / H:.4f}, {x1 / W:.4f}, {y1 / H:.4f}]")
+
+    if want("icons"):
+        # App icons for "Add to Home Screen" (manifest.webmanifest, countdown.webmanifest).
+        for name, draw in (("icon", gift_icon), ("icon-countdown", star_icon)):
+            for size in (192, 512):
+                path = os.path.join(ASSETS, f"{name}-{size}.png")
+                draw(size).save(path, "PNG", optimize=True)
+                print(f"[post] {name}-{size}.png  {os.path.getsize(path) // 1024} KB")
 
     menorah = [f"menorah_{i}.png" for i in range(10)]
     if want("menorah") and exists(*menorah):
