@@ -490,7 +490,8 @@ class SoundService {
     }
 
     // A single enveloped oscillator note with a soft attack.
-    tone(t, { freq, endFreq, dur = 0.3, type = 'sine', gain = 0.1, attack = 0.012 }) {
+    // `out` sends it somewhere other than the shared bus (the carol has its own fader).
+    tone(t, { freq, endFreq, dur = 0.3, type = 'sine', gain = 0.1, attack = 0.012, out }) {
         const ctx = this.ctx;
         const osc = ctx.createOscillator();
         const amp = ctx.createGain();
@@ -500,15 +501,24 @@ class SoundService {
         amp.gain.setValueAtTime(0.0001, t);
         amp.gain.linearRampToValueAtTime(gain, t + attack);
         amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        osc.connect(amp).connect(this.bus());
+        osc.connect(amp).connect(out || this.bus());
         osc.start(t);
         osc.stop(t + dur + 0.05);
     }
 
     // A soft glockenspiel / music-box bell: a few sine partials, the higher ones fading faster.
-    bell(t, freq, { gain = 0.06, dur = 1.6 } = {}) {
+    bell(t, freq, { gain = 0.06, dur = 1.6, out } = {}) {
         [[1, 1, 1], [2, 0.3, 0.55], [3, 0.12, 0.35], [4.2, 0.05, 0.22]].forEach(([ratio, level, life]) =>
-            this.tone(t, { freq: freq * ratio, dur: dur * life, gain: gain * level, attack: 0.006 }));
+            this.tone(t, { freq: freq * ratio, dur: dur * life, gain: gain * level, attack: 0.006, out }));
+    }
+
+    // A church bell: a deep hum under the struck note, with the slightly sour overtones that
+    // make a cast bell sound like one, ringing on for several seconds.
+    churchBell(t, freq, gain = 0.07) {
+        [[0.5, 0.5, 1], [1, 1, 0.8], [1.19, 0.45, 0.6], [1.5, 0.3, 0.45], [2, 0.5, 0.4], [2.51, 0.16, 0.25], [3.01, 0.12, 0.2]]
+            .forEach(([ratio, level, life]) =>
+                this.tone(t, { freq: freq * ratio, dur: 5.5 * life, gain: gain * level, attack: 0.004 }));
+        this.noise(t, { dur: 0.05, gain: gain * 0.25, freq: 1800, q: 0.7, attack: 0.002 });
     }
 
     // Filtered white noise: bells' shimmer, sizzle, air, brushes.
@@ -568,6 +578,15 @@ class SoundService {
                 [C5, E5, G5].forEach(f => s.tone(t, { freq: f, dur: 1.5, gain: 0.04, attack: 0.08 }));
                 [C6, E6, G6, C7].forEach((f, i) => s.bell(t + 0.08 + i * 0.07, f, { gain: 0.03, dur: 1.2 }));
             },
+            // Christmas has come: church bells ringing down the scale, three rounds, then one
+            // last deep stroke.
+            bells: (s, t) => {
+                const peal = [392.0, 349.23, 329.63, 293.66, 261.63];           // G4 down to C4
+                for (let round = 0; round < 3; round++) {
+                    peal.forEach((f, i) => s.churchBell(t + round * 3.1 + i * 0.58, f, 0.05));
+                }
+                s.churchBell(t + 9.6, 130.81, 0.09);
+            },
             // A gentle wooden tap for button clicks.
             tick: (s, t) => {
                 s.tone(t, { freq: 880, dur: 0.07, gain: 0.05, attack: 0.003 });
@@ -600,6 +619,7 @@ class MusicService {
         this.tracks = tracks || MusicService.TRACKS;
         this.enabled = true;
         this.started = false;
+        this.held = false;
         this.theme = 'christmas';
         this.audio = null;
         this.src = null;
@@ -617,12 +637,19 @@ class MusicService {
     setEnabled(on) {
         this.enabled = Boolean(on);
         if (!this.enabled) this.fadeOut(this.audio);
-        else if (this.started) this.play();
+        else if (this.started && !this.held) this.play();
     }
 
     start() {
         this.started = true;
-        if (this.enabled) this.play();
+        if (this.enabled && !this.held) this.play();
+    }
+
+    // Held while the Christmas countdown is showing: it plays its own carol instead.
+    hold(on) {
+        this.held = Boolean(on);
+        if (this.held) this.fadeOut(this.audio);
+        else if (this.started && this.enabled) this.play();
     }
 
     setTheme(theme) {
@@ -630,7 +657,7 @@ class MusicService {
         if (!this.audio || this.src === this.tracks[this.theme]) return;
         this.fadeOut(this.audio);
         this.audio = null;
-        if (this.started && this.enabled) this.play();
+        if (this.started && this.enabled && !this.held) this.play();
     }
 
     play() {
@@ -898,11 +925,12 @@ AnalyticsService.EVENTS = {
     draw_names: ['participants', 'theme'],
     share: ['method'],
     tour_start: [],
+    demo_start: [],
     countdown_open: [],
     theme_change: ['theme'],
 };
 // The only strings that may be sent as a parameter value.
-AnalyticsService.VALUES = ['christmas', 'hanukkah', 'copy', 'email', 'print'];
+AnalyticsService.VALUES = ['christmas', 'hanukkah', 'copy', 'email', 'print', 'link'];
 
 class AnimationService {
     constructor(sound) {
@@ -1340,7 +1368,7 @@ const TOUR_STEPS = [
     {
         target: '.input-group',
         title: 'Add everyone',
-        text: 'Type a first and last name, then press + (or Enter). Family group and wishlist are optional.'
+        text: 'Type a first and last name, then press Add (or Enter). Family group and wishlist are optional: open them with “+ Family group or wishlist”.'
     },
     {
         target: '#groupInput',
@@ -1380,12 +1408,21 @@ const TOUR_STEPS = [
     {
         target: '.audio-controls',
         title: 'Music & sound',
-        text: 'Soft holiday music plays in the background, and gentle bells chime during the shuffle. Tap 🎵 to turn the music off, or the bell to mute the sound effects.'
+        text: 'Soft holiday music plays in the background, and gentle bells chime during the shuffle. Tap the note to turn the music off, or the bell to mute the sound effects.'
     },
     {
         title: 'You’re all set! 🎁',
         text: 'Start by adding the first name. You can replay this tour any time with “How it works” at the top of the page.'
     }
+];
+
+// The pretend family for "See a demo": invented names, never saved.
+// [first name, last name, wishlist]
+const DEMO_FAMILY = [
+    ['Holly', 'Winter', 'Cosy socks'], ['Nick', 'Winter', 'A good book'],
+    ['Joy', 'Frost', 'Hot chocolate'], ['Jack', 'Frost', ''],
+    ['Carol', 'Bell', 'Candles'], ['Noel', 'Bell', 'A board game'],
+    ['Ivy', 'Snow', ''], ['Robin', 'Snow', 'Chocolate'],
 ];
 
 // Spotlight walkthrough: dims the page, highlights one element per step and shows a
@@ -1587,6 +1624,13 @@ class UIManager {
         this.groupInput = document.getElementById('groupInput');
         this.wishlistInput = document.getElementById('wishlistInput');
         this.addBtn = document.getElementById('addBtn');
+        this.moreFields = document.getElementById('moreFields');
+        this.moreFieldsBtn = document.getElementById('moreFieldsBtn');
+        this.demoBtn = document.getElementById('demoBtn');
+        this.demoNote = document.getElementById('demoNote');
+        this.demoEndBtn = document.getElementById('demoEndBtn');
+        this.demo = false;             // true while the pretend family is on screen
+        this.tourSeen = false;
         this.nameList = document.getElementById('nameList');
         this.shuffleBtn = document.getElementById('shuffleBtn');
         this.resetBtn = document.getElementById('resetBtn');
@@ -1653,11 +1697,63 @@ class UIManager {
         if (inviteStart) inviteStart.addEventListener('click', () => this.startTour());
         if (inviteDismiss) inviteDismiss.addEventListener('click', () => this.markTourSeen());
 
-        let seen = false;
         try {
-            seen = localStorage.getItem(this.STORAGE_KEY_TOUR_SEEN) === '1';
+            this.tourSeen = localStorage.getItem(this.STORAGE_KEY_TOUR_SEEN) === '1';
         } catch (_) { }
-        if (this.tourInvite) this.tourInvite.classList.toggle('hidden', seen);
+        this.updateInvite();
+
+        if (this.demoBtn) this.demoBtn.addEventListener('click', () => this.startDemo());
+        if (this.demoEndBtn) this.demoEndBtn.addEventListener('click', () => this.endDemo());
+    }
+
+    // The "New here?" box (demo and tour) is for a first visit with an empty list.
+    updateInvite() {
+        if (!this.tourInvite) return;
+        const empty = this.exchangeService.getPeople().length === 0;
+        this.tourInvite.classList.toggle('hidden', this.tourSeen || this.demo || !empty);
+    }
+
+    // "See a demo": a pretend family is added and their names are drawn, so a first-time
+    // visitor sees the reveal before typing anything. Nothing about it is saved — not the
+    // names, not the matches — and "Start my own list" (or Start over) clears it away.
+    startDemo() {
+        if (this.demo || this.exchangeService.getPeople().length > 0) return;
+        if (document.body.dataset.mode === 'bad-santa') {
+            const back = document.querySelector('#modeSwitch [data-mode="secret-santa"]');
+            if (back) back.click();
+        }
+        this.demo = true;
+        for (const [first, last, wishlist] of DEMO_FAMILY) this.exchangeService.addPerson(first, last, '', wishlist);
+        this.renderList();
+        this.updateButtons();
+        this.analytics.track('demo_start');
+        this.handleShuffle();
+    }
+
+    endDemo() {
+        if (!this.demo) return;
+        this.demo = false;
+        this.exchangeService.clearPeople();
+        this.lastAssignments = [];
+        this.resetView();
+        this.renderList();
+        this.updateButtons();
+        this.markTourSeen();
+        this.firstNameInput.focus();
+    }
+
+    // Family group and wishlist are optional, so they are tucked away until asked for.
+    setMoreFields(open) {
+        if (!this.moreFields) return;
+        this.moreFields.classList.toggle('hidden', !open);
+        if (this.moreFieldsBtn) {
+            this.moreFieldsBtn.setAttribute('aria-expanded', String(open));
+            this.moreFieldsBtn.textContent = open ? '− Hide family group and wishlist' : '+ Family group or wishlist';
+        }
+    }
+
+    moreFieldsOpen() {
+        return !this.moreFields || !this.moreFields.classList.contains('hidden');
     }
 
     startTour() {
@@ -1667,11 +1763,13 @@ class UIManager {
             if (back) back.click();
         }
         if (this.tourInvite) this.tourInvite.classList.add('hidden');
+        this.setMoreFields(true);          // the tour points at the family group box
         this.analytics.track('tour_start');
         this.tour.start();
     }
 
     markTourSeen() {
+        this.tourSeen = true;
         if (this.tourInvite) this.tourInvite.classList.add('hidden');
         try {
             localStorage.setItem(this.STORAGE_KEY_TOUR_SEEN, '1');
@@ -1688,10 +1786,15 @@ class UIManager {
 
     restoreParticipants() {
         this.exchangeService.loadRecords(this.participantStore.load());
+        // A list that already uses family groups or wishlists opens with those boxes showing.
+        const used = this.exchangeService.getPeople().some(p =>
+            p.wishlist || String(p.familyGroup || '').toLowerCase() !== String(p.lastName || '').toLowerCase());
+        this.setMoreFields(used);
         this.renderList();
     }
 
     saveParticipants() {
+        if (this.demo) return;             // the pretend family is never written to storage
         this.participantStore.save(this.exchangeService.toRecords());
     }
 
@@ -1715,8 +1818,17 @@ class UIManager {
             if (e.key === 'Enter') this.lastNameInput.focus();
         });
         this.lastNameInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') this.groupInput.focus();
+            if (e.key !== 'Enter') return;
+            if (this.moreFieldsOpen()) this.groupInput.focus();
+            else this.handleAddName();
         });
+        if (this.moreFieldsBtn) {
+            this.moreFieldsBtn.addEventListener('click', () => {
+                const open = !this.moreFieldsOpen();
+                this.setMoreFields(open);
+                if (open) this.groupInput.focus();
+            });
+        }
         this.groupInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') this.wishlistInput.focus();
         });
@@ -1728,7 +1840,7 @@ class UIManager {
         this.shuffleBtn.addEventListener('click', () => this.handleShuffle());
 
         // Reset
-        this.resetBtn.addEventListener('click', () => this.resetView());
+        this.resetBtn.addEventListener('click', () => (this.demo ? this.endDemo() : this.resetView()));
 
         // Reshuffle
         if (this.reshuffleBtn) {
@@ -1947,17 +2059,21 @@ class UIManager {
         };
         events.forEach(name => document.addEventListener(name, firstInteraction, true));
 
-        if (this.musicToggle) {
-            this.musicToggle.addEventListener('click', () => {
-                const on = !this.music.isEnabled();
-                this.music.setEnabled(on);
-                if (on) this.music.start();
-                try {
-                    localStorage.setItem(this.STORAGE_KEY_MUSIC, on ? 'on' : 'off');
-                } catch (_) { }
-                this.renderMusicToggle();
-            });
-        }
+        if (this.musicToggle) this.musicToggle.addEventListener('click', () => this.toggleMusic());
+    }
+
+    // Turns the music on or off and remembers it. Returns the new setting. (The Christmas
+    // countdown's own music button calls this too.)
+    toggleMusic() {
+        if (!this.music) return false;
+        const on = !this.music.isEnabled();
+        this.music.setEnabled(on);
+        if (on) this.music.start();
+        try {
+            localStorage.setItem(this.STORAGE_KEY_MUSIC, on ? 'on' : 'off');
+        } catch (_) { }
+        this.renderMusicToggle();
+        return on;
     }
 
     renderMusicToggle() {
@@ -1973,8 +2089,7 @@ class UIManager {
         const on = Boolean(this.sound && this.sound.isEnabled());
         this.soundToggle.setAttribute('aria-pressed', String(on));
         this.soundToggle.setAttribute('aria-label', on ? 'Sound on — click to mute' : 'Sound off — click to unmute');
-        this.soundToggle.textContent = on ? '🔔' : '🔕';
-        this.soundToggle.classList.toggle('muted', !on);
+        this.soundToggle.classList.toggle('muted', !on);       // the bell is crossed out in CSS
     }
 
     // The year this exchange belongs to: the exchange date's year, else this year.
@@ -2095,30 +2210,37 @@ class UIManager {
 
     handleShuffle() {
         try {
-            const avoiding = !this.avoidRepeatsToggle || this.avoidRepeatsToggle.checked
+            // The demo ignores the visitor's own rules (last year, guaranteed matches) and
+            // leaves no trace in their history.
+            const demo = this.demo;
+            const avoiding = !demo && (!this.avoidRepeatsToggle || this.avoidRepeatsToggle.checked)
                 ? this.matchHistory.getYear(this.exchangeYear() - 1)
                 : [];
             this.exchangeService.setExcludedPairs(avoiding);
-            this.exchangeService.setFixedPairs(this.guaranteedMatches());
+            this.exchangeService.setFixedPairs(demo ? [] : this.guaranteedMatches());
 
             // Pre-calculate to catch errors early
             const assignments = this.exchangeService.shuffleAndAssign();
 
             const theme = this.themeSelect ? this.themeSelect.value : 'christmas';
 
-            this.analytics.track('draw_names', { participants: assignments.length, theme });
+            if (!demo) this.analytics.track('draw_names', { participants: assignments.length, theme });
 
             // If successful, play animation then show results
             this.animationService.play(theme, () => {
+                if (demo !== this.demo) return;                 // the demo was closed mid-animation
                 this.displayResults(assignments);
-                this.matchHistory.saveYear(this.exchangeYear(), assignments.map(a => ({
-                    giver: a.giver.getFullName(),
-                    receiver: a.receiver.getFullName()
-                })));
+                if (!demo) {
+                    this.matchHistory.saveYear(this.exchangeYear(), assignments.map(a => ({
+                        giver: a.giver.getFullName(),
+                        receiver: a.receiver.getFullName()
+                    })));
+                }
                 if (this.repeatNote) this.repeatNote.classList.toggle('hidden', avoiding.length === 0);
                 this.scrollToResults();
             });
         } catch (err) {
+            if (this.demo) this.endDemo();
             this.showError(err.message);
         }
     }
@@ -2207,7 +2329,9 @@ class UIManager {
 
         if (this.nameCount) this.nameCount.textContent = String(people.length);
         if (this.emptyState) this.emptyState.classList.toggle('hidden', people.length > 0);
-        if (this.clearListBtn) this.clearListBtn.classList.toggle('hidden', people.length === 0);
+        if (this.clearListBtn) this.clearListBtn.classList.toggle('hidden', people.length === 0 || this.demo);
+        if (this.demoNote) this.demoNote.classList.toggle('hidden', !this.demo);
+        this.updateInvite();
     }
 
     buildNameItem(person, index) {
@@ -2360,6 +2484,12 @@ if (typeof document !== 'undefined') {
                 sound,
                 now: CountdownUI.clockFor(window.location.hash),
                 onOpen: () => ui.analytics.track('countdown_open'),
+                onShare: () => ui.analytics.track('share', { method: 'link' }),
+                music: ui.music ? {
+                    isOn: () => ui.music.isEnabled(),
+                    toggle: () => ui.toggleMusic(),
+                    hold: on => ui.music.hold(on),
+                } : null,
                 onSnowLevel: level => pageSnow.setLevel(level),
             });
         }

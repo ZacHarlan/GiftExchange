@@ -69,7 +69,7 @@
   {
     "id": "festive-redesign",
     "category": "visual",
-    "description": "Festive stylesheet: wine/evergreen night sky with bokeh + CSS snowfall, string of twinkling lights on the card, Blender hero art in the header, script title, gift-tag name list coloured per family, staggered gift-tag reveal of results. data-theme switches the whole page to a blue/silver/gold Hanukkah palette live from Settings. Mobile layout and prefers-reduced-motion supported.",
+    "description": "Festive stylesheet: wine/evergreen night sky with bokeh + CSS snowfall, string of twinkling lights across the top of the card, a Blender-rendered tree with presents in the header, script title, gift-tag name list coloured per family, staggered gift-tag reveal of results. data-theme switches the whole page to a blue/silver/gold Hanukkah palette live from Settings. Mobile layout and prefers-reduced-motion supported.",
     "verification": "grep -q 'data-theme=\"christmas\"' index.html && grep -q 'body\\[data-theme=\"hanukkah\"\\]' style.css && npx jest tests/unit/UIManager.test.js -t 'Theme' && npm run test:e2e",
     "priority": 11,
     "depends_on": [
@@ -278,7 +278,7 @@
   {
     "id": "christmas-countdown",
     "category": "functional",
-    "description": "Countdown to Christmas (countdown.js): full-screen Nativity scene opened from #countdownBtn (which shows the sleeps left) or a #countdown link. A Blender-rendered picture of first-century Bethlehem at night (assets/countdown-land.webp: a dry-stone and timber animal shelter with a reed roof, lit by clay oil lamps; Mary, Joseph, the child in swaddling bands in a stone manger; three shepherds and Awassi sheep; olive trees, the shepherds' watch fire, the flat-roofed village on its ridge; no snow, no Magi) under a live-drawn starry sky and Star of Bethlehem whose light falls on the shelter. Flip clock for days/hours/minutes/seconds in the viewer's time zone, Luke 2:14 beneath; one big number for the last ten seconds; all of 25 December is Merry Christmas (Isaiah 9:6, the star at its brightest); from the 26th it counts to next year. F = full screen, Esc = close, controls hide when idle, display kept awake where supported, reduced-motion shows a still scene. #countdown=finale previews the last 20 seconds. Hidden in the Hanukkah theme.",
+    "description": "Countdown to Christmas (countdown.js): full-screen Nativity scene opened from #countdownBtn (which shows the sleeps left) or a #countdown link. A Blender-rendered picture of first-century Bethlehem at night (assets/countdown-land.webp: a dry-stone and timber animal shelter with a reed roof, lit by clay oil lamps; Mary, Joseph, the child in swaddling bands in a stone manger; Awassi sheep; olive trees, the shepherds' watch fire, the flat-roofed village on its ridge; no snow; shepherds and Magi come and go, see countdown-advent) under a live-drawn starry sky and Star of Bethlehem whose light falls on the shelter. Flip clock for days/hours/minutes/seconds in the viewer's time zone, the day's verse beneath; one big number for the last ten seconds; all of 25 December is Merry Christmas (Isaiah 9:6, the star at its brightest, church bells); from the 26th it counts to next year. F = full screen, Esc = close, controls hide when idle, display kept awake where supported, reduced-motion shows a still scene. #countdown=finale previews the last 20 seconds. Hidden in the Hanukkah theme.",
     "verification": "npx jest tests/unit/countdown.test.js tests/architecture && npx playwright test tests/e2e/countdown.spec.js",
     "priority": 36,
     "passes": true
@@ -289,6 +289,25 @@
     "description": "Canvas snow behind the gift picker (SnowField in script.js, #snowCanvas). It gets steadily heavier over the 30 days before Christmas (ChristmasCountdown.snowLevel: 0 at 30+ days, 1 on Christmas Eve night and Christmas Day; a quarter of the flakes at the lightest, all at the heaviest). Replaces the CSS snow and the old exchange-date body[data-snow] levels. Still picture under reduced motion. The Christmas countdown shows Bethlehem and deliberately has no snow (owner decision 2026-11-28).",
     "verification": "npx jest tests/unit/snow.test.js tests/unit/countdown.test.js && npx playwright test tests/e2e/countdown.spec.js",
     "priority": 37,
+    "passes": true
+  },
+  {
+    "id": "countdown-advent",
+    "category": "functional",
+    "description": "The Christmas countdown follows the story through Advent (ChristmasCountdown.story): a new verse each day of December (Isaiah 9:2, Isaiah 7:14, Micah 5:2, Luke 1:30-31, then Luke 2:1-20 ending on Christmas Eve; KJV); the star grows brighter through the last 30 days; the shepherds keep watch by their fire (to 18 Dec), are on the road on the 19th (Luke 2:15) and at the manger from the 20th; the heavenly host is a radiance over their field on 13-18 Dec; the Magi's caravan (three riders on camels with a lamp) is seen far, nearer (12th) and near (21st) and stays until Epiphany. The figures are separate rendered patches laid over assets/countdown-land.webp (COUNTDOWN_LAND.patches). At midnight church bells ring, the star flares, light breaks over the hills and the sky fills with fine lights. Sparks rise from the watch fire and mist drifts in the valley. \"Silent Night\" plays on the app's own bells (CarolPlayer) and follows the music setting; the page's music is held meanwhile. Music and copy-link buttons; countdown.html is a shareable address with its own preview picture. Smaller clock on the left clear of the star; on a phone the top line sits under the buttons. #countdown=dec19 previews a day.",
+    "verification": "npx jest tests/unit/countdown.test.js tests/unit/sound.test.js tests/unit/music.test.js tests/architecture && npx playwright test tests/e2e/countdown.spec.js --workers=2",
+    "priority": 43,
+    "depends_on": [
+      "christmas-countdown"
+    ],
+    "passes": true
+  },
+  {
+    "id": "landing-page",
+    "category": "functional",
+    "description": "Landing page: the header keeps the tree-and-presents picture (assets/hero.webp) above the title (a firelit-room masthead was tried and dropped at the owner's request, 2026-11-28); the title stays on one line at every width; drawn icons for the music and sound buttons. In the card: a wide countdown strip showing the Nativity with the sleeps left and a running clock; \"See a demo\" (a pretend family is added and drawn; nothing is saved, and \"Start my own list\" clears it); a lighter name form (first and last name with a plain Add button; family group and wishlist behind \"+ Family group or wishlist\", open by default for a saved list that uses them); a compact empty-list message. og: tags and assets/share.jpg give shared links a preview. Hanukkah theme keeps the menorah.",
+    "verification": "npx jest tests/unit/landing.test.js tests/unit/guided-tour.test.js tests/architecture && npx playwright test tests/e2e/landing.spec.js tests/e2e/app.spec.js tests/e2e/guided-tour.spec.js --workers=2",
+    "priority": 44,
     "passes": true
   }
 ]

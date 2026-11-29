@@ -228,3 +228,53 @@ LESSON : look at the figures CLOSE UP in plain light (cache + a neutral camera) 
 LESSON : hair particles. use_advanced_hair=False -> hair_length IS the length (use for fur/wool).
          use_advanced_hair=True -> length follows emission speed, hair_length barely matters (0.007 came
          out ~15 cm). Default "JIT" distribution left the ends of a big-faced roof bare: use "RAND".
+
+--- 2026-11-28  claude-fable-5-2 / Advent countdown + new landing page (feat/countdown-and-landing) ---
+OWNER  : asked "what else would you do to make this a more awesome landing page?" (meaning the countdown
+         page), then: "all of it and all of the other enhancements you mentioned before" = both lists below.
+         I promised to show the pictures BEFORE anything goes live: do not merge this PR without his go-ahead.
+DONE (countdown): ChristmasCountdown.story(now) = the day's verse (24 for December, KJV), where the
+         shepherds and the Magi are, the host over the field (13-18 Dec), how bright the star is. The
+         shepherds and the caravan are no longer baked into countdown-land.webp: art/countdown.py renders
+         the scene without them, then six "stages" by border render; art/post.py cuts soft-edged patches;
+         CountdownScene draws the ones the story calls for. New camels + cloaked riders (art/animals.py),
+         two walking shepherds (art/figures.py). Watch fire moved to a knoll the camera can see (it was
+         hidden in the valley all along), sightlines to it and to the caravan cleared of trees, the mid
+         olive removed -> the village is now in plain view. Finale: church bells (SoundService 'bells'),
+         star flare, light over the hills, 140 fine lights. Fire sparks, valley mist. CarolPlayer: Silent
+         Night on SoundService bells, follows the music setting; MusicService.hold() while open. Music and
+         copy-link buttons; countdown.html + countdown-link.js = shareable address with its own og: tags.
+         Layout: clock smaller and on the left half; sleeps + date on one line; phone top padding.
+         #countdown=dec19 previews a day.
+DONE (landing): masthead outside the card with assets/room.webp (art/room.py: the hero tree in a firelit
+         room) and the title over it; lights hung along the top of the page (.swag); SVG icons for music
+         and sound; countdown strip (#countdownBtn) with running clock; "See a demo" (DEMO_FAMILY, nothing
+         saved while ui.demo); #moreFields for family group + wishlist; compact empty state; og: tags +
+         assets/share.jpg. art/share.js screenshots the app for the share pictures and the strip.
+         assets/hero.webp (the cut-out tree) is no longer used and was removed; art/hero.py remains as the
+         tree's builder.
+HONEST LIMITS: I cannot hear the carol or the bells; the notes and timing are tested, the sound is not
+         judged by ear. Camels and riders are simple models: fine across the valley, not close up. On a
+         phone (portrait) the picture is cropped to the shelter, so the field, the road and the caravan are
+         out of frame; only the shepherds at the manger show there. Link previews (iMessage etc.) can only
+         be checked once live. The room is a clean 3D render, not a photograph.
+LESSONS: probe before placing anything in the middle distance (ART_PROBE=1 lists ground the camera can
+         see): most of the valley is hidden behind the near crest. hero.build_tree_and_gifts() shifts every
+         object already in the scene, so call it FIRST. A solid chimney breast filled the firebox: check
+         that boxes do not overlap openings. The architecture rule index-html-local-scripts-only counts any
+         <link href="https://..."> in index.html, including rel=canonical: leave it out (og:url is enough).
+TESTS  : unit+arch 291 (new tests/unit/landing.test.js; countdown, sound, music extended);
+         e2e: new tests/e2e/landing.spec.js, countdown.spec.js extended.
+
+=== 2026-11-28 (later) — landing hero put back ===
+Zac saw the pictures: "the hero on the home page is weird. i'd rather have the old one back".
+- Restored the old header: tree-and-presents cut-out (assets/hero.webp, art/hero.py + its post.py
+  block) inside the card, lights strung across the card top. Removed the masthead, art/room.py and
+  assets/room.webp. Kept: drawn audio icons, one-line title, countdown strip, demo, lighter form.
+- assets/share.jpg retaken from the restored page (art/share.js hides the strip and invite so the
+  picture carries no date).
+- Still do not merge PR #25 without his go-ahead.
+- Zac: "mary and joseph are unnaturally short. maybe their feet are below the ground?" Feet were
+  on the ground; the shelter was too tall (eaves 2.75 m). art/countdown.py: ROOF 2.15, walls
+  1.7-1.95, manger 10 cm lower, floor straw shorter. Base + six stages re-rendered; patch boxes
+  unchanged; COUNTDOWN_LAND roof/manger anchors updated; share-countdown.jpg and strip retaken.
