@@ -223,6 +223,9 @@ test.describe('Countdown to Christmas', () => {
         await expect(page.locator('#countdownVerse')).toContainText('Luke 2:9');
         await expect(page.locator('#countdownViewing')).toBeVisible();
         await expect(page.locator('#countdownViewingText')).toHaveText('13 December');
+        const chip = await page.locator('#countdownViewing').boundingBox();
+        const read = await page.locator('#countdownVerse').boundingBox();
+        expect(chip.x).toBeGreaterThanOrEqual(read.x + read.width);          // beside the verse, not over it
         await expect(page.locator('[data-unit="days"] .cd-digits')).toHaveAttribute('data-value', '2');   // still today's count
         await page.click('#countdownToday');
         await expect(page.locator('#countdownVerse')).toContainText('Luke 2:18');

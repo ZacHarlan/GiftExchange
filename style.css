@@ -2660,9 +2660,8 @@ body.countdown-open {
 /* "12 December — Back to today", while a door is being looked behind */
 .countdown-viewing {
     position: absolute;
-    left: 50%;
+    right: calc(var(--u) * 2.4);                 /* clear of the verse, which keeps to the left */
     bottom: calc(var(--u) * 5.6 + 12px);
-    transform: translateX(-50%);
     display: flex;
     align-items: center;
     gap: 0.8em;
@@ -2724,6 +2723,7 @@ body.countdown-open {
     .cd-digits { font-size: calc(var(--u) * 7); }
     .cd-label { font-size: calc(var(--u) * 1.05); }
     .picture-mode .countdown-content { padding-top: calc(var(--u) * 9.5); }
+    .countdown-viewing { right: auto; left: 50%; transform: translateX(-50%); }
     .countdown-verse { position: static; width: auto; max-width: 30em; margin-top: calc(var(--u) * 1.4); padding: 0 1.4em; text-align: center; font-size: calc(var(--u) * 1.5); }
     .countdown-verse.long { font-size: calc(var(--u) * 1.25); line-height: 1.4; }
     .countdown-clock {
