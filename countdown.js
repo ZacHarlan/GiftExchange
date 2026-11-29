@@ -260,6 +260,18 @@ const COUNTDOWN_LAND = {
         'magi-near': { src: 'assets/countdown-magi-near.webp', box: [0.3063, 0.5618, 0.5359, 0.7368] },
         'magi-manger': { src: 'assets/countdown-magi-manger.webp', box: [0.5355, 0.5535, 0.8922, 0.8431], near: true },
     },
+    // The living loop: a short silent film of the shelter in which Mary, Joseph, the child and
+    // the sheep stir (art/countdown.py, ART_ALIVE), laid over that part of the near layer
+    // through a soft-edged mask. One film for each state of the shelter.
+    alive: {
+        box: [0.4434, 0.5632, 1.0000, 0.8597],
+        mask: 'assets/countdown-alive-mask.webp',
+        films: {
+            base: 'assets/countdown-alive.mp4',
+            'shepherds-manger': 'assets/countdown-alive-shepherds.mp4',
+            'magi-manger': 'assets/countdown-alive-magi.mp4',
+        },
+    },
 };
 
 class CountdownScene {
@@ -285,8 +297,14 @@ class CountdownScene {
         this.story = { shepherds: 'field', magi: null, host: false, star: 0 };
         this.patches = {};         // name -> loaded picture
         this.burstAt = null;       // when Christmas arrived while the screen was open (scene seconds)
+        this.films = {};           // state of the shelter -> its film (a <video>, never on the page)
+        this.filmMask = null;
+        this.filmFrame = null;     // a small canvas: the film's current picture, cut to the mask
+        this.filmSince = null;     // scene seconds when the film now showing first appeared
+        this.awake = false;        // the screen is open and moving: films may play
         this.load(COUNTDOWN_LAND.src, img => { this.land = img; });
         this.load(COUNTDOWN_LAND.near, img => { this.near = img; });
+        this.load(COUNTDOWN_LAND.alive.mask, img => { this.filmMask = img; });
     }
 
     load(src, done) {
@@ -316,6 +334,83 @@ class CountdownScene {
             this.patches[name] = null;
             this.load(COUNTDOWN_LAND.patches[name].src, img => { this.patches[name] = img; });
         }
+        this.playFilm();
+    }
+
+    // Which film of the shelter goes with the story: the family alone, or with their visitors.
+    static aliveState(story) {
+        if (story.magi === 'manger') return 'magi-manger';
+        return story.shepherds === 'manger' ? 'shepherds-manger' : 'base';
+    }
+
+    // The film for a state, made the first time it is wanted. (Silent, looping, never added to
+    // the page: it is only a source of pictures for the canvas.)
+    film(state) {
+        if (state in this.films) return this.films[state];
+        let video = null;
+        try {
+            video = document.createElement('video');
+            video.muted = true;
+            video.defaultMuted = true;
+            video.loop = true;
+            video.playsInline = true;
+            video.setAttribute('muted', '');
+            video.setAttribute('playsinline', '');
+            video.preload = 'auto';
+            video.src = COUNTDOWN_LAND.alive.films[state];
+        } catch (_) {
+            video = null;
+        }
+        this.films[state] = video;
+        return video;
+    }
+
+    // The screen has opened (wake) or closed (rest): films play only while it is open and moving.
+    wake() {
+        this.awake = true;
+        this.playFilm();
+    }
+
+    rest() {
+        this.awake = false;
+        this.playFilm();
+    }
+
+    // Plays the film that goes with the story and stops the others.
+    playFilm() {
+        const wanted = this.awake && this.drift && this.b ? CountdownScene.aliveState(this.story) : null;
+        if (wanted && !(wanted in this.films)) this.film(wanted);
+        for (const [state, video] of Object.entries(this.films)) {
+            if (!video) continue;
+            try {
+                if (state === wanted) {
+                    const playing = video.play();
+                    if (playing && typeof playing.catch === 'function') playing.catch(() => { });
+                } else {
+                    video.pause();
+                }
+            } catch (_) { }
+        }
+        if (this.showing !== wanted) this.filmSince = null;
+        this.showing = wanted;
+    }
+
+    // The film's picture of this moment, cut to its soft-edged mask; null until it is running.
+    filmPicture() {
+        const video = this.showing ? this.films[this.showing] : null;
+        if (!video || !this.filmMask || video.readyState < 2 || video.paused || !video.videoWidth) return null;
+        if (!this.filmFrame) this.filmFrame = document.createElement('canvas');
+        const c = this.filmFrame;
+        if (c.width !== video.videoWidth || c.height !== video.videoHeight) {
+            c.width = video.videoWidth;
+            c.height = video.videoHeight;
+        }
+        const g = c.getContext('2d');
+        g.globalCompositeOperation = 'copy';
+        g.drawImage(video, 0, 0, c.width, c.height);
+        g.globalCompositeOperation = 'destination-in';
+        g.drawImage(this.filmMask, 0, 0, c.width, c.height);
+        return c;
     }
 
     // Christmas has just arrived: the star flares and the heavenly host fills the sky.
@@ -635,6 +730,14 @@ class CountdownScene {
             b.restore();
             lay(this.near, whole, sway);
             patches.filter(p => p.near).forEach(p => lay(p.img, p.box, sway));
+            // The living shelter, over the still one; it comes in gently when it is ready.
+            const moving = this.filmPicture();
+            if (moving) {
+                if (this.filmSince === null) this.filmSince = t;
+                b.globalAlpha = Math.max(0, Math.min(1, (t - this.filmSince) / 1.5));
+                lay(moving, COUNTDOWN_LAND.alive.box, sway);
+                b.globalAlpha = 1;
+            }
             b.save();
             b.translate(sway, 0);
             this.drawLamplight(b, t);
@@ -1430,6 +1533,7 @@ class CountdownUI {
         }
         this.timer = null;
         this.frame = null;
+        this.scene.rest();
         this.viewDay = null;
         this.setAppIdentity(false);
         if (this.music && this.music.scene) this.music.scene(false);
@@ -1505,6 +1609,7 @@ class CountdownUI {
             this.frame = this.view.requestAnimationFrame(loop);
         };
         this.frame = this.view.requestAnimationFrame(loop);
+        this.scene.wake();
     }
 
     // Called five times a second; only does work when the second changes.
