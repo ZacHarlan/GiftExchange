@@ -342,5 +342,16 @@
       "countdown-alive"
     ],
     "passes": true
+  },
+  {
+    "id": "advent-doors",
+    "category": "functional",
+    "description": "Each door of the Advent calendar opens on a moment of the story (owner request 2026-11-29: the days \"need to be much more fantastic\"; he chose all five suggestions). AdventDoor (#countdownDay): an arched frame whose two leaves swing slowly open on the day's own rendered picture (assets/advent-NN.webp, 25 of them, shot in the countdown's Bethlehem by art/advent.py), with the day's name (ADVENT_DAYS) and its verse a phrase at a time; advent-NNb.webp, the same moment with a light a little brighter, fades slowly in and out so the picture breathes. The door creaks, the day's own sound follows, and from the 20th a few bars of a carol play on bells while the music steps back (MusicService.duck); the carol keeps to the music switch. One more village window is lit for each open door (story.doors, CountdownScene.windowLight). Escape or the cross shuts the door; reduced motion leaves out the swing, drift and breathing.",
+    "verification": "npx jest tests/unit/countdown.test.js tests/unit/music.test.js tests/unit/sound.test.js && npx playwright test tests/e2e/countdown.spec.js && ls assets/advent-25.webp assets/advent-25b.webp",
+    "priority": 48,
+    "depends_on": [
+      "countdown-advent"
+    ],
+    "passes": true
   }
 ]

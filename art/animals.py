@@ -393,11 +393,116 @@ def camel(rng, step=0.0, rider=None, pack=True):
     return root
 
 
+def donkey(rng, pack=True):
+    """A small grey pack donkey walking, facing +x: a long head carried low, tall ears, a pale
+    muzzle and belly, thin legs and neat hooves, a tufted tail. Returns its root."""
+    before = set(bpy.data.objects)
+    coat = bpy.data.materials.get("DonkeyCoat")
+    if coat is None:
+        coat = principled("DonkeyCoat", (0.2, 0.17, 0.145), roughness=0.9, sheen=0.2)
+        add_bump(coat, scale=110.0, strength=0.3, detail=4.0)
+    pale = hide_material("DonkeyPale", (0.3, 0.27, 0.23))
+    dark = hide_material("DonkeyDark", (0.045, 0.035, 0.03))
+    eye = bpy.data.materials.get("SheepEyeDark") or principled("SheepEyeDark", (0.01, 0.008, 0.006), roughness=0.05, coat=1.0)
+    z = 0.92                                                        # centre line of the barrel
+    body = blended("DonkeyBody", [
+        ((0.0, 0, z), (0.44, 0.23, 0.25)),                          # barrel
+        ((0.02, 0, z - 0.07), (0.36, 0.22, 0.21)),                  # belly
+        ((0.36, 0, z + 0.0), (0.22, 0.2, 0.25)),                    # chest and shoulder
+        ((0.42, 0, z + 0.1), (0.15, 0.14, 0.17)),                   # withers
+        ((-0.38, 0, z + 0.03), (0.23, 0.21, 0.24)),                 # rump
+        ((0.56, 0, z + 0.16), (0.15, 0.11, 0.17)),                  # the neck, rising forward
+        ((0.68, 0, z + 0.26), (0.13, 0.095, 0.15)),
+        ((0.78, 0, z + 0.34), (0.11, 0.085, 0.12)),
+    ] + [((0.36, sy * 0.12, z - 0.24), (0.085, 0.065, 0.2)) for sy in (-1, 1)]          # forearm
+      + [((-0.42, sy * 0.13, z - 0.2), (0.12, 0.075, 0.25)) for sy in (-1, 1)],         # thigh
+        resolution=0.03)
+    assign(body, coat)
+    grow(body, coat, 7000, 0.016, 26, 0.0015, crimp=0.001, clump=0.2, seed=rng.randrange(999), spread=0.45)
+
+    hx, hz = 0.86, z + 0.37
+    head = blended("DonkeyHead", [
+        ((hx, 0, hz), (0.105, 0.085, 0.1)),                         # skull
+        ((hx + 0.12, 0, hz - 0.07), (0.115, 0.07, 0.085)),          # the long face, carried low
+        ((hx + 0.23, 0, hz - 0.15), (0.075, 0.062, 0.07)),          # muzzle
+        ((hx + 0.1, 0, hz - 0.12), (0.09, 0.06, 0.06)),             # jaw
+        ((hx - 0.06, 0, hz - 0.04), (0.09, 0.08, 0.11)),            # into the neck
+    ], resolution=0.014)
+    assign(head, coat)
+    grow(head, coat, 2400, 0.01, 20, 0.0013, seed=rng.randrange(999), spread=0.5)
+    for sy in (-1, 1):
+        ear = _ball("DonkeyEar", 1.0, (hx - 0.05, sy * 0.062, hz + 0.17), (0.03, 0.016, 0.12), coat, 16)
+        ear.rotation_euler = (deg(sy * -16), deg(-14 + sy * 5), 0)
+        inner = _ball("DonkeyEarIn", 1.0, (hx - 0.04, sy * 0.066, hz + 0.17), (0.02, 0.012, 0.095), pale, 12)
+        inner.rotation_euler = ear.rotation_euler
+        _ball("DonkeyEye", 0.014, (hx + 0.05, sy * 0.066, hz + 0.012), (1, 1, 1), eye, 12)
+
+    # Legs: slender, the near pair a step ahead of the far, each ending in a small dark hoof.
+    for x, front in ((0.36, True), (-0.42, False)):
+        for sy in (-1, 1):
+            swing = sy * (0.11 if front else -0.12)
+            up = 0.035 if swing > 0 and front else 0.0
+            foot = x + swing
+            if front:
+                knee = (x + swing * 0.5 + 0.015, z * 0.47)
+                pts = [((x, sy * 0.12, z - 0.3), 1.6), ((knee[0], sy * 0.12, knee[1]), 1.05), ((foot, sy * 0.12, 0.2 + up), 0.82), ((foot + 0.01, sy * 0.12, 0.06 + up), 0.9)]
+            else:
+                knee = (x + swing * 0.45 - 0.07, z * 0.46)
+                pts = [((x + 0.03, sy * 0.13, z - 0.3), 1.9), ((x + swing * 0.2 + 0.03, sy * 0.13, z * 0.62), 1.4), ((knee[0], sy * 0.13, knee[1]), 1.0),
+                       ((foot - 0.02, sy * 0.13, 0.2 + up), 0.8), ((foot, sy * 0.13, 0.06 + up), 0.9)]
+            _tube("DonkeyLeg", pts, 0.04, coat)
+            _ball("DonkeyHoof", 0.05, (foot + 0.015, sy * (0.12 if front else 0.13), 0.035 + up), (1.05, 0.9, 0.75), dark, 14)
+    _tube("DonkeyTail", [((-0.6, 0, z + 0.14), 1.0), ((-0.68, 0, z - 0.1), 0.6), ((-0.67, 0.02, z - 0.36), 0.45)], 0.022, coat)
+    _ball("DonkeyTailTuft", 0.035, (-0.67, 0.02, z - 0.44), (0.8, 0.8, 1.7), dark, 12)
+    # A short upright mane along the crest of the neck.
+    _tube("DonkeyMane", [((0.44, 0, z + 0.25), 1.0), ((0.6, 0, z + 0.36), 1.0), ((0.76, 0, z + 0.46), 0.8)], 0.022, dark)
+
+    rope = bpy.data.materials.get("Halter") or principled("Halter", (0.3, 0.2, 0.1), roughness=0.8)
+    _tube("DonkeyHalter", [((hx + 0.16, 0.06, hz - 0.08), 1), ((hx + 0.16, 0, hz - 0.015), 1), ((hx + 0.16, -0.06, hz - 0.08), 1),
+                           ((hx + 0.16, 0, hz - 0.16), 1), ((hx + 0.16, 0.06, hz - 0.08), 1)], 0.007, rope, 3)
+    if pack:
+        cloth = principled("DonkeyBlanket", (0.22, 0.07, 0.04), roughness=0.95, sheen=0.1)
+        add_bump(cloth, scale=140.0, strength=0.4, detail=2.0)
+        blanket = blended("DonkeyBlanket", [((-0.02, 0, z + 0.08), (0.3, 0.25, 0.24)), ((-0.02, 0, z - 0.03), (0.28, 0.255, 0.2))], resolution=0.026)
+        assign(blanket, cloth)
+        leather = bpy.data.materials.get("PackLeather") or principled("PackLeather", (0.09, 0.05, 0.025), roughness=0.75)
+        for sy in (-1, 1):
+            bpy.ops.mesh.primitive_cube_add(size=1, location=(-0.06, sy * 0.3, z + 0.06))
+            bag = bpy.context.object
+            bag.name = "DonkeyPack"
+            bag.scale = (0.34, 0.16, 0.3)
+            bag.rotation_euler = (deg(sy * 9), deg(rng.uniform(-5, 5)), 0)
+            bev = bag.modifiers.new("Bevel", "BEVEL")
+            bev.width, bev.segments = 0.06, 4
+            for p_ in bag.data.polygons:
+                p_.use_smooth = True
+            assign(bag, leather)
+        _tube("DonkeyGirth", [((-0.06, 0.24, z - 0.2), 1), ((-0.06, 0.3, z + 0.1), 1), ((-0.06, 0, z + 0.3), 1), ((-0.06, -0.3, z + 0.1), 1), ((-0.06, -0.24, z - 0.2), 1)], 0.008, rope, 3)
+    root = bpy.data.objects.new("Donkey", None)
+    bpy.context.collection.objects.link(root)
+    for o in bpy.data.objects:
+        if o not in before and o is not root and o.parent is None:
+            o.parent = root
+    return root
+
+
 if __name__ == "__main__":
     reset()
     setup_render(res=900, samples=int(os.environ.get("ART_SAMPLES", 96)))
     bpy.context.scene.render.resolution_x = 2200
     rng = random.Random(4)
+    if os.environ.get("ART_TEST") == "donkey":
+        for i, yaw in enumerate((15, -60, 200)):
+            r = donkey(rng)
+            r.location = ((i - 1) * 2.3, 0, 0)
+            r.rotation_euler = (0, 0, deg(yaw))
+        shadow_catcher(size=30)
+        world(0.25, 0.27, 0.3, 1.0)
+        area_light("Key", (5, -8, 6), (0, 0, 1.0), 3200, 8, (1, 0.95, 0.9))
+        area_light("Fill", (-6, -6, 3), (0, 0, 1.0), 1100, 8, (0.85, 0.9, 1))
+        camera((0, -9.0, 1.4), (0, 0, 0.8), lens=50)
+        render(os.path.join(out_dir(), "donkey-test.png"))
+        sys.exit(0)
     if os.environ.get("ART_TEST") == "camel":
         for i, (kw, yaw) in enumerate(((dict(step=0.8, rider=(0.22, 0.03, 0.04)), 15), (dict(step=-0.6, rider=(0.04, 0.06, 0.2)), 65),
                                        (dict(step=0.3, rider=None), -150))):

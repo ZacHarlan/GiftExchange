@@ -544,6 +544,26 @@ class SoundService {
         src.stop(t + dur + 0.05);
     }
 
+    // The pitch of a note by name: 'A4' is 440 Hz, 'G#4' the semitone below it.
+    static pitch(name) {
+        const m = /^([A-G])(#?)(\d)$/.exec(name);
+        if (!m) return 0;
+        const semis = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 }[m[1]] + (m[2] ? 1 : 0) + (Number(m[3]) - 4) * 12;
+        return 440 * Math.pow(2, semis / 12);
+    }
+
+    // Plays a melody on music-box bells: `score` is 'note beats note beats …', `beat` seconds each.
+    static tune(s, t, beat, score) {
+        const parts = score.trim().split(/\s+/);
+        let at = t;
+        for (let i = 0; i + 1 < parts.length; i += 2) {
+            const beats = Number(parts[i + 1]);
+            s.bell(at, SoundService.pitch(parts[i]), { gain: 0.045, dur: Math.max(1.2, beats * beat * 2.2) });
+            at += beats * beat;
+        }
+        return at - t;
+    }
+
     static get EFFECTS() {
         // Notes (Hz) from C major, so every effect sits nicely over the background music.
         const C5 = 523.25, E5 = 659.25, G5 = 783.99, C6 = 1046.5, D6 = 1174.66, E6 = 1318.51, G6 = 1567.98, C7 = 2093;
@@ -587,6 +607,80 @@ class SoundService {
                 }
                 s.churchBell(t + 9.6, 130.81, 0.09);
             },
+            // --- The Advent calendar (countdown.js, ADVENT_DAYS) ---
+            // A door of the calendar: old hinges, the leaf coming to rest, a small bell.
+            door: (s, t) => {
+                s.noise(t, { dur: 1.1, gain: 0.03, freq: 170, endFreq: 420, q: 7, attack: 0.3 });
+                s.tone(t + 1.0, { freq: 92, endFreq: 55, dur: 0.3, gain: 0.07, attack: 0.004 });
+                s.bell(t + 1.25, G5, { gain: 0.035, dur: 2.4 });
+            },
+            // Night wind over the hills.
+            wind: (s, t) => {
+                s.noise(t, { dur: 4.2, gain: 0.035, freq: 360, endFreq: 820, q: 1.3, attack: 1.8 });
+                s.noise(t + 1.6, { dur: 3.4, gain: 0.02, freq: 900, endFreq: 500, q: 2, attack: 1.4 });
+            },
+            // A ewe calling, and a lamb answering further off.
+            sheep: (s, t) => {
+                const bleat = (at, freq, gain) => {
+                    for (let i = 0; i < 9; i++) {
+                        s.tone(at + i * 0.075, { freq: freq * (i % 2 ? 1.05 : 1), endFreq: freq * 0.92, dur: 0.11, type: 'sawtooth', gain: gain * (1 - i / 14), attack: 0.02 });
+                    }
+                };
+                bleat(t, 330, 0.018);
+                bleat(t + 1.5, 520, 0.01);
+            },
+            // A harp run rising: an angel's coming.
+            harp: (s, t) => {
+                s.noise(t, { dur: 2.6, gain: 0.012, type: 'highpass', freq: 5000, attack: 1.0 });
+                [C5, E5, G5, C6, E6, G6, C7].forEach((f, i) => s.bell(t + 0.2 + i * 0.13, f, { gain: 0.04, dur: 2.6 }));
+            },
+            // Three knocks at a door.
+            knock: (s, t) => {
+                [0, 0.3, 0.6].forEach(at => {
+                    s.tone(t + at, { freq: 170, endFreq: 110, dur: 0.1, gain: 0.09, attack: 0.003 });
+                    s.noise(t + at, { dur: 0.04, gain: 0.03, freq: 900, q: 0.8, attack: 0.002 });
+                });
+            },
+            // Feet on a dry road.
+            footsteps: (s, t) => {
+                [0, 0.55, 1.1, 1.65, 2.2].forEach((at, i) =>
+                    s.noise(t + at, { dur: 0.13, gain: 0.03 - i * 0.003, type: 'lowpass', freq: 520, q: 0.7, attack: 0.01 }));
+            },
+            // A donkey's hooves on stone, unhurried.
+            hooves: (s, t) => {
+                [0, 0.22, 0.75, 0.97, 1.5, 1.72, 2.25, 2.47].forEach((at, i) => {
+                    s.tone(t + at, { freq: i % 2 ? 620 : 760, endFreq: 300, dur: 0.06, gain: 0.035, attack: 0.002 });
+                    s.noise(t + at, { dur: 0.03, gain: 0.015, freq: 1500, q: 1.2, attack: 0.002 });
+                });
+            },
+            // The watch fire: a low breath and a few small cracks.
+            fire: (s, t) => {
+                s.noise(t, { dur: 3.6, gain: 0.02, type: 'lowpass', freq: 380, attack: 0.8 });
+                [0.4, 0.9, 1.25, 1.9, 2.3, 2.95].forEach((at, i) =>
+                    s.noise(t + at, { dur: 0.025, gain: 0.03, freq: 2400 + (i % 3) * 900, q: 3, attack: 0.001 }));
+            },
+            // Four notes falling, as for a child asleep.
+            lullaby: (s, t) => {
+                [E6, D6, C6, G5].forEach((f, i) => s.bell(t + i * 0.62, f, { gain: 0.04, dur: 2.6 }));
+            },
+            // The heavenly host: a chord that opens slowly, with bells above it.
+            glory: (s, t) => {
+                [C5, E5, G5, C6].forEach(f => s.tone(t, { freq: f, dur: 4.2, gain: 0.028, attack: 1.4 }));
+                [G6, E6, C7, G6, C7].forEach((f, i) => s.bell(t + 0.9 + i * 0.3, f, { gain: 0.025, dur: 2.2 }));
+            },
+            // A few bars of a carol on music-box bells, behind the last doors of Advent.
+            'carol-manger': (s, t) => SoundService.tune(s, t, 0.5,          // Away in a Manger
+                'G5 1 G5 1.5 F5 .5 E5 1 E5 1 D5 1 C5 1 C5 1 B4 1 A4 1 G4 3'),
+            'carol-noel': (s, t) => SoundService.tune(s, t, 0.5,            // The First Nowell
+                'E5 .5 D5 .5 C5 1.5 D5 .5 E5 .5 F5 .5 G5 2 A5 .5 B5 .5 C6 1 B5 1 A5 1 G5 3'),
+            'carol-child': (s, t) => SoundService.tune(s, t, 0.46,          // What Child Is This
+                'A4 1 C5 2 D5 1 E5 1.5 F5 .5 E5 1 D5 2 B4 1 G4 1.5 A4 .5 B4 1 C5 2 A4 1 A4 1.5 G#4 .5 A4 1 B4 2 G#4 1 E4 3'),
+            'carol-town': (s, t) => SoundService.tune(s, t, 0.55,           // O Little Town of Bethlehem
+                'E5 1 E5 1 E5 1 D#5 1 E5 1 G5 1 F5 1 A4 1 D5 1 C5 1 B4 .5 C5 .5 D5 1 G4 3'),
+            'carol-angels': (s, t) => SoundService.tune(s, t, 0.5,          // Angels We Have Heard on High
+                'E5 1 E5 1 E5 1 G5 1 G5 1.5 F5 .5 E5 2 E5 1 D5 1 E5 1 G5 1 E5 1.5 D5 .5 C5 3'),
+            'carol-joy': (s, t) => SoundService.tune(s, t, 0.5,             // Joy to the World
+                'C6 1 B5 .75 A5 .25 G5 1.5 F5 .5 E5 1 D5 1 C5 1.5 G5 .5 A5 1.5 A5 .5 B5 1.5 B5 .5 C6 3'),
             // A gentle wooden tap for button clicks.
             tick: (s, t) => {
                 s.tone(t, { freq: 880, dur: 0.07, gain: 0.05, attack: 0.003 });
@@ -693,6 +787,17 @@ class MusicService {
             if (p && typeof p.catch === 'function') p.catch(() => { });
         } catch (_) { }
         this.fade(this.audio, MusicService.VOLUME, 3000);
+    }
+
+    // Steps the music back for `ms` (a carol is being played over it), then lets it return.
+    duck(ms) {
+        const audio = this.audio;
+        if (!audio || !this.enabled) return;
+        this.fade(audio, MusicService.VOLUME * 0.15, 1500);
+        clearTimeout(this.ducked);
+        this.ducked = setTimeout(() => {
+            if (this.enabled && this.audio === audio) this.fade(audio, MusicService.VOLUME, 4000);
+        }, ms);
     }
 
     fadeOut(audio) {
@@ -2503,6 +2608,7 @@ if (typeof document !== 'undefined') {
                     isOn: () => ui.music.isEnabled(),
                     toggle: () => ui.toggleMusic(),
                     scene: on => ui.music.setPlace(on ? 'countdown' : null),
+                    hush: seconds => ui.music.duck(seconds * 1000),
                 } : null,
                 onSnowLevel: level => pageSnow.setLevel(level),
             });

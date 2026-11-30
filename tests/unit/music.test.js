@@ -37,6 +37,24 @@ describe('MusicService', () => {
         expect(MusicService.VOLUME).toBeLessThanOrEqual(0.3); // background, not foreground
     });
 
+    test('duck() steps the music back for a while, then lets it return', () => {
+        const { factory, made } = fakeAudio();
+        const music = new MusicService(factory);
+        music.start();
+        jest.advanceTimersByTime(5000);
+        music.duck(8000);
+        jest.advanceTimersByTime(2000);
+        expect(made[0].volume).toBeCloseTo(MusicService.VOLUME * 0.15, 5);
+        expect(made[0].pause).not.toHaveBeenCalled();
+        jest.advanceTimersByTime(6000 + 4500);
+        expect(made[0].volume).toBeCloseTo(MusicService.VOLUME, 5);
+        music.setEnabled(false);
+        jest.advanceTimersByTime(3000);
+        music.duck(1000);                                    // off: nothing to step back
+        jest.advanceTimersByTime(8000);
+        expect(made[0].volume).toBe(0);
+    });
+
     test('both themes share the one calm track, so switching theme keeps it playing', () => {
         const { factory, made } = fakeAudio();
         const music = new MusicService(factory);

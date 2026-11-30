@@ -2667,6 +2667,152 @@ body.countdown-open {
 .cd-door.rattle { animation: cdRattle 0.4s ease; }
 @keyframes cdRattle { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px) rotate(-2deg); } 75% { transform: translateX(3px) rotate(2deg); } }
 
+/* Behind a door: the day's picture in an arched frame, with its name and verse beneath. The
+   two leaves swing slowly open, light spills out, the picture drifts a little and (where a
+   second picture is given) one thing in it stirs; the verse arrives a phrase at a time. */
+.cd-day {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: calc(var(--u) * 4.2) calc(var(--u) * 1.5) calc(var(--u) * 5.6);
+    background: radial-gradient(ellipse at 50% 45%, rgba(4, 7, 20, 0.5), rgba(4, 7, 20, 0.86));
+    animation: cdDayIn 1.4s ease both;
+}
+.cd-day[hidden], .final-ten .cd-day { display: none; }
+@keyframes cdDayIn { from { opacity: 0; } to { opacity: 1; } }
+
+.cd-day-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: min(100%, calc((100vh - var(--u) * 21) * 16 / 9), 1500px);
+    min-width: min(100%, 300px);
+    max-height: 100%;
+    border-radius: calc(var(--u) * 5) calc(var(--u) * 5) calc(var(--u) * 0.8) calc(var(--u) * 0.8);
+    background: linear-gradient(180deg, #2c1c12, #140c07);
+    border: 2px solid rgba(245, 196, 90, 0.6);
+    box-shadow: 0 0 calc(var(--u) * 6) rgba(245, 196, 90, 0.28), 0 calc(var(--u) * 1) calc(var(--u) * 4) rgba(0, 0, 0, 0.7);
+    overflow: hidden;
+}
+
+.cd-day-picture {
+    position: relative;
+    flex: 1 1 auto;
+    aspect-ratio: 16 / 9;
+    min-height: 0;
+    overflow: hidden;
+    perspective: 1400px;
+    background: radial-gradient(ellipse at 50% 70%, #3a2a16 0%, #120d14 60%, #070912 100%);
+}
+
+.cd-day-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform-origin: 50% 62%;
+}
+.cd-day-art[hidden] { display: none; }
+.cd-day.open .cd-day-art { animation: cdDayDrift 48s ease-in-out 2s infinite alternate; }
+.cd-day.open .cd-day-alive { animation: cdDayDrift 48s ease-in-out 2s infinite alternate, cdDayStir 11s ease-in-out 5s infinite alternate; opacity: 0; }
+@keyframes cdDayDrift { from { transform: scale(1); } to { transform: scale(1.06); } }
+@keyframes cdDayStir { 0%, 18% { opacity: 0; } 82%, 100% { opacity: 1; } }
+
+/* The light that spills out as the leaves part */
+.cd-day-glow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 60%, rgba(255, 240, 200, 0.95), rgba(245, 196, 90, 0.5) 40%, rgba(245, 196, 90, 0) 75%);
+    opacity: 0;
+}
+.cd-day.open .cd-day-glow { animation: cdDayGlow 10s ease-out 0.6s both; }
+@keyframes cdDayGlow { 0% { opacity: 0; } 40% { opacity: 0.8; } 100% { opacity: 0; } }
+
+.cd-day-leaf {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 50.2%;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.16) 0 2px, transparent 2px calc(var(--u) * 2.6)),
+        linear-gradient(180deg, #3a2414, #1d110a);
+    box-shadow: inset 0 0 0 calc(var(--u) * 0.5) rgba(20, 10, 4, 0.55), inset 0 0 0 calc(var(--u) * 0.62) rgba(245, 196, 90, 0.35);
+    backface-visibility: hidden;
+}
+.cd-day-leaf.left { left: 0; transform-origin: 0 50%; }
+.cd-day-leaf.right { right: 0; transform-origin: 100% 50%; }
+.cd-day.open .cd-day-leaf.left { animation: cdLeafLeft 7s cubic-bezier(0.5, 0, 0.3, 1) 0.6s both; }
+.cd-day.open .cd-day-leaf.right { animation: cdLeafRight 7s cubic-bezier(0.5, 0, 0.3, 1) 0.6s both; }
+@keyframes cdLeafLeft { from { transform: rotateY(0); } to { transform: rotateY(-97deg); } }
+@keyframes cdLeafRight { from { transform: rotateY(0); } to { transform: rotateY(97deg); } }
+
+.cd-day-words {
+    flex: none;
+    padding: calc(var(--u) * 0.9) calc(var(--u) * 2) calc(var(--u) * 1.2);
+    text-align: center;
+    color: #f4ead0;
+}
+.cd-day-date {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: max(11px, calc(var(--u) * 0.85));
+    font-weight: 600;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: rgba(245, 196, 90, 0.9);
+}
+.cd-day-title {
+    margin: 0.1em 0 0.25em;
+    font-family: var(--font-heading);
+    font-style: italic;
+    font-weight: 600;
+    font-size: max(20px, calc(var(--u) * 2.2));
+    color: #fff3cf;
+}
+.cd-day-verse {
+    margin: 0 auto;
+    max-width: 62em;
+    font-family: var(--font-heading);
+    font-size: max(14px, calc(var(--u) * 1.15));
+    line-height: 1.45;
+}
+.cd-day-ref { font-style: italic; white-space: nowrap; color: rgba(245, 196, 90, 0.95); }
+.cd-day.open .cd-day-date, .cd-day.open .cd-day-title { animation: cdDayIn 2.4s ease 5s both; }
+.cd-day.open .cd-day-phrase { animation: cdDayIn 2s ease calc(7s + var(--n, 0) * 1.7s) both; }
+
+.cd-day-close {
+    position: absolute;
+    top: calc(var(--u) * 1.4);
+    right: calc(var(--u) * 1.6);
+    width: max(36px, calc(var(--u) * 2.6));
+    height: max(36px, calc(var(--u) * 2.6));
+    border-radius: 50%;
+    font-size: max(15px, calc(var(--u) * 1.1));
+    color: #fff3cf;
+    background: rgba(6, 10, 26, 0.6);
+    border: 1px solid rgba(245, 196, 90, 0.55);
+    cursor: pointer;
+}
+.cd-day-close:hover, .cd-day-close:focus-visible { outline: none; background: rgba(245, 196, 90, 0.25); box-shadow: 0 0 0 2px rgba(245, 196, 90, 0.6); }
+
+/* While a door stands open the calendar stays in reach, and the screen's own verse steps back */
+.countdown.door-open .countdown-calendar { z-index: 4; opacity: 1; }
+.countdown.door-open .countdown-viewing { display: none; }           /* the door has its own way back */
+.countdown.door-open .countdown-controls { z-index: 4; }
+
+@media (prefers-reduced-motion: reduce) {
+    .cd-day, .cd-day.open .cd-day-art, .cd-day.open .cd-day-alive, .cd-day.open .cd-day-glow,
+    .cd-day.open .cd-day-date, .cd-day.open .cd-day-title, .cd-day.open .cd-day-phrase { animation: none; }
+    .cd-day.open .cd-day-leaf { animation: none; display: none; }
+    .cd-day-alive { display: none; }
+}
+
 /* "12 December — Back to today", while a door is being looked behind */
 .countdown-viewing {
     position: absolute;

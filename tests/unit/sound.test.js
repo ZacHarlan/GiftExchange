@@ -29,6 +29,17 @@ function fakeAudio() {
 }
 
 describe('SoundService', () => {
+    test('pitch() names notes; tune() plays a score on bells and says how long it runs', () => {
+        expect(SoundService.pitch('A4')).toBeCloseTo(440, 5);
+        expect(SoundService.pitch('C5')).toBeCloseTo(523.25, 1);
+        expect(SoundService.pitch('G#4')).toBeCloseTo(415.3, 1);
+        expect(SoundService.pitch('H2')).toBe(0);
+        const s = { bell: jest.fn() };
+        expect(SoundService.tune(s, 10, 0.5, 'C5 1 E5 .5 G5 2')).toBeCloseTo(1.75, 5);
+        expect(s.bell.mock.calls.map(c => c[0])).toEqual([10, 10.5, 10.75]);
+        expect(s.bell.mock.calls[2][1]).toBeCloseTo(783.99, 1);
+    });
+
     test('plays every named effect through Web Audio', () => {
         const { factory, log } = fakeAudio();
         const sound = new SoundService(factory);
