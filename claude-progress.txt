@@ -458,3 +458,18 @@ screen with no page errors, and `npx playwright test tests/e2e/countdown.spec.js
 --browser=webkit` passes 18 of 19 (the one failure is the test asking for a clipboard
 permission WebKit does not have, not the page). Still not checked: a real phone, and every
 sound by ear.
+
+=== 2026-11-30 — Advent door: a real gate ===
+Owner: the door fix (leaves cover the whole card, swing inward) merged as PR #35 and is live.
+Owner then asked for real, period doors instead of the flat brown leaves.
+- art/door.py: a first-century village gate rendered square on (hand-sawn boards of uneven width, cross-battens,
+  forged nails, pivot posts instead of hinges, pull rings, a wooden bolt lock). post.py door cuts it into
+  assets/advent-door-left.webp / -right.webp; style.css uses them on .cd-day-leaf and darkens a leaf as it turns.
+- common.wood(): a sawn-timber material (grain along X or Z, per-board tone) shared with the Advent room set.
+- Lesson: common.cube() applies its location, so setting rotation afterwards turns the object about the world
+  origin, not its own centre. Build things in their final orientation.
+- Checked: 362 unit, 19 countdown browser tests, sweep clean. Not merged: waits for the owner's go.
+IN PROGRESS (uncommitted in art/advent.py on feat/advent-art-2): owner rejected days 2, 4, 5, 6 close up (scroll,
+  table, tablet, floating coins and staff, mangled standing Mary, modern-looking lights, still flame). Indoor set
+  rebuilt (plank table, scroll with Hebrew of Isaiah, wax tablets, coins that rest); day 4 uses the Nativity Mary.
+  Still to do: test renders of 2/4/6, day 5 street and lights, live flames on the door pictures, then every day.

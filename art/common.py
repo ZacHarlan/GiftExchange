@@ -166,6 +166,67 @@ def add_bump(m, scale=8.0, strength=0.15, detail=6.0, distortion=0.0, coord="Obj
     return noise
 
 
+def wood(name, dark=(0.085, 0.045, 0.02), light=(0.3, 0.17, 0.075), grain=1.0, along="X", vary=0.0, relief=0.55):
+    """Old sawn timber: long streaks of grain running down the board's length (its local X, or `along`),
+    a few darker bands, a different stretch of the tree for every board."""
+    m = principled(name, light, roughness=0.62, specular=0.3)
+    nt = m.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    info = nt.nodes.new("ShaderNodeObjectInfo")
+    shift = nt.nodes.new("ShaderNodeVectorMath")
+    shift.operation = "ADD"
+    nt.links.new(tc.outputs["Object"], shift.inputs[0])
+    nt.links.new(info.outputs["Random"], shift.inputs[1])
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    order = (lambda a, b: (a, b, b)) if along == "X" else (lambda a, b: (b, b, a))
+    mapping.inputs["Scale"].default_value = order(1.6 * grain, 34.0 * grain)
+    nt.links.new(shift.outputs[0], mapping.inputs["Vector"])
+    streak = nt.nodes.new("ShaderNodeTexNoise")
+    streak.inputs["Scale"].default_value = 1.0
+    streak.inputs["Detail"].default_value = 9.0
+    streak.inputs["Roughness"].default_value = 0.62
+    streak.inputs["Distortion"].default_value = 0.35
+    nt.links.new(mapping.outputs[0], streak.inputs["Vector"])
+    broad = nt.nodes.new("ShaderNodeMapping")
+    broad.inputs["Scale"].default_value = order(0.5 * grain, 7.0 * grain)
+    nt.links.new(shift.outputs[0], broad.inputs["Vector"])
+    band = nt.nodes.new("ShaderNodeTexNoise")
+    band.inputs["Scale"].default_value = 1.0
+    band.inputs["Detail"].default_value = 3.0
+    nt.links.new(broad.outputs[0], band.inputs["Vector"])
+    mix = nt.nodes.new("ShaderNodeMath")
+    mix.operation = "MULTIPLY_ADD"                         # streak * 0.65 + band * 0.35 (below)
+    mix.inputs[1].default_value = 0.65
+    half = nt.nodes.new("ShaderNodeMath")
+    half.operation = "MULTIPLY"
+    half.inputs[1].default_value = 0.35
+    nt.links.new(band.outputs["Fac"], half.inputs[0])
+    nt.links.new(streak.outputs["Fac"], mix.inputs[0])
+    nt.links.new(half.outputs[0], mix.inputs[2])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.36
+    ramp.color_ramp.elements[0].color = (*dark, 1)
+    ramp.color_ramp.elements[1].position = 0.72
+    ramp.color_ramp.elements[1].color = (*light, 1)
+    tone = nt.nodes.new("ShaderNodeMath")                  # `vary`: each board lighter or darker than the next
+    tone.operation = "MULTIPLY_ADD"
+    tone.inputs[1].default_value = vary
+    centred = nt.nodes.new("ShaderNodeMath")
+    centred.operation = "SUBTRACT"
+    centred.inputs[1].default_value = 0.5
+    nt.links.new(info.outputs["Random"], centred.inputs[0])
+    nt.links.new(centred.outputs[0], tone.inputs[0])
+    nt.links.new(mix.outputs[0], tone.inputs[2])
+    nt.links.new(tone.outputs[0], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf(m).inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = relief
+    bump.inputs["Distance"].default_value = 0.004
+    nt.links.new(mix.outputs[0], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf(m).inputs["Normal"])
+    return m
+
+
 def gold(name="Gold", roughness=0.22, tint=(1.0, 0.72, 0.28)):
     return principled(name, tint, metallic=1.0, roughness=roughness)
 

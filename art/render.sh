@@ -16,7 +16,7 @@ BLENDER="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
 python3 -c 'import PIL' 2>/dev/null || { echo "Pillow missing: python3 -m pip install pillow" >&2; exit 1; }
 
 scenes=("$@")
-(( ${#scenes[@]} )) || scenes=(gift hero dreidel menorah latkes gelt countdown hanukkah icons share)
+(( ${#scenes[@]} )) || scenes=(gift hero dreidel menorah latkes gelt countdown hanukkah door icons share)
 
 # The countdown's Nativity figures are MakeHuman bodies, made through its Blender add-on MPFB.
 # Install "MPFB" from Blender's extensions and, inside it, the "MakeHuman system assets" pack

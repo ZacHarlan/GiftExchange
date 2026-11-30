@@ -236,6 +236,12 @@ test.describe('Countdown to Christmas', () => {
         const words = await page.locator('.cd-day-words').boundingBox();
         expect(doors2.y + doors2.height).toBeGreaterThanOrEqual(words.y + words.height - 1);
         expect(await page.locator('.cd-day-picture .cd-day-leaf').count()).toBe(0);
+        // Each leaf is the rendered gate: its own half of the picture, which the server really has
+        for (const side of ['left', 'right']) {
+            const image = await page.locator(`.cd-day-leaf.${side}`).evaluate(el => getComputedStyle(el).backgroundImage);
+            expect(image).toContain(`assets/advent-door-${side}.webp`);
+            expect((await page.request.get(`assets/advent-door-${side}.webp`)).status()).toBe(200);
+        }
         await expect(page.locator('#countdownViewing')).toBeHidden();         // the door has its own way back
         await expect(page.locator('#countdownScreen [data-unit="days"] .cd-digits')).toHaveAttribute('data-value', '2');   // still today's count
         await doors.nth(10).click();                                          // another door, straight from this one
