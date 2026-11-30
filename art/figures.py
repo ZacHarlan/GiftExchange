@@ -210,26 +210,70 @@ def curl(rig, side, amount=1.0):
 
 
 def mark_beard(body, eyes):
-    """Marks where a beard grows (jaw, chin, upper lip), while the head is upright and easy to measure."""
+    """Marks where a beard grows, while the head is upright and easy to measure, going by
+    MakeHuman's own markings of the face (lips, jaw, neck) rather than by proportion. Two
+    weights for each point: "Beard" is how thick the growth is there (feathered where it
+    climbs the cheek, so it has no hard edge; thin for the moustache and by the ear; full on
+    the jaw), and "BeardFull" is the extra length on and under the chin. A cap of one even
+    thickness with a sharp upper edge reads as a strap round the jaw, not a beard."""
     seen = [eyes.matrix_world @ v.co for v in eyes.data.vertices]
     eye = sum(seen, Vector()) / len(seen)
     co = [body.matrix_world @ v.co for v in body.data.vertices]
-    face = [i for i, v in enumerate(co) if abs(v.x) < 0.11 and eye.z - 0.2 < v.z < eye.z + 0.15]
-    D = 0.068 * max(v.z for v in co)                # from the eyes down to the chin
-    chin = eye.z - D
-    mid_y = (min(co[i].y for i in face) + max(co[i].y for i in face)) / 2
+    skin = weights(body, ["body"])                                             # (not the teeth, tongue and other helpers inside)
+    lips, jaw, neck = weights(body, ["lips"]), weights(body, ["jaw"]), weights(body, ["neck01", "neck02", "neck03"])
+    face = [i for i in range(len(co)) if skin[i] > 0.5 and abs(co[i].x) < 0.11 and eye.z - 0.2 < co[i].z < eye.z and co[i].y < eye.y + 0.2]
+    mouth = [co[i] for i in face if lips[i] > 0.3]
+    lip_top, lip_low = max(v.z for v in mouth), min(v.z for v in mouth)
+    chin = min(co[i].z for i in face if jaw[i] > 0.5 and abs(co[i].x) < 0.02 and co[i].y < eye.y + 0.03)
+    front = min(v.y for v in mouth)
     normals = [v.normal for v in body.data.vertices]
-    grown = []
+    thick, full = body.vertex_groups.new(name="Beard"), body.vertex_groups.new(name="BeardFull")
     for i in face:
         v = co[i]
-        if not (chin - 0.012 < v.z < eye.z - 0.44 * D and v.y < mid_y + 0.01):
+        back = (v.y - front) / 0.125                                           # 0 at the mouth, 1 just in front of the ear
+        if lips[i] > 0.6 or neck[i] > 0.35 or back > 0.9 or v.z < chin - 0.03:
             continue
-        lips = abs(v.x) < 0.027 and eye.z - 0.72 * D < v.z < eye.z - 0.56 * D and v.y < mid_y - 0.05
-        nose = abs(v.x) < 0.02 and v.z > eye.z - 0.5 * D
-        under = v.z < chin + 0.005 and normals[i].z < -0.75 and v.y > mid_y - 0.03       # the throat is not bearded
-        if not (lips or nose or under):
-            grown.append(i)
-    body.vertex_groups.new(name="Beard").add(grown, 1.0, "REPLACE")
+        top = lip_top + 0.012 + 0.05 * smoothstep01((back - 0.1) / 0.9)       # the cheek line: from beside the nose up to the ear
+        if abs(v.x) < 0.03 and back < 0.2:                                     # under the nose: the moustache, down to the lip
+            top = lip_top + 0.013
+            if v.z > top:
+                continue
+        w = smoothstep01((top - v.z) / 0.02) * (1 - 0.6 * smoothstep01((back - 0.55) / 0.45))
+        if v.z > lip_top - 0.002:
+            w = min(w, 0.5)                                                    # the moustache lies closer than the beard
+        if w <= 0.01:
+            continue
+        thick.add([i], w, "REPLACE")
+        f = smoothstep01((lip_low - 0.012 - v.z) / 0.03) * smoothstep01((0.6 - back) / 0.4)
+        if f > 0:
+            full.add([i], f, "REPLACE")
+
+
+def beard(body, mat, thickness=0.015, length=0.028):
+    """The beard itself: the marked skin lifted off the face by its two weights, so it lies
+    close and feathered on the cheeks and stands full on the chin."""
+    select_only(body)
+    bpy.ops.object.duplicate()
+    h = bpy.context.object
+    h.name = "Beard"
+    grow, more = weights(h, ["Beard"]), weights(h, ["BeardFull"])
+    bm = bmesh.new()
+    bm.from_mesh(h.data)
+    bm.verts.ensure_lookup_table()
+    bm.normal_update()
+    for v in bm.verts:
+        v.co = v.co + v.normal * (0.002 + thickness * grow[v.index] + length * more[v.index])
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if grow[v.index] <= 0], context="VERTS")
+    bm.to_mesh(h.data)
+    bm.free()
+    h.modifiers.clear()
+    sm = h.modifiers.new("Smooth", "SMOOTH")
+    sm.factor = 0.5
+    sm.iterations = 4
+    freeze(h)
+    assign(h, mat)
+    collide(h)
+    return h
 
 
 def name_parts(body):
@@ -915,7 +959,7 @@ def figure(name, pose, look, mats, seed=1):
     for o in made:
         o.parent = None
     name_parts(body)
-    caps = [hair(body, "Beard", mats[look["beard"]], lift=0.014)] if look.get("beard") else []
+    caps = [beard(body, mats[look["beard"]], *look.get("beard_size", ()))] if look.get("beard") else []
     drop = min(v.co.z for v in body.data.vertices)     # rest on whatever is lowest: feet, or knees and insteps
     for o in made + caps:
         o.location.z -= drop
@@ -993,9 +1037,9 @@ def figure(name, pose, look, mats, seed=1):
 
 def figure_materials():
     return {
-        "hair_dark": principled("HairDark", (0.018, 0.011, 0.007), roughness=0.4),
-        "hair_brown": principled("HairBrown", (0.05, 0.027, 0.014), roughness=0.4),
-        "hair_grey": principled("HairGrey", (0.3, 0.29, 0.27), roughness=0.5),
+        "hair_dark": principled("HairDark", (0.018, 0.011, 0.007), roughness=0.85),
+        "hair_brown": principled("HairBrown", (0.05, 0.027, 0.014), roughness=0.85),
+        "hair_grey": principled("HairGrey", (0.3, 0.29, 0.27), roughness=0.85),
         "linen": cloth_material("Linen", (0.6, 0.53, 0.4)),
         "wool_cream": cloth_material("WoolCream", (0.62, 0.55, 0.42), stripe=(0.16, 0.1, 0.06)),
         "wool_blue": cloth_material("WoolBlue", (0.07, 0.12, 0.24)),
