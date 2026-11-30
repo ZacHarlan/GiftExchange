@@ -22,7 +22,7 @@ import os
 import random
 
 import bpy
-from mathutils import Vector
+from mathutils import Vector, noise
 from bpy_extras.object_utils import world_to_camera_view
 
 from common import *  # noqa: F403
@@ -48,8 +48,9 @@ def pose_standing(rig):
 
 
 def pose_listening(rig):
-    """Standing, arms loose, face lifted a little: someone hearing news."""
-    bow(rig, neck=-4, head=-5)
+    """Standing, arms loose, head a little on one side: someone hearing news. (The head stays
+    level: a head wrap is wound level, and on a face turned up it comes down over the eyes.)"""
+    bow(rig, chest=2, neck=3)
     for side, sx in (("R", -1), ("L", 1)):
         s = shoulder(rig, side)
         w = reach(rig, side, (s.x + sx * 0.06, s.y - 0.1, s.z - 0.52), (sx * 0.5, 0.8, 0.0))
@@ -70,11 +71,15 @@ def pose_refusing(rig):
     return {"grip": "R"}
 
 
-def pose_afraid(rig):
-    """Shrinking from a great light: leaning back, one arm thrown up before the eyes."""
-    bow(rig, spine=-5, chest=-5, neck=-6, head=-4)
+def pose_afraid(rig, level=False):
+    """Shrinking from a great light: leaning back, one arm thrown up before the eyes. `level`
+    keeps the head upright on the leaning body (for someone in a head wrap, see pose_listening)."""
+    bow(rig, spine=-5, chest=-5, neck=6 if level else -6, head=4 if level else -4)
     s = shoulder(rig, "R")
-    w = reach(rig, "R", (s.x + 0.1, s.y - 0.24, s.z + 0.2), (-1.0, 0.3, 0.2))
+    # (With a head wrap the hand stays below the face: the wrap is fitted to whatever is near
+    # the crown, and a hand at the brow drags it down over the eyes.)
+    hand = (s.x + 0.06, s.y - 0.36, s.z - 0.02) if level else (s.x + 0.1, s.y - 0.24, s.z + 0.2)
+    w = reach(rig, "R", hand, (-1.0, 0.3, 0.2))
     aim(rig, "hand.R", w + Vector((0.12, -0.02, 0.1)))
     palm_to(rig, "R", (0.0, -1.0, 0.3))
     s = shoulder(rig, "L")
@@ -96,16 +101,18 @@ def pose_pointing(rig):
     return {}
 
 
-def pose_praising(rig):
-    """Going home glad: mid-stride, both arms lifted, the face turned up."""
+def pose_praising(rig, level=False):
+    """Going home glad: mid-stride, both arms lifted, the face turned up (or `level`)."""
     pitch(rig, "thigh.L", -18)
     pitch(rig, "shin.L", 13)
     pitch(rig, "thigh.R", 13)
     pitch(rig, "shin.R", 10)
-    bow(rig, chest=-3, neck=-8, head=-8)
+    bow(rig, chest=-3, neck=2 if level else -8, head=1 if level else -8)
     for side, sx in (("R", -1), ("L", 1)):
         s = shoulder(rig, side)
-        w = reach(rig, side, (s.x + sx * 0.3, s.y - 0.16, s.z + 0.34), (sx * 1.0, 0.5, -0.5))
+        # (`level`: the hands stay below the top of the head, or the wrap would be wound on a hand.)
+        up = (s.x + sx * 0.4, s.y - 0.2, s.z + 0.1) if level else (s.x + sx * 0.3, s.y - 0.16, s.z + 0.34)
+        w = reach(rig, side, up, (sx * 1.0, 0.5, -0.5))
         aim(rig, f"hand.{side}", w + Vector((sx * 0.05, -0.03, 0.17)))
         palm_to(rig, side, (0.0, -0.6, 0.8))
     return {"walk": True}
@@ -117,7 +124,7 @@ MARY = dict(body=build(0.0, 0.42, weight=0.42, muscle=0.4, height=0.42), skin=("
 JOSEPH = dict(body=build(1.0, 0.56, height=0.58), skin=("middleage_caucasian_male", OLIVE),
               hair=("short02", DARK_HAIR), beard="hair_dark", tunic="wool_brown")
 SHEPHERD = dict(body=build(1.0, 0.6, muscle=0.6), skin=("middleage_caucasian_male", TANNED),
-                hair=("short03", DARK_BROWN_HAIR), beard="hair_brown", tunic="wool_grey")
+                hair=("short02", DARK_BROWN_HAIR), beard="hair_brown", tunic="wool_grey")
 YOUTH = dict(body=build(1.0, 0.33, weight=0.4, muscle=0.4, height=0.4), skin=("young_caucasian_male", OLIVE),
              hair=("short01", DARK_HAIR), tunic="wool_ochre", wrap="wool_rust")
 
@@ -133,10 +140,11 @@ CAST = [
                                           hair=("long01", DARK_HAIR), tunic="wool_rust", waist=0.615,
                                           mantle=("head", 0.84, 0.95, "wool_cream"), veil_back=0.03, veil_lift=0.02, mantle_bend=0.06, mantle_frames=110, mantle_ends=0.05), 36),
     ("ShepherdAfraid", pose_afraid, SHEPHERD, 37),
-    ("YouthAfraid", pose_afraid, YOUTH, 38),
+    # (Bare-headed here: wound on a head thrown back with a hand at the brow, his wrap hid his eyes.)
+    ("YouthAfraid", pose_afraid, {k: v for k, v in YOUTH.items() if k != "wrap"}, 38),
     ("ShepherdTelling", pose_pointing, SHEPHERD, 39),
     ("ShepherdPraising", pose_praising, SHEPHERD, 40),
-    ("YouthPraising", pose_praising, YOUTH, 41),
+    ("YouthPraising", lambda rig: pose_praising(rig, level=True), YOUTH, 41),
 ]
 
 
@@ -222,7 +230,6 @@ def room(c):
     assign(cube("RoomLeft", (0.3, 9, 3.4), (x - 3.4, y, z + 1.7), bevel=0.02), mats["plaster"])
     assign(cube("RoomRight", (0.3, 9, 3.4), (x + 3.4, y, z + 1.7), bevel=0.02), mats["plaster"])
     assign(cube("RoomFront", (9, 0.3, 3.4), (x, y - 4.4, z + 1.7)), mats["plaster"])
-    assign(cube("Niche", (0.7, 0.2, 0.5), (x - 1.9, y + 2.5, z + 1.55), bevel=0.03), mats["dark"])
     for bx in (-1.0, 0.2, 1.4, 2.6):                        # roof beams
         assign(cube("Beam", (0.16, 9, 0.18), (x + bx - 0.8, y, z + 3.12), bevel=0.02), mats["timber"])
     shell = [o for o in bpy.data.objects if o not in before]
@@ -289,9 +296,19 @@ def shoot(c):
     hidden_first = list(c["actors"]) + list(extra.values()) + [donkey]
     temp = []
 
-    def put(name, x, y, yaw, lift=0.004, z=None):
+    def underfoot(x, y):
+        """The ground as it is really modelled: close to the shelter it has small humps and
+        hollows of its own (countdown.near_ground) that the broad height leaves out."""
+        h = ground(x, y)
+        x0, x1, y0, y1 = c["near"]
+        if x0 < x < x1 and y0 < y < y1:
+            p = Vector((x, y, 0.0))
+            h += 0.02 + 0.05 * noise.noise(p * 0.9 + Vector((3, 0, 0))) + 0.022 * noise.noise(p * 3.1) + 0.008 * noise.noise(p * 11.0)
+        return h
+
+    def put(name, x, y, yaw, lift=-0.012, z=None):
         o = everyone[name]
-        o.location = (x, y, (ground(x, y) if z is None else z) + lift)
+        o.location = (x, y, (underfoot(x, y) if z is None else z) + (lift if z is None else 0.004))
         o.rotation_euler = (0, 0, yaw)                     # radians, as facing() gives
         return o
 
@@ -333,10 +350,10 @@ def shoot(c):
         return dict(cam=((-14.0, 26.0, 5.0), tuple(town), 70), who=[], exposure=0.5, sky=dict(star=((town.x, town.y, town.z + 9), 0.35)))
 
     def day4():       # The angel's word to Mary
-        m = put("MaryStand", ROOM.x + 0.5, ROOM.y + 0.6, deg(-52), z=ROOM.z)
-        l = light("area", "AngelLight", (ROOM.x - 2.9, ROOM.y + 0.2, ROOM.z + 2.5), (ROOM.x + 0.5, ROOM.y + 0.6, ROOM.z + 1.35), 420, 0.6, (1.0, 0.9, 0.7))
-        return dict(cam=((ROOM.x + 1.0, ROOM.y - 3.0, ROOM.z + 1.3), (ROOM.x - 0.5, ROOM.y + 0.9, ROOM.z + 1.3), 40), who=[m], exposure=-0.6,
-                    room=True, sky=dict(shine=((ROOM.x - 2.6, ROOM.y + 2.0, ROOM.z + 2.3), 1.3)), stir=lambda: setattr(l.data, "energy", 560))
+        m = put("MaryStand", ROOM.x + 0.5, ROOM.y + 0.9, deg(-58), z=ROOM.z)
+        l = light("area", "AngelLight", (ROOM.x - 2.7, ROOM.y + 0.3, ROOM.z + 2.6), (ROOM.x + 0.5, ROOM.y + 0.9, ROOM.z + 1.35), 55, 0.35, (1.0, 0.88, 0.66))
+        return dict(cam=((ROOM.x + 0.2, ROOM.y - 3.0, ROOM.z + 1.3), (ROOM.x - 0.1, ROOM.y + 1.0, ROOM.z + 1.2), 42), who=[m], exposure=-0.4,
+                    room=True, sky=dict(shine=((ROOM.x - 2.4, ROOM.y + 2.2, ROOM.z + 2.35), 1.5)), stir=lambda: setattr(l.data, "energy", 75))
 
     def day5():       # The decree, posted where everyone must read it
         d = st["door"]
@@ -531,6 +548,11 @@ def shoot(c):
                 name, loc, target, energy, size, color = args
                 extra_light = light("area", name, loc, target, energy, size, color)
         pos, target, lens = plan["cam"]
+        if os.environ.get("ART_ADVENT_FACE"):          # a close look at one person's face, for checking
+            who = everyone[os.environ["ART_ADVENT_FACE"]]
+            yaw = who.rotation_euler.z
+            head = Vector(who.location) + Vector((0, 0, 1.58))
+            pos, target, lens = head + Vector((math.sin(yaw), -math.cos(yaw), 0.0)) * 1.3 + Vector((0.3, 0, 0)), head, 60
         cam = camera(tuple(pos), tuple(target), lens=lens)
         temp.append(cam)
         s.view_settings.exposure = base_exposure + plan.get("exposure", 0.0)

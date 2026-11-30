@@ -1268,7 +1268,7 @@ def land():
     if os.environ.get("ART_ADVENT"):
         advent.shoot(dict(scene=s, mats=mats, cast=cast, extra=extra, actors=actors, stages=stages, caravan_at=caravan_at,
                           ground=floor_height, show=show, facing=facing, sphere=sphere, house=house, group=group, oil_lamp=oil_lamp,
-                          family=[cast["Mary"], cast["Joseph"]], out=OUT, fire=FIRE, town=TOWN))
+                          family=[cast["Mary"], cast["Joseph"]], out=OUT, fire=FIRE, town=TOWN, near=NEAR))
         return
 
     cam = camera(tuple(CAM), tuple(LOOK), lens=35)

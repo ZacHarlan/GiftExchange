@@ -445,3 +445,10 @@ KNOWN: three Blender runs in a row is fine, but one start crashed in Metal's sha
 (NSURL nil) and simply worked when run again. NOT CHECKED: Safari and phones; the sounds by ear
 (no way to listen here) — the carol tunes are written from memory and need Zac's ear.
 NEXT: Zac to look; PR #33 (Joseph) first, then this one, each only on his own go.
+LATER THE SAME NIGHT (advent pictures, second pass): looking at faces close up found figures
+hovering in the street scenes (advent.put() now adds near_ground's small humps: underfoot()),
+a villager's head wrap over his eyes and the boy's wrap wound on his raised hand (head_wrap()
+fits to whatever body is near the crown: keep heads level and hands below the crown for anyone
+in a wrap — the frightened boy goes bare-headed), the shepherd's short03 fringe across one eye
+(his Advent versions wear short02), and Mary's room too bright (day 4 relit). All 25 days
+re-rendered. ART_ADVENT_FACE=<name> gives a close-up of one person for checking.
