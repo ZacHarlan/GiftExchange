@@ -452,3 +452,9 @@ fits to whatever body is near the crown: keep heads level and hands below the cr
 in a wrap — the frightened boy goes bare-headed), the shepherd's short03 fringe across one eye
 (his Advent versions wear short02), and Mary's room too bright (day 4 relit). All 25 days
 re-rendered. ART_ADVENT_FACE=<name> gives a close-up of one person for checking.
+SAFARI'S ENGINE CHECKED (WebKit 27.2 through Playwright, installed with `npx playwright install
+webkit`): the countdown and an opened door draw correctly on a desktop and an iPhone 14-sized
+screen with no page errors, and `npx playwright test tests/e2e/countdown.spec.js
+--browser=webkit` passes 18 of 19 (the one failure is the test asking for a clipboard
+permission WebKit does not have, not the page). Still not checked: a real phone, and every
+sound by ear.
