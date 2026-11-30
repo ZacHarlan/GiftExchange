@@ -415,3 +415,12 @@ clean.
 KNOWN: a beard is still a solid shape, not strands. Walking shepherds a bit stiff; Mary's hair
 lies behind her shoulders. NOT CHECKED: Safari and phones.
 NEXT: Zac to judge the clips; merge this PR only on his own go for it. Leftover folders as above.
+
+=== 2026-11-29 (late) — Joseph bare-headed (branch fix/joseph-head) ===
+Zac: "why does joseph have a head covering like a girl?" His mantle was draped loose over his
+head the way Mary's veil is made. Tried it across the shoulders twice: it tangled round his
+staff arm. He is now bare-headed with no mantle (art/figures.py CAST). Everything re-rendered
+(stills, patches, 3 x 60 loop frames, films, share pictures); anchors and boxes unchanged.
+Every frame of the loops looked at. NOTE: do not edit art/render.sh while it is running: bash
+reads it as it goes, and my edit made it skip the film step (run by hand afterwards).
+NEXT: merge only on Zac's go.

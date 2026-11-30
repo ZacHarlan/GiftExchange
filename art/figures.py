@@ -1084,8 +1084,8 @@ CAST = [
                              hair=("long01", BROWN_HAIR), tunic="linen", waist=0.615,
                              mantle=("head", 0.84, 0.95, "wool_blue"), veil_back=0.055, veil_lift=0.02, mantle_bend=0.06, mantle_frames=110, mantle_ends=0.05), 11),
     ("Joseph", pose_joseph, dict(body=build(1.0, 0.56, height=0.58), skin=("middleage_caucasian_male", OLIVE),
-                                 hair=("short02", DARK_HAIR), beard="hair_dark", tunic="wool_brown",
-                                 mantle=("head", 1.36, 1.55, "wool_ochre"), veil_lift=0.02), 12),
+                                 hair=("short02", DARK_HAIR), beard="hair_dark", tunic="wool_brown", # head bare and no mantle: over his head it read as a
+                                 ), 12),                                    # woman's veil, and across the shoulders it tangled in his staff arm
     # The shepherds wear the plain belted tunic of working men, heads wrapped against the cold.
     # (Cloaks draped over their bent arms came out torn, so they go without.)
     ("Shepherd", pose_praying, dict(body=build(1.0, 0.6, muscle=0.6), skin=("middleage_caucasian_male", TANNED),
