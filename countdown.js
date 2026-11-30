@@ -95,6 +95,7 @@ class ChristmasCountdown {
     //              on Epiphany, 6 January, when they kneel with their gifts
     //   host       true on the days the angel and the heavenly host appear to the shepherds
     //   star       0..1, how bright the star has grown (it grows through the last 30 days)
+//   doors      how many doors of the Advent calendar are open (null outside the season)
     //   season     see season()
     static story(now) {
         const season = ChristmasCountdown.season(now);
@@ -103,6 +104,9 @@ class ChristmasCountdown {
             shepherds: 'field',
             magi: null,
             host: false,
+            // How many doors of the Advent calendar are open: one more window of the village
+            // is lit for each (null outside the season, when the windows come and go).
+            doors: season.name === 'advent' ? season.day : season.name ? 25 : null,
             star: ChristmasCountdown.snowLevel(ChristmasCountdown.at(now)),
             season,
         };
@@ -216,6 +220,123 @@ class ChristmasCountdown {
     }
 }
 
+// --- The Advent calendar's days ---
+
+// What is behind each door, 1-25 (index 0 is unused). The verse is the day's own (see
+// ChristmasCountdown.story); here are the name of the moment, its picture
+// (assets/advent-NN.webp, rendered by art/advent.py; `alive` is the same picture a moment
+// later, which fades slowly in and out over it so that one thing in the scene stirs), the
+// sound heard as the door opens and, from the 20th, a few bars of a carol (both are effects
+// of SoundService in script.js).
+const ADVENT_DAYS = [null,
+    ['A light in the darkness', 'wind'],
+    ['The promise', 'chime'],
+    ['Little Bethlehem', 'sheep'],
+    ['The angel\u2019s word', 'harp'],
+    ['The decree', 'knock'],
+    ['Every name written down', 'coins'],
+    ['Everyone on the road', 'footsteps'],
+    ['Leaving Nazareth', 'hooves'],
+    ['The long road south', 'hooves'],
+    ['Bethlehem at last', 'wind'],
+    ['No room at the inn', 'knock'],
+    ['Keeping watch', 'fire'],
+    ['The angel of the Lord', 'harp'],
+    ['Fear not', 'chime'],
+    ['Good tidings of great joy', 'harp'],
+    ['The sign', 'lullaby'],
+    ['The heavenly host', 'glory'],
+    ['Glory to God in the highest', 'glory'],
+    ['Let us go to Bethlehem', 'footsteps'],
+    ['They found the child', 'lullaby', 'carol-manger'],
+    ['Telling everyone', 'chime', 'carol-noel'],
+    ['All who heard it wondered', 'chime', 'carol-child'],
+    ['Mary kept these things', 'lullaby', 'carol-town'],
+    ['Glorifying and praising God', 'glory', 'carol-angels'],
+    ['Unto us a child is born', 'glory', 'carol-joy'],
+].map((entry, day) => entry && {
+    day,
+    title: entry[0],
+    sound: entry[1],
+    carol: entry[2] || null,
+    art: `assets/advent-${String(day).padStart(2, '0')}.webp`,
+    alive: `assets/advent-${String(day).padStart(2, '0')}b.webp`,
+});
+
+// The opened door: a picture of the day's moment in an arched frame, with its name and its
+// verse. The two leaves swing slowly open on the picture and the verse arrives a phrase at a
+// time (the motion is all in style.css, and is left out with reduced motion). A picture that
+// is not there simply leaves the words.
+class AdventDoor {
+    constructor(root) {
+        this.root = root || null;
+        this.day = null;
+        if (!this.root) return;
+        const find = name => this.root.querySelector(`[data-part="${name}"]`);
+        this.art = find('art');
+        this.alive = find('alive');
+        this.date = find('date');
+        this.title = find('title');
+        this.verse = find('verse');
+        for (const img of [this.art, this.alive]) {
+            if (!img) continue;
+            img.addEventListener('load', () => { img.hidden = false; });
+            img.addEventListener('error', () => { img.hidden = true; });
+        }
+    }
+
+    // The verse in the phrases it is read in: "And she brought forth her firstborn son," …
+    static phrases(text) {
+        return (String(text).match(/[^,;:.!?]+[,;:.!?)]*\s*/g) || [String(text)]).map(part => part.trim()).filter(Boolean);
+    }
+
+    isShowing() {
+        return this.day !== null;
+    }
+
+    show(day, verse) {
+        const info = ADVENT_DAYS[day];
+        if (!info) return;
+        this.day = day;
+        if (!this.root) return;
+        if (this.date) this.date.textContent = `${day} December`;
+        if (this.title) this.title.textContent = info.title;
+        if (this.verse) {
+            const parts = AdventDoor.phrases(verse.text).map((text, i) => {
+                const span = document.createElement('span');
+                span.className = 'cd-day-phrase';
+                span.style.setProperty('--n', String(i));
+                span.textContent = `${i === 0 ? '\u201C' : ''}${text} `;
+                return span;
+            });
+            if (parts.length) parts[parts.length - 1].textContent = `${parts[parts.length - 1].textContent.trim()}\u201D `;
+            const ref = document.createElement('cite');
+            ref.className = 'cd-day-phrase cd-day-ref';
+            ref.style.setProperty('--n', String(parts.length));
+            ref.textContent = `\u2014 ${verse.ref}`;
+            this.verse.replaceChildren(...parts, ref);
+        }
+        for (const [img, src] of [[this.art, info.art], [this.alive, info.alive]]) {
+            if (!img) continue;
+            img.hidden = true;                     // until it has loaded
+            img.setAttribute('src', src);
+        }
+        if (this.art) this.art.alt = info.title;
+        // Shut, then open: the leaves swing from the start each time.
+        this.root.classList.remove('open');
+        this.root.hidden = false;
+        void this.root.offsetWidth;
+        this.root.classList.add('open');
+    }
+
+    hide() {
+        this.day = null;
+        if (!this.root) return;
+        this.root.classList.remove('open');
+        this.root.hidden = true;
+    }
+}
+
 // --- The night scene ---
 
 // Small seeded generator, so the sky is the same every time and at every size.
@@ -237,7 +358,8 @@ function countdownSeeded(seed) {
 // `roof`, `manger`, `fire` and `lamps` are where the shelter's roof, the manger, the shepherds'
 // watch fire and the three oil lamps sit, as fractions of the picture's width and height — the
 // script prints them; the star hangs above the roof. `windows` are places in the village where
-// a lamp is lit behind a window now and then. `field` is where the view rests when it travels
+// a lamp is lit behind a window: through Advent one more for each door of the calendar that
+// is open, in this order (24 of them, all lit from Christmas Eve); the rest of the year now one, now another. `field` is where the view rests when it travels
 // out to the shepherds. `patches` are the figures that come and go with the story (see
 // ChristmasCountdown.story): each is a small picture laid over its `box` (x0, y0, x1, y1, as
 // fractions; art/post.py prints the boxes), on the `near` layer if it says so.
@@ -250,7 +372,9 @@ const COUNTDOWN_LAND = {
     fire: [0.2133, 0.6610],
     field: 0.34,
     lamps: [[0.6525, 0.7838], [0.8486, 0.6470], [0.5863, 0.6710]],
-    windows: [[0.032, 0.525], [0.18, 0.468], [0.295, 0.515], [0.325, 0.452], [0.345, 0.532], [0.415, 0.455], [0.455, 0.5]],
+    windows: [[0.3475, 0.5334], [0.0294, 0.5319], [0.2912, 0.5224], [0.3816, 0.489], [0.4575, 0.4945], [0.1476, 0.5394], [0.364, 0.5319], [0.2568, 0.5224],
+        [0.4099, 0.4502], [0.31, 0.5558], [0.4662, 0.5224], [0.1162, 0.506], [0.3475, 0.5837], [0.4222, 0.4945], [0.2878, 0.5558], [0.3486, 0.4621],
+        [0.1694, 0.5503], [0.3794, 0.5693], [0.4452, 0.5095], [0.2688, 0.5319], [0.3881, 0.4557], [0.3052, 0.5194], [0.1414, 0.5115], [0.3475, 0.5558]],
     patches: {
         'shepherds-field': { src: 'assets/countdown-shepherds-field.webp', box: [0.1449, 0.5951, 0.2793, 0.7285] },
         'shepherds-road': { src: 'assets/countdown-shepherds-road.webp', box: [0.2473, 0.5437, 0.4746, 0.7542] },
@@ -294,7 +418,7 @@ class CountdownScene {
         this.lookSpeed = 0;        // how fast the view is turning, so it never starts or stops with a jolt
         this.lastT = 0;
         this.onReady = null;       // called when a picture arrives, so a still scene can repaint
-        this.story = { shepherds: 'field', magi: null, host: false, star: 0 };
+        this.story = { shepherds: 'field', magi: null, host: false, star: 0, doors: null };
         this.patches = {};         // name -> loaded picture
         this.burstAt = null;       // when Christmas arrived while the screen was open (scene seconds)
         this.films = {};           // state of the shelter -> its film (a <video>, never on the page)
@@ -773,20 +897,41 @@ class CountdownScene {
         const size = at.dw * 0.0075;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        for (const win of this.windows) {
-            const phase = ((t + win.offset) % win.round) / win.round;
-            // Lit for the first part of its round, with four seconds to kindle and to die.
-            const edge = 4 / win.round;
-            const lit = Math.max(0, Math.min(1, phase / edge, (win.lit - phase) / edge));
-            if (lit <= 0) continue;
+        const doors = this.story.doors;
+        this.windows.forEach((win, i) => {
+            const lit = this.windowLight(win, i, doors, t);
+            if (lit <= 0) return;
             const x = at.x + win.x * at.dw;
             const y = at.y + win.y * at.dh;
-            ctx.globalAlpha = 0.85 * lit * (0.9 + 0.1 * Math.sin(t * 5.1 + win.offset));
-            ctx.drawImage(this.warm, x - size / 2, y - size / 2, size, size);
-            ctx.globalAlpha = 0.18 * lit;
+            // A small lit opening in the wall, and the glow it throws round itself.
+            const waver = 0.9 + 0.1 * Math.sin(t * 1.3 + win.offset);
+            ctx.globalAlpha = 0.9 * lit * waver;
+            ctx.fillStyle = '#ffcf85';
+            ctx.fillRect(x - size * 0.16, y - size * 0.26, size * 0.32, size * 0.52);
+            ctx.globalAlpha = 0.5 * lit * waver;
+            ctx.drawImage(this.warm, x - size * 0.6, y - size * 0.6, size * 1.2, size * 1.2);
+            ctx.globalAlpha = 0.14 * lit;
             ctx.drawImage(this.warm, x - size * 2, y - size * 2, size * 4, size * 4);
-        }
+        });
         ctx.restore();
+    }
+
+    // How brightly window `i` is lit at time `t`, 0..1. In the season the first `doors` of
+    // them are lit and stay lit, each taking four seconds to kindle or to die when the number
+    // changes; outside it each is lit for the first part of a long round of its own.
+    windowLight(win, i, doors, t) {
+        if (doors === null || doors === undefined) {
+            win.glow = undefined;
+            const phase = ((t + win.offset) % win.round) / win.round;
+            const edge = 4 / win.round;
+            return Math.max(0, Math.min(1, phase / edge, (win.lit - phase) / edge));
+        }
+        const goal = i < doors ? 1 : 0;
+        if (win.glow === undefined || !this.drift) win.glow = goal;       // as it stands, when first seen
+        const step = Math.max(0, Math.min(1, (t - (win.seen === undefined ? t : win.seen)) / 4));
+        win.seen = t;
+        win.glow += Math.max(-step, Math.min(step, goal - win.glow));
+        return win.glow;
     }
 
     drawStars(ctx, t) {
@@ -1238,6 +1383,10 @@ class CountdownUI {
         this.layoutBtn = find('countdownLayout');
         this.installBtn = find('countdownInstall');
         this.doors = [];
+        this.door = new AdventDoor(find('countdownDay'));
+        this.doorTimers = [];
+        const shut = find('countdownDayClose');
+        if (shut) shut.addEventListener('click', () => this.showDay(null));
         this.scene = new CountdownScene(find('countdownSky'));
         this.scene.onReady = () => { if (this.isOpen() && this.stillScene()) this.scene.draw(30); };
         this.scene.drift = !this.stillScene();
@@ -1254,7 +1403,10 @@ class CountdownUI {
         if (this.layoutBtn) this.layoutBtn.addEventListener('click', () => this.togglePictureMode());
         if (this.installBtn) this.installBtn.addEventListener('click', () => this.install());
         this.root.addEventListener('keydown', e => {
-            if (e.key === 'Escape') this.close();
+            if (e.key === 'Escape') {
+                if (this.door.isShowing()) this.showDay(null);          // first the opened door, then the screen
+                else this.close();
+            }
             if (e.key === 'f' || e.key === 'F') this.toggleFullscreen();
             if (e.key === 'p' || e.key === 'P') this.togglePictureMode();
         });
@@ -1374,20 +1526,51 @@ class CountdownUI {
             }
             return;
         }
-        if (this.sound) this.sound.play('chime');
-        this.showDay(day === today || day === this.viewDay ? null : day);
+        if (this.door.day === day) {                        // the door that is open: shut it
+            this.showDay(null);
+            return;
+        }
+        this.showDay(day === today ? null : day, day);
     }
 
-    // Looks behind a door (a day of December), or back at today with null.
-    showDay(day) {
+    // Looks behind a door (a day of December), or back at today with null. `opened` is the
+    // door whose picture comes up (today's own door shows today's).
+    showDay(day, opened = day) {
         this.viewDay = day;
         this.lastKey = '';
         this.tick(true);
+        this.openDoor(opened);
         // Turn to where that day's story is: out in the fields, or at the manger.
         const story = ChristmasCountdown.story(this.storyDate());
         if (day !== null) this.scene.lookTo(story.shepherds === 'manger' ? 0 : 1, 40);
         else this.scene.lookTo(0, 1);
         if (this.stillScene()) this.scene.draw(30);
+    }
+
+    // Opens the picture behind a door (or shuts it, with null): the door creaks, then the
+    // day's own sound is heard and, late in Advent, a few bars of a carol while the music
+    // steps back. The carol keeps to the music switch.
+    openDoor(day) {
+        const view = this.view;
+        this.doorTimers.forEach(id => view && view.clearTimeout(id));
+        this.doorTimers = [];
+        this.root.classList.toggle('door-open', Boolean(day));
+        if (!day || !ADVENT_DAYS[day]) {
+            this.door.hide();
+            return;
+        }
+        const info = ADVENT_DAYS[day];
+        const date = new Date(this.now().getFullYear(), 11, day, 12);
+        this.door.show(day, ChristmasCountdown.story(date).verse);
+        if (!this.sound || !view) return;
+        this.sound.play('door');
+        this.doorTimers.push(view.setTimeout(() => this.sound.play(info.sound), 3000));
+        if (info.carol && this.music && this.music.isOn()) {
+            this.doorTimers.push(view.setTimeout(() => {
+                if (this.music.hush) this.music.hush(14);
+                this.sound.play(info.carol);
+            }, 9000));
+        }
     }
 
     // The date whose story is on the screen: today's, or the calendar door being looked at.
@@ -1535,6 +1718,7 @@ class CountdownUI {
         this.frame = null;
         this.scene.rest();
         this.viewDay = null;
+        this.openDoor(null);
         this.setAppIdentity(false);
         if (this.music && this.music.scene) this.music.scene(false);
         this.keepAwake(false);
@@ -1721,5 +1905,5 @@ class CountdownUI {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { ChristmasCountdown, CountdownScene, CountdownUI, FlipClock, COUNTDOWN_LAND };
+    module.exports = { ChristmasCountdown, CountdownScene, CountdownUI, FlipClock, COUNTDOWN_LAND, ADVENT_DAYS, AdventDoor };
 }

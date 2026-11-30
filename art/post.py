@@ -271,6 +271,127 @@ def alive_frames():
           f"  box: [{x0 / W:.4f}, {y0 / H:.4f}, {(x0 + w) / W:.4f}, {(y0 + h) / H:.4f}]")
 
 
+def night_sky(size, seed, notes):
+    """The sky behind a day of the Advent calendar (art/advent.py renders none): deep blue paling
+    to the horizon, stars, and whatever `notes` asks for — `dawn` (first light low down),
+    `star` (x, y, size: the Star of Bethlehem), `glory` (x, y, size: the angel's light) and
+    `host` (the heavenly host: a multitude of small lights)."""
+    import random
+    w, h = size
+    rng = random.Random(seed)
+    top, low = (5, 8, 26), (30, 46, 96)
+    if notes.get("dawn"):
+        top, low = ((16, 26, 62), (86, 104, 160)) if notes.get("bright") else ((9, 14, 40), (52, 70, 128))
+    column = Image.new("RGB", (1, h))
+    for y in range(h):
+        t = (y / (h * 0.72)) ** 1.6 if y < h * 0.72 else 1.0
+        rgb = [top[i] + (low[i] - top[i]) * min(1.0, t) for i in range(3)]
+        if notes.get("dawn"):                      # warmth where the sun will come
+            k = max(0.0, (y - h * 0.38) / (h * 0.34))
+            k = min(1.0, k) ** 1.5 * (0.95 if notes.get("bright") else 0.6)
+            rgb = [rgb[i] + ((255, 176, 112)[i] - rgb[i]) * k for i in range(3)]
+        column.putpixel((0, y), tuple(int(v) for v in rgb))
+    sky = column.resize((w, h), Image.BILINEAR).convert("RGBA")
+
+    stars = Image.new("RGBA", size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(stars)
+    count = 500 if notes.get("dawn") else 1500
+    for _ in range(count):
+        x, y = rng.uniform(0, w), rng.uniform(0, h * 0.8)
+        b = rng.random() ** 3
+        r = (0.5 + 1.5 * b) * w / 1920
+        a = int((70 + 185 * b) * (1 - 0.6 * y / (h * 0.8)) * (0.45 if notes.get("dawn") else 1.0))
+        tint = rng.choice([(255, 255, 255), (210, 225, 255), (255, 240, 215)])
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(*tint, a))
+    sky = Image.alpha_composite(sky, stars.filter(ImageFilter.GaussianBlur(0.6 * w / 1920)))
+
+    if notes.get("host"):
+        lights = Image.new("RGBA", size, (0, 0, 0, 0))
+        gx, gy = (notes["glory"][0] * w, notes["glory"][1] * h) if notes.get("glory") else (w / 2, h * 0.2)
+        for _ in range(170):
+            # Gathered about the glory, thinning outwards in a great arc over the fields.
+            ang, far = rng.uniform(0, 2 * math.pi), rng.random() ** 0.7 * w * (0.62 if notes.get("wide") else 0.5)
+            x, y = gx + math.cos(ang) * far, gy + math.sin(ang) * far * 0.42
+            if not (0 < x < w and 0 < y < h * 0.74):
+                continue
+            r = rng.uniform(5, 15) * w / 1920 * (1.25 - far / w)
+            lights = Image.alpha_composite(lights, radial_glow(size, (x, y), r * 3.4, color=(255, 232, 178), max_alpha=int(rng.uniform(120, 230))))
+            ImageDraw.Draw(lights).ellipse((x - r * 0.3, y - r * 0.3, x + r * 0.3, y + r * 0.3), fill=(255, 252, 240, 255))
+        sky = Image.alpha_composite(sky, lights)
+
+    if notes.get("glory"):
+        x, y, k = notes["glory"]
+        for radius, alpha, color in ((0.6, 120, (255, 226, 170)), (0.28, 200, (255, 240, 205)), (0.1, 255, (255, 252, 240))):
+            sky = Image.alpha_composite(sky, radial_glow(size, (x * w, y * h), radius * k * w, color=color, max_alpha=alpha))
+
+    if notes.get("star"):
+        x, y, k = notes["star"]
+        cx, cy = x * w, y * h
+        sky = Image.alpha_composite(sky, radial_glow(size, (cx, cy), 0.2 * k * w, color=(190, 210, 255), max_alpha=70))
+        sky = Image.alpha_composite(sky, radial_glow(size, (cx, cy), 0.05 * k * w, color=(255, 248, 230), max_alpha=255))
+        rays = Image.new("RGBA", size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(rays)
+        for length, breadth, ang in ((0.2, 0.0045, 90), (0.2, 0.0045, 270), (0.11, 0.0035, 0), (0.11, 0.0035, 180),
+                                     (0.05, 0.0025, 45), (0.05, 0.0025, 135), (0.05, 0.0025, 225), (0.05, 0.0025, 315)):
+            a = math.radians(ang)
+            tip = (cx + math.cos(a) * length * k * w, cy - math.sin(a) * length * k * w)
+            side = (math.sin(a) * breadth * k * w, math.cos(a) * breadth * k * w)
+            d.polygon([(cx - side[0], cy - side[1]), tip, (cx + side[0], cy + side[1])], fill=(255, 250, 238, 235))
+        sky = Image.alpha_composite(sky, rays.filter(ImageFilter.GaussianBlur(1.3 * w / 1920)))
+        core = Image.new("RGBA", size, (0, 0, 0, 0))
+        r = 0.006 * k * w
+        ImageDraw.Draw(core).ellipse((cx - r, cy - r, cx + r, cy + r), fill=(255, 255, 255, 255))
+        sky = Image.alpha_composite(sky, core.filter(ImageFilter.GaussianBlur(r / 3)))
+    return sky
+
+
+def advent_pictures(days=None):
+    """assets/advent-NN.webp (and NNb, the same moment a breath later) from art/build."""
+    notes = json.load(open(os.path.join(BUILD, "advent.json"))) if exists("advent.json") else {}
+    W, H = 1600, 900
+    for day in range(1, 26):
+        key = f"{day:02d}"
+        if days and day not in days:
+            continue
+        first = None
+        for suffix in ("", "b"):
+            if not exists(f"advent-{key}{suffix}.png") or (suffix and first is None):
+                continue
+            land = load(f"advent-{key}{suffix}.png")
+            land = bloom(land, threshold=236, radius=max(6, land.width // 240), strength=0.6, tint=(255, 190, 110))
+            sky = night_sky(land.size, 1000 + day, notes.get(key, {}))
+            im = Image.alpha_composite(sky, land)
+            # The great lights spill a little over the land in front of them.
+            shine = notes.get(key, {}).get("shine")       # a light inside the picture itself (the angel, indoors)
+            if shine:
+                x, y, k = shine
+                for radius, alpha in ((0.5, 90), (0.22, 150), (0.08, 230)):
+                    im = Image.alpha_composite(im, radial_glow(land.size, (x * land.width, y * land.height), radius * k * land.width, color=(255, 240, 205), max_alpha=alpha))
+            spill = notes.get(key, {}).get("glory") or notes.get(key, {}).get("star")
+            if spill:
+                x, y, k = spill
+                glow = radial_glow(land.size, (x * land.width, y * land.height), 0.3 * k * land.width, color=(255, 236, 196), max_alpha=46)
+                im = Image.alpha_composite(im, glow)
+            # Darkened a little at the corners, so the eye stays in the middle of the door.
+            shade = Image.new("L", (64, 36), 0)
+            ImageDraw.Draw(shade).ellipse((-14, -10, 78, 46), fill=255)
+            shade = shade.filter(ImageFilter.GaussianBlur(9)).resize(im.size, Image.BILINEAR)
+            dark = Image.new("RGBA", im.size, (4, 6, 16, 255))
+            im = Image.composite(im, Image.blend(im, dark, 0.5), shade).convert("RGB").resize((W, H), Image.LANCZOS)
+            # The second picture is only ever a breath away from the first: where the render
+            # came out further off (a lamp in a small room), it is drawn back towards it.
+            if suffix == "":
+                first = im
+            else:
+                from PIL import ImageStat
+                apart = sum(ImageStat.Stat(ImageChops.difference(first, im)).mean) / 3
+                if apart > 2.5:
+                    im = Image.blend(first, im, 2.5 / apart)
+            path = os.path.join(ASSETS, f"advent-{key}{suffix}.webp")
+            im.save(path, "WEBP", quality=80, method=6)
+            print(f"[post] advent-{key}{suffix}.webp  {W}x{H}  {os.path.getsize(path) // 1024} KB")
+
+
 def exists(*names):
     return all(os.path.exists(os.path.join(BUILD, n)) for n in names)
 
@@ -334,6 +455,11 @@ def main():
         path = os.path.join(ASSETS, "countdown-strip.webp")
         im.save(path, "WEBP", quality=78, method=6)
         print(f"[post] countdown-strip.webp  {im.width}x{im.height}  {os.path.getsize(path) // 1024} KB")
+
+    # `python3 art/post.py advent` (or `advent 3 12`: just those days): the calendar's pictures.
+    if "advent" in only:
+        advent_pictures([int(n) for n in only if n.isdigit()])
+        return
 
     if "alive" in only and exists("countdown-land.png", "countdown-depth.png", "countdown-alive.json"):
         alive_frames()

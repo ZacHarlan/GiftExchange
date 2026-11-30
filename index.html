@@ -333,6 +333,24 @@
             <span id="countdownViewingText"></span>
             <button id="countdownToday" class="countdown-today" type="button">Back to today</button>
         </p>
+        <!-- Behind a door of the calendar: the day's picture, its name and its verse (AdventDoor in countdown.js) -->
+        <div id="countdownDay" class="cd-day" role="group" aria-labelledby="countdownDayTitle" hidden>
+            <div class="cd-day-frame">
+                <div class="cd-day-picture">
+                    <img data-part="art" class="cd-day-art" alt="" hidden>
+                    <img data-part="alive" class="cd-day-art cd-day-alive" alt="" aria-hidden="true" hidden>
+                    <span class="cd-day-glow" aria-hidden="true"></span>
+                    <span class="cd-day-leaf left" aria-hidden="true"></span>
+                    <span class="cd-day-leaf right" aria-hidden="true"></span>
+                </div>
+                <div class="cd-day-words" aria-live="polite">
+                    <p data-part="date" class="cd-day-date"></p>
+                    <h3 id="countdownDayTitle" data-part="title" class="cd-day-title"></h3>
+                    <p data-part="verse" class="cd-day-verse"></p>
+                </div>
+                <button id="countdownDayClose" class="cd-day-close" type="button" aria-label="Shut the door (Esc)" title="Shut the door (Esc)">✕</button>
+            </div>
+        </div>
         <!-- The Advent calendar: one door for each day of December up to Christmas (built in countdown.js) -->
         <nav id="countdownCalendar" class="countdown-calendar" aria-label="Advent calendar" hidden></nav>
         <div class="countdown-controls">

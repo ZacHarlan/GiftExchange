@@ -221,15 +221,28 @@ test.describe('Countdown to Christmas', () => {
         await doors.nth(12).click();                                         // 13 December
         expect((await asked).status()).toBe(200);
         await expect(page.locator('#countdownVerse')).toContainText('Luke 2:9');
-        await expect(page.locator('#countdownViewing')).toBeVisible();
-        await expect(page.locator('#countdownViewingText')).toHaveText('13 December');
-        const chip = await page.locator('#countdownViewing').boundingBox();
-        const read = await page.locator('#countdownVerse').boundingBox();
-        expect(chip.x).toBeGreaterThanOrEqual(read.x + read.width);          // beside the verse, not over it
+        // The door opens on the day's own picture, name and verse; the calendar stays in reach.
+        const day = page.locator('#countdownDay');
+        await expect(day).toBeVisible();
+        await expect(day.locator('[data-part="date"]')).toHaveText('13 December');
+        await expect(day.locator('[data-part="title"]')).toHaveText('The angel of the Lord');
+        await expect(day.locator('[data-part="verse"]')).toContainText('Luke 2:9');
+        await expect(day.locator('[data-part="art"]')).toHaveAttribute('src', 'assets/advent-13.webp');
+        const frame = await page.locator('.cd-day-frame').boundingBox();
+        expect(frame.y).toBeGreaterThanOrEqual(0);
+        expect(frame.y + frame.height).toBeLessThanOrEqual((await page.locator('#countdownCalendar').boundingBox()).y);
+        await expect(page.locator('#countdownViewing')).toBeHidden();         // the door has its own way back
         await expect(page.locator('#countdownScreen [data-unit="days"] .cd-digits')).toHaveAttribute('data-value', '2');   // still today's count
-        await page.click('#countdownToday');
+        await doors.nth(10).click();                                          // another door, straight from this one
+        await expect(day.locator('[data-part="title"]')).toHaveText('No room at the inn');
+        await page.keyboard.press('Escape');                                  // shuts the door, not the screen
+        await expect(day).toBeHidden();
+        await expect(page.locator('#countdownScreen')).toBeVisible();
         await expect(page.locator('#countdownVerse')).toContainText('Luke 2:18');
-        await expect(page.locator('#countdownViewing')).toBeHidden();
+        await doors.nth(21).click();                                          // today's own door
+        await expect(day.locator('[data-part="title"]')).toHaveText('All who heard it wondered');
+        await page.click('#countdownDayClose');
+        await expect(day).toBeHidden();
 
         await doors.nth(23).click({ force: true });                          // Christmas Eve: not yet (it is marked disabled)
         await expect(page.locator('#countdownVerse')).toContainText('Luke 2:18');

@@ -424,3 +424,37 @@ staff arm. He is now bare-headed with no mantle (art/figures.py CAST). Everythin
 Every frame of the loops looked at. NOTE: do not edit art/render.sh while it is running: bash
 reads it as it goes, and my edit made it skip the film step (run by hand afterwards).
 NEXT: merge only on Zac's go.
+
+=== 2026-11-29 (night) — the Advent calendar's days (branch feat/advent-days, on top of fix/joseph-head) ===
+Zac: "the advent calendar days need to be much more fantastic"; I suggested five things and he
+said "all of them", then "keep going ... without asking me questions" (computer off at 3 AM).
+BUILT: AdventDoor in countdown.js (#countdownDay: leaves swing open over 7 s on the day's
+picture; name from ADVENT_DAYS; verse a phrase at a time; Escape / cross shuts it; the "Back to
+today" chip hides while a door is open). One more village window per open door (story.doors,
+windowLight; 24 hand-placed on real walls in COUNTDOWN_LAND.windows). Sounds: 'door' then the
+day's cue, and carols on bells from the 20th (SoundService.tune/pitch; MusicService.duck steps
+the music back). ART: art/advent.py shoots 25 moments in countdown.py's Bethlehem
+(ART_ADVENT=all; `bash art/render.sh advent`), with 11 extra people of its own
+(art/build/advent-figures.blend; ART_ADVENT_REBUILD=1 after changing a pose), a street set, a
+room set and animals.donkey; post.py advent paints each sky. Each day is rendered twice (a light
+a little brighter in the second) and the page fades slowly between them.
+DECISIONS MINE (not asked): Mary walks beside Joseph and the donkey carries packs (cloth over
+an animal tears); the "one living thing" is a light breathing, not a figure moving; the angel
+is a light, not a figure; carols are synthesised bells of public-domain tunes.
+KNOWN: three Blender runs in a row is fine, but one start crashed in Metal's shader cache
+(NSURL nil) and simply worked when run again. NOT CHECKED: Safari and phones; the sounds by ear
+(no way to listen here) — the carol tunes are written from memory and need Zac's ear.
+NEXT: Zac to look; PR #33 (Joseph) first, then this one, each only on his own go.
+LATER THE SAME NIGHT (advent pictures, second pass): looking at faces close up found figures
+hovering in the street scenes (advent.put() now adds near_ground's small humps: underfoot()),
+a villager's head wrap over his eyes and the boy's wrap wound on his raised hand (head_wrap()
+fits to whatever body is near the crown: keep heads level and hands below the crown for anyone
+in a wrap — the frightened boy goes bare-headed), the shepherd's short03 fringe across one eye
+(his Advent versions wear short02), and Mary's room too bright (day 4 relit). All 25 days
+re-rendered. ART_ADVENT_FACE=<name> gives a close-up of one person for checking.
+SAFARI'S ENGINE CHECKED (WebKit 27.2 through Playwright, installed with `npx playwright install
+webkit`): the countdown and an opened door draw correctly on a desktop and an iPhone 14-sized
+screen with no page errors, and `npx playwright test tests/e2e/countdown.spec.js
+--browser=webkit` passes 18 of 19 (the one failure is the test asking for a clipboard
+permission WebKit does not have, not the page). Still not checked: a real phone, and every
+sound by ear.

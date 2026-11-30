@@ -34,6 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
 import animals  # noqa: E402  (the sheep, and the Magi's camels)
 import figures  # noqa: E402  (Mary, Joseph and the shepherds)
+import advent  # noqa: E402  (the Advent calendar's pictures, shot in this same Bethlehem: ART_ADVENT)
 
 from mathutils import Euler, Matrix, noise  # noqa: E402
 
@@ -1075,6 +1076,7 @@ def land():
     world(0.03, 0.05, 0.12, 0.2)                   # a clear night sky
     rng = random.Random(1)
     cast = figures.people()                        # first, while the scene is empty (cloth is draped on them)
+    extra = advent.people() if os.environ.get("ART_ADVENT") else {}
     mats = materials()
 
     terrain(mats)
@@ -1260,6 +1262,14 @@ def land():
     actors = [cast[n] for n in ("Shepherd", "Youth", "Elder", "ShepherdWalk", "YouthWalk", "Melchior", "Caspar", "Balthasar")] + caravan
     for a_ in actors:
         show(a_, False)
+
+    # ART_ADVENT="all" (or "3,12"): the Advent calendar's pictures instead, one moment of the
+    # story for each door, shot in this same Bethlehem (see art/advent.py).
+    if os.environ.get("ART_ADVENT"):
+        advent.shoot(dict(scene=s, mats=mats, cast=cast, extra=extra, actors=actors, stages=stages, caravan_at=caravan_at,
+                          ground=floor_height, show=show, facing=facing, sphere=sphere, house=house, group=group, oil_lamp=oil_lamp,
+                          family=[cast["Mary"], cast["Joseph"]], out=OUT, fire=FIRE, town=TOWN, near=NEAR))
+        return
 
     cam = camera(tuple(CAM), tuple(LOOK), lens=35)
     bpy.context.view_layer.update()

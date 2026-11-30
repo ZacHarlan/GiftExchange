@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 
-const { ChristmasCountdown, CountdownScene, CountdownUI, COUNTDOWN_LAND } = require('../../countdown.js');
+const { ChristmasCountdown, CountdownScene, CountdownUI, COUNTDOWN_LAND, ADVENT_DAYS } = require('../../countdown.js');
 
 const at = (...args) => ChristmasCountdown.at(new Date(...args));
 
@@ -387,6 +387,11 @@ describe('CountdownUI', () => {
         <section id="countdownScreen" class="countdown hidden" tabindex="-1">
             <h2 id="countdownTitle"></h2>
             <div id="countdownClock"></div>
+            <div id="countdownDay" hidden>
+                <img data-part="art" hidden><img data-part="alive" hidden>
+                <p data-part="date"></p><h3 data-part="title"></h3><p data-part="verse"></p>
+                <button id="countdownDayClose" type="button"></button>
+            </div>
             <p id="countdownBig"></p>
             <p id="countdownSleeps"></p>
             <p id="countdownDate"></p>
@@ -609,7 +614,7 @@ describe('CountdownUI', () => {
             expect(document.getElementById('countdownViewingText').textContent).toBe('13 December');
             expect(doors()[12].classList.contains('looking')).toBe(true);
             expect(ui.scene.lookTarget).toBe(1);                           // the view turns to the fields
-            expect(sound.play).toHaveBeenLastCalledWith('chime');
+            expect(sound.play).toHaveBeenLastCalledWith('door');
             expect(shown('days')).toBe('2');                               // the clock still counts to this Christmas
             document.getElementById('countdownToday').click();
             expect(verse.textContent).toMatch(/Luke 2:18$/);
@@ -621,6 +626,112 @@ describe('CountdownUI', () => {
             doors()[4].click();
             doors()[21].click();                                           // today's own door is "today"
             expect(ui.viewDay).toBeNull();
+        });
+
+        test('a door opens on its own picture, name and verse, read a phrase at a time', () => {
+            const { btn } = make([2026, 11, 22, 20, 0, 0]);
+            btn.click();
+            const panel = document.getElementById('countdownDay');
+            expect(panel.hidden).toBe(true);
+            doors()[10].click();                                           // the 11th: no room at the inn
+            expect(panel.hidden).toBe(false);
+            expect(panel.classList.contains('open')).toBe(true);
+            expect(panel.querySelector('[data-part="date"]').textContent).toBe('11 December');
+            expect(panel.querySelector('[data-part="title"]').textContent).toBe('No room at the inn');
+            expect(panel.querySelector('[data-part="art"]').getAttribute('src')).toBe('assets/advent-11.webp');
+            expect(panel.querySelector('[data-part="alive"]').getAttribute('src')).toBe('assets/advent-11b.webp');
+            const phrases = [...panel.querySelectorAll('.cd-day-phrase')];
+            expect(phrases.length).toBeGreaterThan(3);
+            expect(phrases[0].textContent).toBe('\u201CAnd she brought forth her firstborn son, ');
+            expect(phrases[phrases.length - 1].textContent).toBe('\u2014 Luke 2:7');
+            expect(phrases.map(p => p.style.getPropertyValue('--n'))).toEqual(phrases.map((_, i) => String(i)));
+            expect(panel.textContent).toContain('because there was no room for them in the inn.\u201D');
+            document.getElementById('countdownDayClose').click();
+            expect(panel.hidden).toBe(true);
+            expect(document.getElementById('countdownViewing').hidden).toBe(true);
+        });
+
+        test('today\'s own door opens today\'s picture; Escape shuts the door before it closes the screen', () => {
+            const { ui, btn, root } = make([2026, 11, 22, 20, 0, 0]);
+            btn.click();
+            doors()[21].click();
+            const panel = document.getElementById('countdownDay');
+            expect(panel.hidden).toBe(false);
+            expect(ui.viewDay).toBeNull();
+            expect(panel.querySelector('[data-part="title"]').textContent).toBe('All who heard it wondered');
+            root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            expect(panel.hidden).toBe(true);
+            expect(ui.isOpen()).toBe(true);
+            root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            expect(ui.isOpen()).toBe(false);
+        });
+
+        test('a picture that is missing leaves the words; one that loads is shown', () => {
+            const { btn } = make([2026, 11, 22, 20, 0, 0]);
+            btn.click();
+            doors()[2].click();
+            const art = document.querySelector('#countdownDay [data-part="art"]');
+            expect(art.hidden).toBe(true);
+            art.dispatchEvent(new Event('load'));
+            expect(art.hidden).toBe(false);
+            art.dispatchEvent(new Event('error'));
+            expect(art.hidden).toBe(true);
+        });
+
+        test('the door creaks, then the day\'s own sound; late in Advent a carol, with the music stepping back', () => {
+            const music = { isOn: jest.fn(() => true), toggle: jest.fn(), scene: jest.fn(), hush: jest.fn() };
+            const { btn, sound } = make([2026, 11, 22, 20, 0, 0], { music });
+            btn.click();
+            doors()[11].click();                                           // the 12th: the shepherds' fire
+            expect(sound.play).toHaveBeenLastCalledWith('door');
+            jest.advanceTimersByTime(3200);
+            expect(sound.play).toHaveBeenLastCalledWith('fire');
+            jest.advanceTimersByTime(9000);
+            expect(music.hush).not.toHaveBeenCalled();                     // no carol before the 20th
+            doors()[19].click();                                           // the 20th
+            jest.advanceTimersByTime(9500);
+            expect(sound.play).toHaveBeenLastCalledWith('carol-manger');
+            expect(music.hush).toHaveBeenCalledTimes(1);
+            music.isOn.mockReturnValue(false);
+            doors()[20].click();
+            jest.advanceTimersByTime(9500);
+            expect(sound.play).toHaveBeenLastCalledWith('chime');          // music off: no carol
+            doors()[19].click();
+            doors()[19].click();                                           // shut again before its sounds
+            sound.play.mockClear();
+            jest.advanceTimersByTime(12000);
+            expect(sound.play).not.toHaveBeenCalled();
+        });
+
+        test('every day has a name, a sound the sound service knows, and a picture; carols from the 20th', () => {
+            const { SoundService } = require('../../script.js');
+            expect(ADVENT_DAYS).toHaveLength(26);
+            for (let day = 1; day <= 25; day++) {
+                const info = ADVENT_DAYS[day];
+                expect(info.title.length).toBeGreaterThan(3);
+                expect(SoundService.EFFECTS[info.sound]).toBeInstanceOf(Function);
+                expect(info.art).toMatch(/^assets\/advent-\d\d\.webp$/);
+                expect(Boolean(info.carol)).toBe(day >= 20);
+                if (info.carol) expect(SoundService.EFFECTS[info.carol]).toBeInstanceOf(Function);
+            }
+            expect(new Set(ADVENT_DAYS.slice(1).map(d => d.title)).size).toBe(25);
+        });
+
+        test('one more window of the village is lit for each open door', () => {
+            expect(COUNTDOWN_LAND.windows).toHaveLength(24);
+            expect(ChristmasCountdown.story(new Date(2026, 10, 20)).doors).toBeNull();
+            expect(ChristmasCountdown.story(new Date(2026, 11, 7)).doors).toBe(7);
+            expect(ChristmasCountdown.story(new Date(2026, 11, 25)).doors).toBe(25);
+            expect(ChristmasCountdown.story(new Date(2027, 0, 3)).doors).toBe(25);
+            const scene = new CountdownScene(null);
+            scene.drift = true;
+            const wins = COUNTDOWN_LAND.windows.map(() => ({}));
+            const lit = (doors, t) => wins.map((win, i) => scene.windowLight(win, i, doors, t));
+            expect(lit(7, 0).filter(v => v === 1)).toHaveLength(7);        // as it stands when first seen
+            expect(lit(7, 0).slice(7).every(v => v === 0)).toBe(true);
+            expect(lit(8, 1)[7]).toBeCloseTo(0.25);                        // the eighth kindles over four seconds
+            expect(lit(8, 5)[7]).toBe(1);
+            expect(lit(7, 7)[7]).toBeCloseTo(0.5);                         // and dies as slowly
         });
 
         test('a door whose day has not come stays shut', () => {

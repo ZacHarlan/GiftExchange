@@ -3,6 +3,7 @@
 # the running app, so it needs the other pictures in place and the dev server up.)
 #   bash art/render.sh              # every scene
 #   bash art/render.sh gift menorah # just these
+#   bash art/render.sh advent       # the Advent calendar's 25 pictures (not part of "every scene")
 #   bash art/render.sh alive        # the Nativity's living loop (hours; not part of "every scene"):
 #                                   # 60 frames of the shelter for each of its three states, then
 #                                   # the films assets/countdown-alive*.mp4. It carries on where it
@@ -25,6 +26,11 @@ for s in "${scenes[@]}"; do
   echo "[render] $s"
   if [[ "$s" == alive ]]; then
     ART_ALIVE=base,shepherds-manger,magi-manger "$BLENDER" -b --factory-startup -P art/countdown.py -- art/build 2>&1 | grep -E '\[art\] (alive|wrote)|Error|Traceback' || true
+    continue
+  fi
+  if [[ "$s" == advent ]]; then
+    # The Advent calendar's pictures, shot in the countdown's Bethlehem (ART_ADVENT=3,12 for some days).
+    ART_ADVENT="${ART_ADVENT:-all}" "$BLENDER" -b --factory-startup -P art/countdown.py -- art/build 2>&1 | grep -E '\[art\]|Error|Traceback' || true
     continue
   fi
   if [[ "$s" == icons ]]; then continue; fi    # drawn by art/post.py itself (the home-screen icons)
