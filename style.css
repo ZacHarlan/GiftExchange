@@ -2704,7 +2704,6 @@ body.countdown-open {
     aspect-ratio: 16 / 9;
     min-height: 0;
     overflow: hidden;
-    perspective: 1400px;
     background: radial-gradient(ellipse at 50% 70%, #3a2a16 0%, #120d14 60%, #070912 100%);
 }
 
@@ -2733,6 +2732,15 @@ body.countdown-open {
 .cd-day.open .cd-day-glow { animation: cdDayGlow 10s ease-out 0.6s both; }
 @keyframes cdDayGlow { 0% { opacity: 0; } 40% { opacity: 0.8; } 100% { opacity: 0; } }
 
+/* The two leaves cover the whole frame, words and all, and swing away from us into the picture,
+   so nothing in front of them cuts across them as they go. Standing open they would still hide
+   the picture's sides, so they melt into the dark as they come to rest. */
+.cd-day-doors {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    perspective: 2400px;
+}
 .cd-day-leaf {
     position: absolute;
     top: 0;
@@ -2743,14 +2751,13 @@ body.countdown-open {
         repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.16) 0 2px, transparent 2px calc(var(--u) * 2.6)),
         linear-gradient(180deg, #3a2414, #1d110a);
     box-shadow: inset 0 0 0 calc(var(--u) * 0.5) rgba(20, 10, 4, 0.55), inset 0 0 0 calc(var(--u) * 0.62) rgba(245, 196, 90, 0.35);
-    backface-visibility: hidden;
 }
 .cd-day-leaf.left { left: 0; transform-origin: 0 50%; }
 .cd-day-leaf.right { right: 0; transform-origin: 100% 50%; }
 .cd-day.open .cd-day-leaf.left { animation: cdLeafLeft 7s cubic-bezier(0.5, 0, 0.3, 1) 0.6s both; }
 .cd-day.open .cd-day-leaf.right { animation: cdLeafRight 7s cubic-bezier(0.5, 0, 0.3, 1) 0.6s both; }
-@keyframes cdLeafLeft { from { transform: rotateY(0); } to { transform: rotateY(-97deg); } }
-@keyframes cdLeafRight { from { transform: rotateY(0); } to { transform: rotateY(97deg); } }
+@keyframes cdLeafLeft { from { transform: rotateY(0); opacity: 1; } 68% { opacity: 1; } to { transform: rotateY(89deg); opacity: 0; } }
+@keyframes cdLeafRight { from { transform: rotateY(0); opacity: 1; } 68% { opacity: 1; } to { transform: rotateY(-89deg); opacity: 0; } }
 
 .cd-day-words {
     flex: none;
@@ -2798,6 +2805,7 @@ body.countdown-open {
     background: rgba(6, 10, 26, 0.6);
     border: 1px solid rgba(245, 196, 90, 0.55);
     cursor: pointer;
+    z-index: 1;
 }
 .cd-day-close:hover, .cd-day-close:focus-visible { outline: none; background: rgba(245, 196, 90, 0.25); box-shadow: 0 0 0 2px rgba(245, 196, 90, 0.6); }
 

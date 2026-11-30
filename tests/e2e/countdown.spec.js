@@ -231,6 +231,11 @@ test.describe('Countdown to Christmas', () => {
         const frame = await page.locator('.cd-day-frame').boundingBox();
         expect(frame.y).toBeGreaterThanOrEqual(0);
         expect(frame.y + frame.height).toBeLessThanOrEqual((await page.locator('#countdownCalendar').boundingBox()).y);
+        // The leaves cover the whole frame, words and all, so the words cannot cut across them as they swing
+        const doors2 = await page.locator('.cd-day-doors').boundingBox();
+        const words = await page.locator('.cd-day-words').boundingBox();
+        expect(doors2.y + doors2.height).toBeGreaterThanOrEqual(words.y + words.height - 1);
+        expect(await page.locator('.cd-day-picture .cd-day-leaf').count()).toBe(0);
         await expect(page.locator('#countdownViewing')).toBeHidden();         // the door has its own way back
         await expect(page.locator('#countdownScreen [data-unit="days"] .cd-digits')).toHaveAttribute('data-value', '2');   // still today's count
         await doors.nth(10).click();                                          // another door, straight from this one
