@@ -402,3 +402,16 @@ every frame looked at. Tests 354 unit/arch, 50 e2e, sweep clean. Lesson: look at
 enlarged, not only at whole-scene contact sheets, before sending proofs.
 NEXT: Zac to judge the new clips; merge PR #31 only on his go. Leftovers and unchecked items as
 in the block above.
+
+=== 2026-11-29 (night) — beards (branch fix/nativity-beards) ===
+Zac: "ok, fix the beards" (his go the same message merged PR #31, now live). The beards were an
+even-thickness cap and read as a chin strap. art/figures.py: mark_beard() now places the beard
+from MakeHuman's own face groups (body, lips, jaw, neck): full on jaw and chin, a moustache
+joined to it, thinner up the cheek; beard() grows it from the skin by that weight and smooths
+it; hair materials are matte. Everything re-rendered (stills, 7 patches, 3 x 60 loop frames,
+films, mask, share pictures); anchors and boxes came out the same, so countdown.js is unchanged.
+Every frame of the sheep and the people enlarged looked at. Tests 354 unit/arch, 50 e2e, sweep
+clean.
+KNOWN: a beard is still a solid shape, not strands. Walking shepherds a bit stiff; Mary's hair
+lies behind her shoulders. NOT CHECKED: Safari and phones.
+NEXT: Zac to judge the clips; merge this PR only on his own go for it. Leftover folders as above.
