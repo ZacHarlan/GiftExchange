@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 
-const { ChristmasCountdown, CountdownScene, CountdownUI, COUNTDOWN_LAND, ADVENT_DAYS } = require('../../countdown.js');
+const { ChristmasCountdown, CountdownScene, CountdownUI, COUNTDOWN_LAND, ADVENT_DAYS, AdventDoor } = require('../../countdown.js');
 
 const at = (...args) => ChristmasCountdown.at(new Date(...args));
 
@@ -715,6 +715,54 @@ describe('CountdownUI', () => {
                 if (info.carol) expect(SoundService.EFFECTS[info.carol]).toBeInstanceOf(Function);
             }
             expect(new Set(ADVENT_DAYS.slice(1).map(d => d.title)).size).toBe(25);
+        });
+
+        test('a lamp in a day\u2019s picture burns: its flame is drawn where the picture has the wick, and holds still on request', () => {
+            // The picture covers its box, centred: a point keeps its place whatever the box's shape
+            expect(AdventDoor.place(1600, 900, 0.25, 0.5)).toEqual({ x: 400, y: 450, width: 1600 });
+            const tall = AdventDoor.place(900, 900, 0.5, 0.25);            // a square box: the sides are cut off
+            expect(tall.width).toBe(1600);
+            expect(tall.x).toBe(450);
+            expect(tall.y).toBe(225);
+            for (let day = 1; day <= 25; day++) {
+                for (const [x, y, size] of ADVENT_DAYS[day].flames) {
+                    expect(x).toBeGreaterThan(0); expect(x).toBeLessThan(1);
+                    expect(y).toBeGreaterThan(0); expect(y).toBeLessThan(1);
+                    expect(size).toBeGreaterThan(0.0005); expect(size).toBeLessThan(0.02);
+                }
+            }
+            const calls = [];
+            const ctx = new Proxy({}, {
+                get: (_, name) => name === 'createRadialGradient' || name === 'createLinearGradient'
+                    ? () => ({ addColorStop() {} })
+                    : (...args) => { calls.push([name, args]); },
+                set: () => true,
+            });
+            const root = document.createElement('div');
+            root.innerHTML = '<img data-part="art"><canvas data-part="flames" hidden></canvas>';
+            const canvas = root.querySelector('canvas');
+            canvas.getContext = () => ctx;
+            Object.defineProperty(root, 'clientWidth', { value: 800 });       // the picture's box: the canvas has no size while hidden
+            Object.defineProperty(root, 'clientHeight', { value: 450 });
+            const door = new AdventDoor(root);
+            const lit = ADVENT_DAYS.findIndex(d => d && d.flames.length);
+            const dark = ADVENT_DAYS.findIndex(d => d && !d.flames.length);
+            door.day = dark;
+            door.draw(1, false);
+            expect(canvas.hidden).toBe(true);                               // no lamp in that picture
+            expect(lit).toBeGreaterThan(0);                                 // some day has one
+            door.day = lit;
+            const tips = still => {
+                calls.length = 0;
+                door.draw(2.2, still);
+                return calls.filter(c => c[0] === 'bezierCurveTo').map(c => c[1][4]);
+            };
+            const moving = tips(false), held = tips(true);
+            expect(canvas.hidden).toBe(false);
+            expect(moving.length).toBeGreaterThan(0);
+            const [fx] = ADVENT_DAYS[lit].flames[0];
+            expect(held[0]).toBeCloseTo(fx * 800, 5);                       // upright over the wick
+            expect(Math.abs(moving[0] - held[0])).toBeLessThan(0.02 * 800); // and never far from it
         });
 
         test('one more window of the village is lit for each open door', () => {

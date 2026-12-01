@@ -205,55 +205,66 @@ def cut(wall, size, loc):
     bpy.data.objects.remove(cutter, do_unlink=True)
 
 
-def inn(c, rng):
-    """The inn, built to be stood beside: thick plastered walls with the doorway and the small
-    high windows cut deep into them, a door of boards on its pivot, a timber lintel and a stone
-    sill, a lamp burning in a niche by the door, a bench and water jars, and Caesar's decree
-    nailed up. Built about the origin facing -Y, the ground at z = 0.2. Returns its parts, the
-    door's x, the decree and the light of the niche lamp."""
+def dwelling(c, rng, w, d, h, door_x, window_xs):
+    """A village house built to be stood beside: thick plastered walls with the doorway and
+    the small high windows cut deep into them (a dim lamplit room far back in each, wooden bars
+    across), a low parapet round the flat roof, a timber lintel, a worn stone sill and a door of
+    boards. Built about the origin facing -Y, the ground at z = 0.2. Returns the wall (for
+    further cutting), the plane of its front, and the timber and iron it is made with."""
     mats, sphere = c["mats"], c["sphere"]
-    before = set(bpy.data.objects)
-    w, d, h, g = 9.0, 6.0, 3.8, 0.2
+    g = 0.2
     front = -d / 2
-    door_x = 0.9
-    wall = cube("InnWalls", (w, d, h), (0, 0, h / 2))
+    wall = cube("HouseWalls", (w, d, h), (0, 0, h / 2))
     cut(wall, (1.0, 1.1, 1.95), (door_x, front, g + 0.975))
-    for wx in (-2.6, 3.1):
-        cut(wall, (0.36, 1.3, 0.5), (wx, front, g + 2.55))
-    nx, nz = door_x + 0.95, g + 1.45
-    cut(wall, (0.3, 0.44, 0.3), (nx, front, nz + 0.15))
+    for wx in window_xs:
+        cut(wall, (0.36, 1.3, 0.5), (wx, front, g + h * 0.67))
     for poly in wall.data.polygons:
         poly.use_smooth = False
     assign(wall, mats["plaster"])
     for sx, sy, lx, ly in ((0, -1, w, 0.28), (0, 1, w, 0.28), (-1, 0, 0.28, d), (1, 0, 0.28, d)):
         assign(cube("Parapet", (lx, ly, 0.42), (sx * (w / 2 - 0.14), sy * (d / 2 - 0.14), h + 0.2), bevel=0.06), mats["plaster"])
-    # Inside each window, far back, a room where a lamp is burning: a dim warm wall, and bars across.
-    glow = principled("InnRoomGlow", (0.5, 0.3, 0.14), emission=(1.0, 0.5, 0.18), emission_strength=0.9)
-    timber = wood("InnTimber", dark=(0.035, 0.022, 0.012), light=(0.2, 0.125, 0.065), vary=0.25, relief=1.0)
-    upright = wood("InnBoard", dark=(0.035, 0.022, 0.012), light=(0.21, 0.135, 0.075), along="Z", vary=0.3, relief=1.0)
-    for wx in (-2.6, 3.1):
-        assign(cube("InnRoom", (0.34, 0.02, 0.48), (wx, front + 0.6, g + 2.55)), glow)
+    get = bpy.data.materials.get
+    glow = get("HouseRoomGlow") or principled("HouseRoomGlow", (0.5, 0.3, 0.14), emission=(1.0, 0.5, 0.18), emission_strength=0.9)
+    timber = get("HouseTimber") or wood("HouseTimber", dark=(0.035, 0.022, 0.012), light=(0.2, 0.125, 0.065), vary=0.25, relief=1.0)
+    upright = get("HouseBoard") or wood("HouseBoard", dark=(0.035, 0.022, 0.012), light=(0.21, 0.135, 0.075), along="Z", vary=0.3, relief=1.0)
+    iron = get("HouseIron") or principled("HouseIron", (0.03, 0.027, 0.025), metallic=0.85, roughness=0.6)
+    for wx in window_xs:
+        if rng.random() < 0.7:                              # some rooms are dark
+            assign(cube("HouseRoom", (0.34, 0.02, 0.48), (wx, front + 0.6, g + h * 0.67)), glow)
         for bx in (-0.08, 0.08):
-            assign(cylinder("InnBar", 0.014, 0.5, (wx + bx, front + 0.12, g + 2.55), verts=8), timber)
-    # The doorway: a timber lintel, a worn stone sill, and the door itself set back in the wall.
-    assign(cube("InnLintel", (1.5, 0.3, 0.2), (door_x, front - 0.01, g + 2.05), bevel=0.02), timber)
-    assign(cube("InnSill", (1.3, 0.5, 0.1), (door_x, front - 0.12, g + 0.03), bevel=0.03), mats["limestone"])
-    iron = principled("InnIron", (0.03, 0.027, 0.025), metallic=0.85, roughness=0.6)
+            assign(cylinder("HouseBar", 0.014, 0.5, (wx + bx, front + 0.12, g + h * 0.67), verts=8), timber)
+    assign(cube("HouseLintel", (1.5, 0.3, 0.2), (door_x, front - 0.01, g + 2.05), bevel=0.02), timber)
+    assign(cube("HouseSill", (1.3, 0.5, 0.1), (door_x, front - 0.12, g + 0.03), bevel=0.03), mats["limestone"])
     x0 = door_x - 0.5
     widths = [rng.uniform(0.2, 0.3) for _ in range(4)]
     k = 1.0 / sum(widths)
     for wd in (v * k for v in widths):
-        assign(cube("InnDoorBoard", (wd - 0.006, 0.04, 1.9), (x0 + wd / 2, front + 0.3, g + 0.96 + rng.uniform(-0.01, 0.01)), bevel=0.005), upright)
+        assign(cube("HouseDoorBoard", (wd - 0.006, 0.04, 1.9), (x0 + wd / 2, front + 0.3, g + 0.96 + rng.uniform(-0.01, 0.01)), bevel=0.005), upright)
         x0 += wd
     for bz in (g + 0.35, g + 1.6):
-        assign(cube("InnDoorBatten", (0.94, 0.025, 0.1), (door_x, front + 0.268, bz), bevel=0.005), timber)
+        assign(cube("HouseDoorBatten", (0.94, 0.025, 0.1), (door_x, front + 0.268, bz), bevel=0.005), timber)
         for i in range(6):
-            nail = sphere("InnNail", 0.014, (door_x - 0.4 + i * 0.16 + rng.uniform(-0.01, 0.01), front + 0.254, bz + (0.02 if i % 2 else -0.02)), scale=(1, 0.45, 1), segments=10)
+            nail = sphere("HouseNail", 0.014, (door_x - 0.4 + i * 0.16 + rng.uniform(-0.01, 0.01), front + 0.254, bz + (0.02 if i % 2 else -0.02)), scale=(1, 0.45, 1), segments=10)
             assign(nail, iron)
     bpy.ops.mesh.primitive_torus_add(major_radius=0.05, minor_radius=0.007, location=(door_x + 0.3, front + 0.262, g + 1.02), major_segments=28, minor_segments=8)
     ring = smooth(bpy.context.object)
     ring.rotation_euler = (deg(84), 0, 0)
     assign(ring, iron)
+    return wall, front, g, iron
+
+
+def inn(c, rng):
+    """The inn: a dwelling() with a lamp burning in a niche by the door, a bench and water
+    jars, and Caesar's decree nailed up. Returns its parts, the door's x, the decree and the
+    light of the niche lamp."""
+    mats, sphere = c["mats"], c["sphere"]
+    before = set(bpy.data.objects)
+    door_x = 0.9
+    wall, front, g, iron = dwelling(c, rng, 9.0, 6.0, 3.8, door_x, (-2.6, 3.1))
+    nx, nz = door_x + 0.95, g + 1.45
+    cut(wall, (0.3, 0.44, 0.3), (nx, front, nz + 0.15))
+    for poly in wall.data.polygons:
+        poly.use_smooth = False
     # The lamp in its niche, and the light it gives the doorway.
     lamp(mats, sphere, (nx - 0.02, front + 0.08, nz), deg(-90), 0.6)
     glow_light = point_light("InnLamp", (nx, front - 0.45, nz + 0.25), 150, (1.0, 0.56, 0.22), radius=0.06)
@@ -303,15 +314,16 @@ def inn(c, rng):
 def street(c, ground):
     """The inn and its neighbours: a lane of the village close enough to stand people in.
     Returns the things a scene can use."""
-    house, group = c["house"], c["group"]
-    mats = c["mats"]
+    group = c["group"]
     rng = random.Random(21)
     gz = ground(*STREET)
     parts, door_x, notice, lamp_light = inn(c, rng)
     made = [group(parts, (STREET.x, STREET.y, gz - 0.2))]
-    for dx, dy, yaw, size in ((-10.6, 3.2, 8, (6.5, 5.5, 3.4)), (10.2, 4.0, -6, (7.0, 6.0, 4.2)), (-3.0, 15.0, 4, (8.0, 6.0, 3.6)), (9.0, 17.0, -10, (5.5, 4.5, 5.6))):
+    for dx, dy, yaw, (w, d, h) in ((-10.6, 3.2, 8, (6.5, 5.5, 3.4)), (10.2, 4.0, -6, (7.0, 6.0, 4.2)), (-3.0, 15.0, 4, (8.0, 6.0, 3.6)), (9.0, 17.0, -10, (5.5, 4.5, 5.6))):
         x, y = STREET.x + dx, STREET.y + dy
-        made.append(group(house(mats, rng, *size), (x, y, ground(x, y) - 0.25), yaw=yaw))
+        before = set(bpy.data.objects)                     # the neighbours are built the same way: they are seen close
+        dwelling(c, rng, w, d, h, rng.uniform(-w * 0.22, w * 0.22), [sx * w * rng.uniform(0.3, 0.38) for sx in rng.sample((-1, 1), rng.choice((1, 2)))])
+        made.append(group([o for o in bpy.data.objects if o not in before], (x, y, ground(x, y) - 0.25), yaw=yaw))
     front = STREET.y - 3.0                                 # the plane of the inn's front wall
     return {"made": made, "door": Vector((STREET.x + door_x, front, gz)), "notice": notice, "lamp": lamp_light}
 
@@ -435,7 +447,9 @@ def lamp(mats, sphere, at, yaw, energy):
     assign(flame, fire)
     flame.visible_shadow = False
     parts.append(flame)
-    glow = point_light("LampLight", (tip[0], tip[1], tip[2] + 0.03), energy, (1.0, 0.56, 0.2), radius=0.012)
+    # (The light sits a hand above the flame: from the flame's own height every coin on the
+    # table throws a shadow as long as itself and seems to float.)
+    glow = point_light("LampLight", (tip[0], tip[1], tip[2] + 0.11), energy, (1.0, 0.56, 0.2), radius=0.02)
     own = bpy.data.collections.new("LampItself")
     for o in parts:
         own.objects.link(o)
@@ -717,36 +731,39 @@ def shoot(c):
                     room=True, sky=dict(shine=(src, 1.2)), stir=lambda: setattr(data, "energy", 3300))
 
     def day5():       # The decree, posted where everyone must read it
-        # Seen from along the wall, so that the faces reading it are the picture: the decree
-        # near us on the left, the lamp in its niche by the door beyond them.
+        # From a little way down the lane: the decree on the wall, two of the village reading it
+        # in profile, and beyond them the door and the lamp in its niche.
         d = st["door"]
         n = (d.x - 1.2, d.y)
-        a = put("Villager", d.x - 0.85, d.y - 1.15, to(d.x - 0.85, d.y - 1.15, n[0] - 0.5, n[1]))
-        w = put("VillagerWoman", d.x + 0.05, d.y - 1.55, to(d.x + 0.05, d.y - 1.55, n[0] - 0.6, n[1]))
+        a = put("Villager", d.x - 1.05, d.y - 1.2, to(d.x - 1.05, d.y - 1.2, *n))
+        w = put("VillagerWoman", d.x - 0.2, d.y - 1.75, to(d.x - 0.2, d.y - 1.75, *n))
         light("area", "Moon", (d.x - 7.0, d.y - 8.0, d.z + 7.0), (d.x - 0.6, d.y - 1.0, d.z + 1.2), 700, 5.0, (0.6, 0.72, 1.0))
-        light("point", "LampOnFaces", (d.x - 1.4, d.y - 0.5, d.z + 1.75), 26, (1.0, 0.6, 0.28), radius=0.1)
-        return dict(cam=((d.x - 3.3, d.y - 0.75, d.z + 1.5), (d.x - 0.35, d.y - 1.25, d.z + 1.38), 36), who=[a, w], props=["notice"], exposure=0.6, street=True, windows=0.012,
+        light("point", "LampOnFaces", (d.x - 1.5, d.y - 0.45, d.z + 1.8), 22, (1.0, 0.6, 0.28), radius=0.1)
+        return dict(cam=((d.x - 4.9, d.y - 2.5, d.z + 1.5), (d.x - 0.5, d.y - 0.9, d.z + 1.3), 42), who=[a, w], props=["notice"], exposure=0.6, street=True, windows=0.012,
                     stir=lambda: setattr(st["lamp"].data, "energy", 190))
 
     def day6():       # Every name written down
         l = light("point", "Read", (ROOM.x - 0.9, ROOM.y + 0.2, ROOM.z + 1.6), 9, (1.0, 0.7, 0.42), radius=0.4)
-        return dict(cam=((ROOM.x - 0.3, ROOM.y + 0.5, ROOM.z + 0.87), (ROOM.x + 0.02, ROOM.y + 1.15, ROOM.z + 0.55), 50), who=[], props=["census"], exposure=0.6, room=True,
+        return dict(cam=((ROOM.x - 0.2, ROOM.y + 0.3, ROOM.z + 0.92), (ROOM.x - 0.06, ROOM.y + 1.14, ROOM.z + 0.55), 36), who=[], props=["census"], exposure=0.6, room=True,
                     stir=lambda: setattr(l.data, "energy", 14))
 
     def day7():       # Every one into his own city: the roads are full
-        who = [put("ShepherdWalk", -13.0, 13.2, to(-13, 13.2, 10, 8)), put("Villager", -15.2, 13.9, to(-15.2, 13.9, 10, 8)),
-               put("VillagerWoman", -16.3, 13.3, to(-16.3, 13.3, 10, 8)), put("YouthWalk", -10.6, 12.6, to(-10.6, 12.6, 10, 8))]
-        who += c["caravan_at"](-24.0, 17.0)
-        return dict(cam=((-10.0, 4.5, 1.5), (-14.0, 13.5, 1.25), 40), who=who, exposure=0.9, sky=dict(dawn=True), street=True, windows=0.25,
-                    extra_light=("point", "RoadFill", (-11.0, 9.0, 3.0), 900, (1.0, 0.72, 0.5), 1.5))
+        # Seen from behind, going up the lane to the village as the sky lightens ahead of them.
+        tx, ty = STREET.x + 3.0, STREET.y - 6.0
+        spots = (("ShepherdWalk", -13.0, 10.2), ("Villager", -14.6, 11.6), ("VillagerWoman", -15.6, 11.0), ("YouthWalk", -12.2, 12.6))
+        who = [put(name, x, y, to(x, y, tx, ty)) for name, x, y in spots]
+        return dict(cam=((-9.4, 5.6, 1.7), (-16.5, 14.0, 1.45), 38), who=who, exposure=0.8, sky=dict(dawn=True), street=True, windows=0.012,
+                    extra_light=("area", "FirstLight", (-24.0, 20.0, 3.2), (-13.5, 11.0, 1.4), 2600, 6.0, (1.0, 0.74, 0.5)))
 
     def day8():       # Joseph also went up from Galilee, out of the city of Nazareth
+        # From the doorway they have left: their backs, the donkey between them, the open road and first light.
         d = st["door"]
-        j = put("JosephWalk", d.x + 0.6, d.y - 5.2, to(d.x + 0.6, d.y - 5.2, d.x + 3.0, d.y - 16))
-        m = put("MaryWalk", d.x - 0.5, d.y - 4.4, to(d.x - 0.5, d.y - 4.4, d.x + 2.0, d.y - 16))
-        k = put("Donkey", d.x + 0.3, d.y - 3.0, to(d.x + 0.3, d.y - 3.0, d.x + 2.4, d.y - 16) - math.pi / 2)
-        return dict(cam=((d.x + 4.2, d.y - 11.5, d.z + 1.45), (d.x + 0.2, d.y - 4.0, d.z + 1.15), 45), who=[j, m, k], exposure=1.0, sky=dict(dawn=True), street=True, windows=0.25,
-                    extra_light=("area", "Morning", (d.x + 9.0, d.y - 14.0, d.z + 4.0), (d.x, d.y - 4.5, d.z + 1.0), 2600, 5.0, (1.0, 0.8, 0.62)))
+        hx, hy = d.x + 2.5, d.y - 30.0
+        j = put("JosephWalk", d.x + 1.0, d.y - 5.4, to(d.x + 1.0, d.y - 5.4, hx, hy))
+        m = put("MaryWalk", d.x - 0.9, d.y - 5.0, to(d.x - 0.9, d.y - 5.0, hx, hy))
+        k = put("Donkey", d.x + 0.1, d.y - 6.3, to(d.x + 0.1, d.y - 6.3, hx, hy) - math.pi / 2)
+        return dict(cam=((d.x - 0.6, d.y - 0.9, d.z + 1.62), (d.x + 0.3, d.y - 7.5, d.z + 1.1), 40), who=[j, m, k], exposure=0.8, sky=dict(dawn=True), street=True, windows=0.012,
+                    extra_light=("area", "FirstLight", (d.x + 4.0, d.y - 16.0, d.z + 2.6), (d.x, d.y - 5.5, d.z + 1.2), 2400, 5.0, (1.0, 0.76, 0.54)))
 
     def day9():       # The long road south, with Mary his espoused wife
         j = put("JosephWalk", -20.0, 30.0, to(-20, 30, -8, 26))
@@ -768,9 +785,8 @@ def shoot(c):
         i = put("Innkeeper", d.x + 0.05, d.y - 0.45, deg(-18))
         j = put("JosephWalk", d.x - 0.9, d.y - 2.3, to(d.x - 0.9, d.y - 2.3, d.x, d.y))
         m = put("MaryWalk", d.x - 1.9, d.y - 3.0, to(d.x - 1.9, d.y - 3.0, d.x, d.y))
-        k = put("Donkey", d.x - 3.4, d.y - 3.4, to(d.x - 3.4, d.y - 3.4, d.x, d.y) - math.pi / 2)
-        f = light("area", "Fill", (d.x + 3.0, d.y - 6.0, d.z + 2.6), (d.x - 0.8, d.y - 1.8, d.z + 1.2), 500, 3.0, (1.0, 0.7, 0.45))
-        return dict(cam=((d.x + 3.6, d.y - 5.6, d.z + 1.5), (d.x - 1.1, d.y - 1.6, d.z + 1.2), 45), who=[i, j, m, k], exposure=0.3, street=True, windows=0.2,
+        f = light("area", "Fill", (d.x + 3.0, d.y - 6.0, d.z + 2.6), (d.x - 0.8, d.y - 1.8, d.z + 1.2), 300, 3.0, (0.7, 0.78, 1.0))
+        return dict(cam=((d.x + 3.6, d.y - 5.6, d.z + 1.5), (d.x - 0.9, d.y - 1.5, d.z + 1.25), 45), who=[i, j, m], exposure=0.15, street=True, windows=0.012,
                     stir=lambda: setattr(st["lamp"].data, "energy", 190))
 
     def day12():      # Shepherds abiding in the field, keeping watch over their flock by night
@@ -835,8 +851,8 @@ def shoot(c):
         t = put("ShepherdTelling", d.x + 2.6, d.y - 2.4, to(d.x + 2.6, d.y - 2.4, d.x + 12.0, d.y - 9.0))
         a = put("Villager", d.x + 0.7, d.y - 2.2, to(d.x + 0.7, d.y - 2.2, d.x + 2.6, d.y - 2.4))
         w = put("VillagerWoman", d.x + 0.2, d.y - 3.3, to(d.x + 0.2, d.y - 3.3, d.x + 2.6, d.y - 2.4))
-        f = light("area", "Fill", (d.x + 5.0, d.y - 8.0, d.z + 2.8), (d.x + 1.4, d.y - 2.6, d.z + 1.2), 900, 3.0, (1.0, 0.72, 0.48))
-        return dict(cam=((d.x + 5.8, d.y - 8.0, d.z + 1.5), (d.x + 1.4, d.y - 2.4, d.z + 1.25), 50), who=[t, a, w], exposure=0.3, street=True, windows=0.2,
+        f = light("area", "Fill", (d.x + 5.0, d.y - 8.0, d.z + 2.8), (d.x + 1.4, d.y - 2.6, d.z + 1.2), 500, 3.0, (0.7, 0.78, 1.0))
+        return dict(cam=((d.x + 5.3, d.y - 7.4, d.z + 1.6), (d.x + 1.4, d.y - 2.3, d.z + 1.2), 45), who=[t, a, w], exposure=0.15, street=True, windows=0.012,
                     stir=lambda: setattr(st["lamp"].data, "energy", 190))
 
     def day22():      # All they that heard it wondered
@@ -931,11 +947,34 @@ def shoot(c):
             v = world_to_camera_view(s, cam, Vector(point))
             return [round(v.x, 4), round(1 - v.y, 4)]
 
+        # The lamps in view: the page draws their flames alive (countdown.js, ADVENT_FLAMES), so
+        # the render leaves them out and notes where each wick is and how big its flame.
+        dg = bpy.context.evaluated_depsgraph_get()
+        flames = []
+        for o in bpy.data.objects:
+            if not o.name.startswith("LampFlame") or o.hide_render or (o.parent is not None and o.parent.hide_render):
+                continue
+            o.visible_camera = False
+            pts = [o.matrix_world @ Vector(corner) for corner in o.bound_box]
+            mid = sum(pts, Vector()) / 8
+            low, high = min(p.z for p in pts), max(p.z for p in pts)
+            foot = world_to_camera_view(s, cam, Vector((mid.x, mid.y, low)))
+            tip = world_to_camera_view(s, cam, Vector((mid.x, mid.y, high)))
+            if not (0.02 < foot.x < 0.98 and 0.02 < foot.y < 0.98 and foot.z > 0):
+                continue
+            eye = cam.matrix_world.translation
+            hit, where, _n, _i, what, _m = s.ray_cast(dg, eye, (mid - eye).normalized())
+            if hit and what is not o and (where - eye).length < (mid - eye).length - 0.03:
+                continue                                   # something stands in front of it
+            flames.append([round(foot.x, 4), round(1 - foot.y, 4), round(max(0.0012, (tip.y - foot.y) * 9 / 16 / 6.4 * 1.25), 5)])
+
         sky = dict(plan.get("sky") or {})
         for key in ("star", "glory", "shine"):
             if key in sky:
                 point, size = sky[key]
                 sky[key] = on_screen(point) + [size]
+        if flames:
+            sky["flames"] = flames
         notes[f"{day:02d}"] = sky
         json.dump(notes, open(notes_path, "w"), indent=1, sort_keys=True)
         render(os.path.join(OUT, f"advent-{day:02d}.png"))

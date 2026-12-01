@@ -406,25 +406,25 @@ def decree_text():
     from PIL import ImageFont
     font_path = next((p for p in ("/System/Library/Fonts/Supplemental/Times New Roman.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf") if os.path.exists(p)), None)
     W, H = 1000, 1360
-    im = Image.new("RGB", (W, H), (214, 190, 150))
+    im = Image.new("RGB", (W, H), (176, 146, 100))
     d = ImageDraw.Draw(im)
     ink = (36, 22, 12)
-    head = ImageFont.truetype(font_path, 86) if font_path else ImageFont.load_default()
-    body = ImageFont.truetype(font_path, 70) if font_path else ImageFont.load_default()
-    y = 110
+    head = ImageFont.truetype(font_path, 118) if font_path else ImageFont.load_default()
+    body = ImageFont.truetype(font_path, 92) if font_path else ImageFont.load_default()
+    y = 70
     for line in ("ΔΟΓΜΑ", "ΚΑΙΣΑΡΟΣ", "ΑΥΓΟΥΣΤΟΥ"):
         d.text(((W - d.textlength(line, font=head)) / 2, y), line, font=head, fill=ink)
-        y += 104
-    y += 50
+        y += 138
+    y += 40
     text = "ΑΠΟΓΡΑΦΕΣΘΑΙΠΑΣΑΝΤΗΝΟΙΚΟΥΜΕΝΗΝΚΑΙΠΟΡΕΥΕΣΘΑΙΠΑΝΤΑΣΑΠΟΓΡΑΦΕΣΘΑΙΕΚΑΣΤΟΝΕΙΣΤΗΝΕΑΥΤΟΥΠΟΛΙΝ"
     line = ""
     for ch in text:
-        if d.textlength(line + ch, font=body) > W - 200:
-            d.text((100, y), line, font=body, fill=ink)
-            y += 88
+        if d.textlength(line + ch, font=body) > W - 150:
+            d.text((80, y), line, font=body, fill=ink)
+            y += 108
             line = ""
         line += ch
-    d.text((100, y), line, font=body, fill=ink)
+    d.text((80, y), line, font=body, fill=ink)
     im = im.filter(ImageFilter.GaussianBlur(0.9))
     os.makedirs(BUILD, exist_ok=True)
     im.save(os.path.join(BUILD, "decree-text.png"))

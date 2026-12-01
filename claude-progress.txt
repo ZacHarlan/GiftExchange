@@ -473,3 +473,18 @@ IN PROGRESS (uncommitted in art/advent.py on feat/advent-art-2): owner rejected 
   table, tablet, floating coins and staff, mangled standing Mary, modern-looking lights, still flame). Indoor set
   rebuilt (plank table, scroll with Hebrew of Isaiah, wax tablets, coins that rest); day 4 uses the Nativity Mary.
   Still to do: test renders of 2/4/6, day 5 street and lights, live flames on the door pictures, then every day.
+
+=== 2026-11-30 (evening) — Advent pictures, second pass: first eight days ===
+Owner rejected days 2, 4, 5, 6 close up and asked for much more ("exciting, authentic, awe inspiring").
+DONE on feat/advent-art-2 (not merged; waits for the owner to see them and say go):
+- Days 2, 4, 5, 6, 7, 8, 11, 21 re-rendered at full quality. Room: plank table (common.wood), scroll with the
+  Hebrew of Isaiah (post.py scroll), wax tablets, coins, Herodian lamp. Day 4: the Nativity Mary kneeling in a
+  shaft of light (spot light through a haze volume). Street: dwelling()/inn() with cut doorways and windows,
+  plank doors, niche lamp, decree in Greek (post.py decree); neighbours built the same way.
+- Living lamp flames: paintFlame() in countdown.js (shared with Hanukkah), ADVENT_FLAMES from advent.json,
+  AdventDoor.draw on a canvas over the picture. Days 2, 4, 5, 6, 21 have one.
+- Lessons: a light at flame height makes every coin throw a long shadow and look afloat (lamp light sits
+  higher, and is light-linked off the lamp itself, which it bleached white); head wraps hide the eyes seen
+  from the front, so those figures are shown in profile or from behind; the donkey only passes from behind.
+NOT DONE: days 1, 3, 9, 10, 12-20, 22-25 have not had the same hard look; manger-lamp days have no living
+  flame yet (they need re-rendering with the flame left out); day 21 has a grass tuft in the foreground.

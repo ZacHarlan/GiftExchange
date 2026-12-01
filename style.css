@@ -2716,6 +2716,7 @@ body.countdown-open {
     transform-origin: 50% 62%;
 }
 .cd-day-art[hidden] { display: none; }
+.cd-day-flames { pointer-events: none; }                 /* the picture's lamps, drawn alight over it */
 .cd-day.open .cd-day-art { animation: cdDayDrift 48s ease-in-out 2s infinite alternate; }
 .cd-day.open .cd-day-alive { animation: cdDayDrift 48s ease-in-out 2s infinite alternate, cdDayStir 11s ease-in-out 5s infinite alternate; opacity: 0; }
 @keyframes cdDayDrift { from { transform: scale(1); } to { transform: scale(1.06); } }

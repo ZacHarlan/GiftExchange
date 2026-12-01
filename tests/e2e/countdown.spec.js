@@ -131,7 +131,7 @@ test.describe('Countdown to Christmas', () => {
 
         await page.click('#countdownBtn');
         await expect(page.locator('#countdownScreen')).toBeVisible();
-        await expect(page.locator('#countdownScreen canvas')).toHaveCount(1);   // just the scene: no snow layer
+        await expect(page.locator('#countdownScreen canvas:not([data-part="flames"])')).toHaveCount(1);   // just the scene (and the Advent door's lamps): no snow layer
         await expect(page.locator('#countdownSnow')).toHaveCount(0);
     });
 
@@ -246,6 +246,19 @@ test.describe('Countdown to Christmas', () => {
         await expect(page.locator('#countdownScreen [data-unit="days"] .cd-digits')).toHaveAttribute('data-value', '2');   // still today's count
         await doors.nth(10).click();                                          // another door, straight from this one
         await expect(day.locator('[data-part="title"]')).toHaveText('No room at the inn');
+        // A day whose picture has a lamp: its flame is drawn alight over the wick; a day without has none
+        await expect(day.locator('[data-part="flames"]')).toBeHidden();
+        await doors.nth(1).click();                                           // 2 December: the scroll by lamplight
+        await expect(day.locator('[data-part="title"]')).toHaveText('The promise');
+        const flames = day.locator('[data-part="flames"]');
+        await expect(flames).toBeVisible();
+        const painted = await flames.evaluate(c => {
+            const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+            let n = 0;
+            for (let i = 3; i < data.length; i += 4) if (data[i] > 60) n++;
+            return n;
+        });
+        expect(painted).toBeGreaterThan(20);
         await page.keyboard.press('Escape');                                  // shuts the door, not the screen
         await expect(day).toBeHidden();
         await expect(page.locator('#countdownScreen')).toBeVisible();
