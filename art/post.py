@@ -400,6 +400,37 @@ def scroll_text():
     print(f"[post] scroll-text.png  {W}x{H}")
 
 
+def decree_text():
+    """art/build/decree-text.png: Caesar's decree as Luke gives it (2:1, 2:3), in Greek capitals
+    with no spaces between the words, as public notices of the time were written."""
+    from PIL import ImageFont
+    font_path = next((p for p in ("/System/Library/Fonts/Supplemental/Times New Roman.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf") if os.path.exists(p)), None)
+    W, H = 1000, 1360
+    im = Image.new("RGB", (W, H), (176, 146, 100))
+    d = ImageDraw.Draw(im)
+    ink = (36, 22, 12)
+    head = ImageFont.truetype(font_path, 118) if font_path else ImageFont.load_default()
+    body = ImageFont.truetype(font_path, 92) if font_path else ImageFont.load_default()
+    y = 70
+    for line in ("ΔΟΓΜΑ", "ΚΑΙΣΑΡΟΣ", "ΑΥΓΟΥΣΤΟΥ"):
+        d.text(((W - d.textlength(line, font=head)) / 2, y), line, font=head, fill=ink)
+        y += 138
+    y += 40
+    text = "ΑΠΟΓΡΑΦΕΣΘΑΙΠΑΣΑΝΤΗΝΟΙΚΟΥΜΕΝΗΝΚΑΙΠΟΡΕΥΕΣΘΑΙΠΑΝΤΑΣΑΠΟΓΡΑΦΕΣΘΑΙΕΚΑΣΤΟΝΕΙΣΤΗΝΕΑΥΤΟΥΠΟΛΙΝ"
+    line = ""
+    for ch in text:
+        if d.textlength(line + ch, font=body) > W - 150:
+            d.text((80, y), line, font=body, fill=ink)
+            y += 108
+            line = ""
+        line += ch
+    d.text((80, y), line, font=body, fill=ink)
+    im = im.filter(ImageFilter.GaussianBlur(0.9))
+    os.makedirs(BUILD, exist_ok=True)
+    im.save(os.path.join(BUILD, "decree-text.png"))
+    print(f"[post] decree-text.png  {W}x{H}")
+
+
 def advent_pictures(days=None):
     """assets/advent-NN.webp (and NNb, the same moment a breath later) from art/build."""
     notes = json.load(open(os.path.join(BUILD, "advent.json"))) if exists("advent.json") else {}
@@ -524,6 +555,11 @@ def main():
             path = os.path.join(ASSETS, name)
             leaf.save(path, "WEBP", quality=84, method=6)
             print(f"[post] {name}  {leaf.width}x{leaf.height}  {os.path.getsize(path) // 1024} KB")
+
+    # `python3 art/post.py decree`: the writing on Caesar's decree.
+    if "decree" in only:
+        decree_text()
+        return
 
     # `python3 art/post.py scroll`: the writing on the prophet's scroll (art/advent.py asks for it).
     if "scroll" in only:

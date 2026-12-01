@@ -2,8 +2,9 @@
  * @jest-environment jsdom
  */
 
-const { FlipClock } = require('../../countdown.js');
-global.FlipClock = FlipClock;                       // in the page, countdown.js is loaded first
+const { FlipClock, paintFlame } = require('../../countdown.js');
+global.FlipClock = FlipClock;
+global.paintFlame = paintFlame;                       // in the page, countdown.js is loaded first
 const { HanukkahCalendar, HanukkahScene, HanukkahUI, HANUKKAH_ART, HANUKKAH_VERSES } = require('../../hanukkah.js');
 
 const at = (...args) => HanukkahCalendar.at(new Date(...args));

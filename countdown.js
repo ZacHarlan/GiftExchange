@@ -222,6 +222,18 @@ class ChristmasCountdown {
 
 // --- The Advent calendar's days ---
 
+// Where a lamp burns in a day's picture: [x, y, size] of each flame, as fractions of the
+// picture's width, height and width (the wick's tip; half the flame's width). The renders
+// have no flame of their own there: art/advent.py leaves it out and notes the place in
+// art/build/advent.json.
+const ADVENT_FLAMES = {
+    2: [[0.808, 0.3559, 0.00855]],
+    4: [[0.3324, 0.6903, 0.00214]],
+    5: [[0.433, 0.4198, 0.0014]],
+    6: [[0.8592, 0.3735, 0.00671]],
+    21: [[0.6507, 0.3943, 0.0012]],
+};
+
 // What is behind each door, 1-25 (index 0 is unused). The verse is the day's own (see
 // ChristmasCountdown.story); here are the name of the moment, its picture
 // (assets/advent-NN.webp, rendered by art/advent.py; `alive` is the same picture a moment
@@ -261,7 +273,86 @@ const ADVENT_DAYS = [null,
     carol: entry[2] || null,
     art: `assets/advent-${String(day).padStart(2, '0')}.webp`,
     alive: `assets/advent-${String(day).padStart(2, '0')}b.webp`,
+    flames: ADVENT_FLAMES[day] || [],
 });
+
+// One living flame, as a candle or lamp flame really looks: a blue cup about the wick, a dim
+// hollow just above it, a long pale-gold body brightest at its heart, an amber tip that thins
+// away to nothing, and a soft glow on the air around. It sways and breathes slowly and
+// slightly, never suddenly (owner's wish, 2026-11-29). (x, y) is the tip of the wick, s half
+// the flame's width at its widest, a its own place in every rhythm; `still` holds it upright.
+// The Hanukkah candles (hanukkah.js) and the lamps behind the Advent doors are both drawn by it.
+function paintFlame(b, x, y, s, t, a, strength, still) {
+    const lean = still ? 0 : s * (0.55 * Math.sin(t * 0.9 + a) + 0.25 * Math.sin(t * 2.3 + a * 1.9));
+    const breath = still ? 1 : 1 + 0.05 * Math.sin(t * 2.9 + a * 3.1) + 0.03 * Math.sin(t * 6.7 + a);
+    const tall = s * 6.4 * breath;
+    const foot = y + s * 1.1;               // the flame sits down over the wick
+    const tipX = x + lean;
+    const tipY = foot - tall;
+    const glow = (still ? 0.9 : 0.86 + 0.09 * Math.sin(t * 3.7 + a * 2.2)) * strength;
+
+    // The glow on the air: wide and faint, then close and warm.
+    b.globalCompositeOperation = 'lighter';
+    b.globalAlpha = 1;
+    const cy = foot - tall * 0.45;
+    for (const [radius, inner, outer] of [[s * 26, 0.2, 0.05], [s * 9, 0.3, 0.1]]) {
+        const halo = b.createRadialGradient(x, cy, 0, x, cy, radius);
+        halo.addColorStop(0, `rgba(255, 196, 110, ${inner * glow})`);
+        halo.addColorStop(0.35, `rgba(255, 160, 70, ${outer * glow})`);
+        halo.addColorStop(1, 'rgba(255, 130, 40, 0)');
+        b.fillStyle = halo;
+        b.fillRect(x - radius, cy - radius, radius * 2, radius * 2);
+    }
+
+    // The body: widest low down, drawn out to a point that leans with the air.
+    const body = (width, low, high, bend) => {
+        const bx = x + lean * bend * 0.3;
+        b.beginPath();
+        b.moveTo(bx, low);
+        b.bezierCurveTo(bx - width * 1.25, low - (low - high) * 0.04, bx - width * 1.0 + lean * bend * 0.35, low - (low - high) * 0.52, x + lean * bend, high);
+        b.bezierCurveTo(bx + width * 1.0 + lean * bend * 0.35, low - (low - high) * 0.52, bx + width * 1.25, low - (low - high) * 0.04, bx, low);
+        b.closePath();
+        b.fill();
+    };
+    b.globalCompositeOperation = 'source-over';
+    b.globalAlpha = strength;
+    b.shadowColor = 'rgba(255, 150, 50, 0.75)';
+    b.shadowBlur = s * 1.6;
+    const fill = b.createLinearGradient(x, foot, tipX, tipY);
+    fill.addColorStop(0, 'rgba(70, 120, 255, 0.5)');
+    fill.addColorStop(0.1, 'rgba(120, 140, 230, 0.55)');
+    fill.addColorStop(0.24, 'rgba(255, 190, 90, 0.9)');
+    fill.addColorStop(0.5, 'rgba(255, 232, 160, 0.98)');
+    fill.addColorStop(0.78, 'rgba(255, 196, 96, 0.9)');
+    fill.addColorStop(1, 'rgba(255, 140, 40, 0)');
+    b.fillStyle = fill;
+    body(s, foot, tipY, 1);
+    b.shadowBlur = 0;
+    b.shadowColor = 'transparent';
+
+    // The dim hollow about the wick, where the wax has not yet caught.
+    const hollow = b.createRadialGradient(x, foot - tall * 0.2, 0, x, foot - tall * 0.2, s * 0.85);
+    hollow.addColorStop(0, 'rgba(96, 60, 40, 0.5)');
+    hollow.addColorStop(1, 'rgba(96, 60, 40, 0)');
+    b.fillStyle = hollow;
+    b.fillRect(x - s, foot - tall * 0.2 - s, s * 2, s * 2);
+
+    // The bright heart, and the blue cup at the foot.
+    b.globalCompositeOperation = 'lighter';
+    b.globalAlpha = glow;
+    const heart = b.createLinearGradient(x, foot - tall * 0.24, tipX, foot - tall * 0.86);
+    heart.addColorStop(0, 'rgba(255, 244, 210, 0)');
+    heart.addColorStop(0.3, 'rgba(255, 250, 228, 0.75)');
+    heart.addColorStop(0.7, 'rgba(255, 236, 180, 0.5)');
+    heart.addColorStop(1, 'rgba(255, 210, 120, 0)');
+    b.fillStyle = heart;
+    body(s * 0.6, foot - tall * 0.2, foot - tall * 0.88, 0.86);
+    const cup = b.createRadialGradient(x, foot - s * 0.35, 0, x, foot - s * 0.35, s * 1.25);
+    cup.addColorStop(0, 'rgba(90, 150, 255, 0.5)');
+    cup.addColorStop(1, 'rgba(60, 110, 255, 0)');
+    b.fillStyle = cup;
+    b.fillRect(x - s * 1.3, foot - s * 1.7, s * 2.6, s * 2.6);
+}
 
 // The opened door: a picture of the day's moment in an arched frame, with its name and its
 // verse. The two leaves swing slowly open on the picture and the verse arrives a phrase at a
@@ -278,9 +369,13 @@ class AdventDoor {
         this.date = find('date');
         this.title = find('title');
         this.verse = find('verse');
+        this.flames = find('flames');              // a canvas over the picture: its lamps, alight
         for (const img of [this.art, this.alive]) {
             if (!img) continue;
-            img.addEventListener('load', () => { img.hidden = false; });
+            img.addEventListener('load', () => {
+                img.hidden = false;
+                if (this.onPicture) this.onPicture();
+            });
             img.addEventListener('error', () => { img.hidden = true; });
         }
     }
@@ -334,6 +429,44 @@ class AdventDoor {
         if (!this.root) return;
         this.root.classList.remove('open');
         this.root.hidden = true;
+    }
+
+    // Where a point of the picture (fractions of its width and height) falls in a box w by h
+    // that the picture covers, as style.css lays it (object-fit: cover, centred).
+    static place(w, h, fx, fy) {
+        const scale = Math.max(w / 16, h / 9);
+        return { x: w / 2 + (fx - 0.5) * 16 * scale, y: h / 2 + (fy - 0.5) * 9 * scale, width: 16 * scale };
+    }
+
+    // The day's lamps, burning: called every frame while a door is open (`still` once, upright,
+    // where motion is unwelcome). The canvas lies exactly over the picture and drifts with it.
+    draw(t, still, ratio = 1) {
+        const canvas = this.flames;
+        const info = ADVENT_DAYS[this.day];
+        if (!canvas || !canvas.getContext) return;
+        const lit = info && this.art && !this.art.hidden ? info.flames : [];
+        const box = canvas.parentNode || canvas;     // (the canvas itself has no size while it is hidden)
+        const w = box.clientWidth, h = box.clientHeight;
+        if (!lit.length || !w || !h) {
+            canvas.hidden = true;
+            return;
+        }
+        canvas.hidden = false;
+        const k = Math.min(2, ratio || 1);
+        if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) {
+            canvas.width = Math.round(w * k);
+            canvas.height = Math.round(h * k);
+        }
+        const b = canvas.getContext('2d');
+        if (!b) return;
+        b.setTransform(k, 0, 0, k, 0, 0);
+        b.clearRect(0, 0, w, h);
+        lit.forEach(([fx, fy, size], i) => {
+            const at = AdventDoor.place(w, h, fx, fy);
+            b.save();
+            paintFlame(b, at.x, at.y, size * at.width, t, i * 2.39 + this.day, 1, still);
+            b.restore();
+        });
     }
 }
 
@@ -1384,6 +1517,8 @@ class CountdownUI {
         this.installBtn = find('countdownInstall');
         this.doors = [];
         this.door = new AdventDoor(find('countdownDay'));
+        // Where the scene is held still the lamps are too: drawn once, upright, when the picture arrives.
+        this.door.onPicture = () => { if (this.stillScene()) this.door.draw(30, true, this.view.devicePixelRatio); };
         this.doorTimers = [];
         const shut = find('countdownDayClose');
         if (shut) shut.addEventListener('click', () => this.showDay(null));
@@ -1790,6 +1925,7 @@ class CountdownUI {
         const loop = ms => {
             if (!this.isOpen()) return;
             this.scene.draw((ms - start) / 1000);
+            if (this.door.isShowing()) this.door.draw((ms - start) / 1000, false, this.view.devicePixelRatio);
             this.frame = this.view.requestAnimationFrame(loop);
         };
         this.frame = this.view.requestAnimationFrame(loop);
@@ -1905,5 +2041,5 @@ class CountdownUI {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { ChristmasCountdown, CountdownScene, CountdownUI, FlipClock, COUNTDOWN_LAND, ADVENT_DAYS, AdventDoor };
+    module.exports = { ChristmasCountdown, CountdownScene, CountdownUI, FlipClock, COUNTDOWN_LAND, ADVENT_DAYS, AdventDoor, paintFlame };
 }
