@@ -504,3 +504,16 @@ DONE on feat/advent-readings-esv (not merged; waits for the owner's go):
   were removed with their days. art/advent.py: the `days` list in shoot() maps day -> plan.
 NOT DONE: scenes for days 1, 2, 5, 6, 8, 9, 11, 12, 13, 14, 15, 21 (NO_PICTURE_YET). Make them in date order.
   Hanukkah's verses stay JPS 1917 (the owner spoke of the Christmas calendar).
+
+=== 2026-12-01 (later) — Advent scenes for the new plan: days 1 and 2 ===
+Owner: "stop waiting my approvals to merge and deploy" / "just do it" — finished work is merged once CI is
+green, and he is told afterwards. PR #38 (reading plan, ESV) merged and live.
+DONE on feat/advent-scenes:
+- art/advent.py wilderness(): open country of its own (WILD), away from the village. Day 1 (promise): thorn
+  bushes (bramble), a serpent with its neck reared, an olive against first light (low sun, post.py dawn with
+  `rise`). Day 2 (abram): a goat-hair tent (tent()) with lamp, jars and bedding, Abram from behind, the flock
+  lying by, and the Milky Way (post.py `many`). Day 2's lamp has a living flame.
+- Lessons: a snake seen end-on from a low camera turns into lumps; lay it across the view, make it follow the
+  ground point by point, and let its reared neck stand against lit ground. An area light near the ground
+  leaves a white-hot strip; a low sun does not.
+NOT DONE: scenes for days 5, 6, 8, 9, 11, 12, 13, 14, 15, 21 (words alone until then).
