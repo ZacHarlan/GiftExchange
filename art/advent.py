@@ -881,6 +881,143 @@ def serpent(L, sphere, at, yaw, height, length=2.8):
     return o
 
 
+def stump(L, mats, at):
+    """The stump of a great old tree, felled long ago, and a green shoot coming up from it
+    (Isaiah 11:1). Returns the tip of the shoot, for the camera to find."""
+    x0, y0, z0 = at
+    rng = random.Random(21)
+    H, R, SEG, RINGS = 0.44, 0.38, 180, 44
+    tilt = (0.05, -0.03)                                    # the saw did not go through level
+
+    def radius(a, t):
+        root = max(0.0, math.cos(2.5 * a + 0.7 + 0.5 * math.sin(a))) ** 6 * 0.55 * (1 - t) ** 2.0    # roots running out into the ground
+        flare = 0.2 * (1 - t) ** 3
+        knot = 0.2 * noise.noise(Vector((math.cos(a) * 1.9, math.sin(a) * 1.9, t * 2.6 + 4.0)))        # an old tree is never round
+        p = Vector((math.cos(a) * 9.0, math.sin(a) * 9.0, t * 1.6))
+        furrow = 0.03 * abs(noise.noise(p)) + 0.012 * noise.noise(p * 3.0)                             # the bark's ridges, running up it
+        return R * (1 + knot) + root + flare + furrow
+
+    verts, faces = [], []
+    for j in range(RINGS + 1):
+        t = j / RINGS
+        for i in range(SEG):
+            a = 2 * math.pi * i / SEG
+            r = radius(a, t)
+            top = H + tilt[0] * r * math.cos(a) + tilt[1] * r * math.sin(a)
+            verts.append((r * math.cos(a), r * math.sin(a), -0.12 + (top + 0.12) * t))
+    for j in range(RINGS):
+        for i in range(SEG):
+            i2 = (i + 1) % SEG
+            faces.append((j * SEG + i, j * SEG + i2, (j + 1) * SEG + i2, (j + 1) * SEG + i))
+    body = L.mesh_object("StumpBark", verts, faces)
+    body.location = at
+    assign(body, mats["bark"])
+    # The sawn face: weathered grey, its rings and the cracks drying has opened still to be read.
+    cut = principled("StumpCut", (0.3, 0.24, 0.17), roughness=0.85, specular=0.2)
+    nt = cut.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    rings = nt.nodes.new("ShaderNodeTexWave")
+    rings.wave_type = "RINGS"
+    rings.rings_direction = "Z"
+    rings.inputs["Scale"].default_value = 30.0
+    rings.inputs["Distortion"].default_value = 3.5
+    rings.inputs["Detail Scale"].default_value = 2.5
+    rings.inputs["Detail"].default_value = 3.0
+    nt.links.new(tc.outputs["Object"], rings.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (0.2, 0.165, 0.12, 1)      # (faint: grey weathered wood, not a target)
+    ramp.color_ramp.elements[1].color = (0.29, 0.245, 0.185, 1)
+    nt.links.new(rings.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf(cut).inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.25
+    bump.inputs["Distance"].default_value = 0.004
+    nt.links.new(rings.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf(cut).inputs["Normal"])
+    cap_v, cap_f, rows = [(0.0, 0.0, H)], [], 10
+    for k in range(1, rows + 1):
+        for i in range(SEG):
+            a = 2 * math.pi * i / SEG
+            r = radius(a, 1.0) * k / rows
+            crack = -0.012 * max(0.0, math.cos(3 * a + 1.0)) ** 8 * (k / rows)       # three cracks from the heart outwards
+            cap_v.append((r * math.cos(a), r * math.sin(a), H + tilt[0] * r * math.cos(a) + tilt[1] * r * math.sin(a) + crack + 0.002 * noise.noise(Vector((r * 30, a * 3, 0)))))
+    for i in range(SEG):
+        cap_f.append((0, 1 + i, 1 + (i + 1) % SEG))
+    for k in range(1, rows):
+        for i in range(SEG):
+            i2 = (i + 1) % SEG
+            cap_f.append((1 + (k - 1) * SEG + i, 1 + k * SEG + i, 1 + k * SEG + i2, 1 + (k - 1) * SEG + i2))
+    top = L.mesh_object("StumpTop", cap_v, cap_f)       # (its own origin at the heart, where the rings begin)
+    top.location = at
+    assign(top, cut)
+
+    # The shoot: one slender green stem from where the bark meets the cut, and a lesser one
+    # beside it, with leaves in pairs as an olive bears them.
+    stem_mat = principled("ShootStem", (0.2, 0.3, 0.1), roughness=0.5)
+    leaf_mat = principled("ShootLeaf", (0.2, 0.42, 0.1), roughness=0.42, sheen=0.3)
+    if "Subsurface Weight" in bsdf(leaf_mat).inputs:        # light comes a little through a young leaf
+        bsdf(leaf_mat).inputs["Subsurface Weight"].default_value = 0.35
+        bsdf(leaf_mat).inputs["Subsurface Radius"].default_value = (0.02, 0.04, 0.01)
+    tip = None
+    for a0, tall, lean, pairs in ((2.62, 0.4, 0.035, 12), (2.3, 0.17, 0.03, 5)):
+        r0 = radius(a0, 0.86) - 0.012                       # out of the bark just under the cut, as such shoots come
+        base = Vector((r0 * math.cos(a0), r0 * math.sin(a0), H * 0.86 - 0.1))
+        N = 24
+        pts = []
+        for k in range(N + 1):
+            u = k / N
+            sway = lean * (u ** 1.6) + 0.05 * math.sin(min(1.0, u * 2.4) * math.pi / 2)      # out, then up
+            pts.append(base + Vector((math.cos(a0) * sway + 0.012 * math.sin(u * 5), math.sin(a0) * sway + 0.012 * math.cos(u * 4), (tall + 0.1) * u)))
+        stem = L.mesh_object("Shoot", [tuple(p) for p in pts], [], edges=[(k, k + 1) for k in range(N)])
+        stem.modifiers.new("Skin", "SKIN")
+        for k in range(N + 1):                              # a young stem: a few millimetres at the foot, a thread at the tip
+            r = (0.0042 - 0.003 * (k / N)) * (tall / 0.4) ** 0.5
+            stem.data.skin_vertices[0].data[k].radius = (r, r)
+        stem.data.skin_vertices[0].data[0].use_root = True
+        sub = stem.modifiers.new("Subsurf", "SUBSURF")
+        sub.levels = sub.render_levels = 2
+        stem.location = at
+        assign(stem, stem_mat)
+        if tip is None:
+            tip = (x0 + pts[-1].x, y0 + pts[-1].y, z0 + pts[-1].z)
+        lv, lf = [], []
+
+        def leaf(p, out, size):
+            """One leaf: narrow, pointed, folded a little along its midrib and arching over."""
+            side = Vector((-out.y, out.x, 0.0)).normalized()
+            up = out.cross(side).normalized()
+            if up.z < 0:
+                up = -up
+            b0 = len(lv)
+            cuts = ((0.0, 0.12), (0.12, 0.5), (0.3, 0.95), (0.5, 1.0), (0.72, 0.78), (0.9, 0.4), (1.0, 0.0))
+            for f, w in cuts:
+                mid = p + out * size * f - up * size * 0.22 * f * f              # arching over under its own weight
+                half = side * size * 0.13 * w
+                lv.extend([mid - half + up * size * 0.035 * w, mid, mid + half + up * size * 0.035 * w])
+            for q in range(len(cuts) - 1):
+                for e in (0, 1):
+                    lf.append((b0 + q * 3 + e, b0 + q * 3 + e + 1, b0 + q * 3 + e + 4, b0 + q * 3 + e + 3))
+
+        for n in range(pairs + 1):
+            u = 0.2 + 0.8 * n / pairs
+            k = min(N - 1, int(u * N))
+            p = pts[k] + (pts[k + 1] - pts[k]) * (u * N - k)
+            size = (0.088 - 0.04 * u) * (tall / 0.4) ** 0.5 * rng.uniform(0.85, 1.15)
+            turn = a0 + n * 1.571 + rng.uniform(-0.35, 0.35)      # each pair at right angles to the last
+            if n == pairs:                                        # at the tip, two small leaves still closed together
+                for da in (0.0, math.pi):
+                    leaf(p, Vector((0.25 * math.cos(turn + da), 0.25 * math.sin(turn + da), 1.0)).normalized(), size * 0.9)
+                continue
+            for da in (0.0, math.pi):
+                leaf(p, Vector((math.cos(turn + da), math.sin(turn + da), rng.uniform(0.45, 0.95))).normalized(), size)
+        leaves = L.mesh_object("ShootLeaves", [tuple(v) for v in lv], lf)
+        leaves.location = at
+        sub = leaves.modifiers.new("Subsurf", "SUBSURF")
+        sub.levels = sub.render_levels = 1
+        assign(leaves, leaf_mat)
+    return tip
+
+
 def wilderness(c):
     """Open country far from the village: its own rolling ground with stones and dry grass, an
     old olive or two, and the things set out in it for the days before Bethlehem (a tent of the
@@ -926,7 +1063,7 @@ def wilderness(c):
     for _ in range(260):
         a, r = rng.uniform(0, 6.283), 1.5 + 30.0 * rng.random() ** 0.8
         x, y = r * math.cos(a), r * math.sin(a)
-        if (abs(x) < 3.6 and -3.0 < y - 4.0 < 2.2) or math.hypot(x + 9.6, y + 4.2) < 2.6:   # none inside the tent, nor where the serpent goes
+        if (abs(x) < 3.6 and -3.0 < y - 4.0 < 2.2) or math.hypot(x + 9.6, y + 4.2) < 2.6 or math.hypot(x - 11.0, y + 8.0) < 0.9:   # none inside the tent, nor where the serpent goes
             continue
         L.instance(tuft, (WILD.x + x, WILD.y + y, WILD.z + wild_height(x, y) + 0.02), rng.uniform(0, 6.28), rng.uniform(0.5, 1.4))
     for x, y, size in ((-16.0, 19.0, 1.3), (19.0, 26.0, 1.0)):
@@ -953,6 +1090,11 @@ def wilderness(c):
             lambda x, y: WILD.z + wild_height(x - WILD.x, y - WILD.y) + 0.03 + 0.035 * noise.noise(Vector((x - WILD.x, y - WILD.y, 0.0)) * 1.1)
             + 0.015 * noise.noise(Vector((x - WILD.x, y - WILD.y, 0.0)) * 3.7) + 0.006 * noise.noise(Vector((x - WILD.x, y - WILD.y, 0.0)) * 13.0))
     made["thorns"] = L.new_objects(before)
+
+    before = set(bpy.data.objects)
+    px, py = 11.0, -8.0
+    made["shoot_tip"] = stump(L, mats, (WILD.x + px, WILD.y + py, WILD.z + wild_height(px, py) + 0.03))
+    made["stump"] = L.new_objects(before)
     return made
 
 
@@ -975,7 +1117,7 @@ def shoot(c):
     everyone = dict(cast)
     everyone.update(extra)
     everyone["Donkey"] = donkey
-    props = {"notice": st["notice"], "scroll": rm["scroll"], "census": rm["census"], "tent": wild["tent"], "thorns": wild["thorns"]}
+    props = {"notice": st["notice"], "scroll": rm["scroll"], "census": rm["census"], "tent": wild["tent"], "thorns": wild["thorns"], "stump": wild["stump"]}
     hidden_first = list(c["actors"]) + list(extra.values()) + [donkey]
     temp = []
 
@@ -1214,6 +1356,21 @@ def shoot(c):
         return dict(cam=(wild_at(-9.0, -7.0, 0.3), wild_at(-11.6, 3.0, 0.8), 30), who=[], props=["thorns"], wild=True, exposure=0.95,
                     sky=dict(dawn=True, bright=True, rise=0.2), hide_family=True)
 
+    def child_foretold():   # Isaiah 9:6: the scroll's last column, "for a child is born to us", read close by lamplight
+        l = light("point", "Read", (ROOM.x - 0.7, ROOM.y + 0.5, ROOM.z + 1.5), 7, (1.0, 0.7, 0.42), radius=0.4)
+        return dict(cam=((ROOM.x - 0.4, ROOM.y + 0.83, ROOM.z + 0.8), (ROOM.x - 0.25, ROOM.y + 1.15, ROOM.z + 0.54), 58), who=[], props=["scroll"], exposure=0.6, room=True,
+                    stir=lambda: setattr(l.data, "energy", 11))
+
+    def jesse():      # Isaiah 11:1: a shoot from the stump of Jesse
+        import __main__ as L
+        temp.append(L.sun("DawnSun", (-0.92, 0.32, -0.22), 2.2, (1.0, 0.62, 0.36), angle=2.0))     # low, from the left and behind: through the leaves
+        tip = wild["shoot_tip"]
+        aim = Vector((tip[0] + 0.12, tip[1] - 0.1, tip[2] - 0.17))
+        pos = Vector(wild_at(9.9, -6.9, 0.0)[:2] + (tip[2] - 0.3,))
+        plan = dict(cam=(tuple(pos), tuple(aim), 40), who=[], props=["stump"], wild=True, exposure=0.7,
+                    sky=dict(dawn=True, bright=True, rise=0.22), hide_family=True, focus=((Vector(tip) - Vector((0, 0, 0.2)) - pos).length, 4.0))
+        return plan
+
     def abram():      # Genesis 12:1-3: a tent in open country, and a sky of stars past counting
         g = wild_at(-3.5, -2.0)
         e = put("Elder", g[0], g[1], to(g[0], g[1], WILD.x - 40.0, WILD.y + 200.0), z=g[2] + 0.03)
@@ -1230,8 +1387,8 @@ def shoot(c):
             abram,    # 2  Genesis 12:1-3   Abram's tent under the stars
             day2,     # 3  Isaiah 7:14      the scroll of Isaiah by lamplight
             day1,     # 4  Isaiah 9:2       the Star over the dark land
-            None,     # 5  Isaiah 9:6-7     Unto us a child is born
-            None,     # 6  Isaiah 11:1-5    A branch from the line of Jesse
+            child_foretold,  # 5  Isaiah 9:6-7  the scroll's last column, close
+            jesse,    # 6  Isaiah 11:1-5    the stump and its shoot
             day3,     # 7  Micah 5:2-5      little Bethlehem
             None,     # 8  Isaiah 40:3-5    Prepare the way of the Lord
             None,     # 9  Luke 1:5-17      The promise of John the Baptist
@@ -1280,6 +1437,10 @@ def shoot(c):
         for o in family:
             show(o, True)
         plan = days[day]()
+        babe = bpy.data.objects.get("Swaddling")            # the child is in the manger, except before he is born:
+        for o in (babe.parent.children if babe and babe.parent else []):       # he and his bands, not the trough or its straw
+            if not o.name.startswith(("Footing", "Trough", "StrawBed")):
+                o.hide_render = bool(plan.get("empty_manger"))
         if plan.get("room"):                               # indoors only the borrowed one is seen
             for o in family:
                 show(o, o in plan["who"])
@@ -1316,6 +1477,9 @@ def shoot(c):
             pos, target, lens = head + Vector((math.sin(yaw), -math.cos(yaw), 0.0)) * 1.3 + Vector((0.3, 0, 0)), head, 60
         cam = camera(tuple(pos), tuple(target), lens=lens)
         temp.append(cam)
+        if plan.get("focus"):                              # a close look: sharp at this distance, soft beyond (distance, f-stop)
+            cam.data.dof.use_dof = True
+            cam.data.dof.focus_distance, cam.data.dof.aperture_fstop = plan["focus"]
         s.view_settings.exposure = base_exposure + plan.get("exposure", 0.0)
         bpy.context.view_layer.update()
 

@@ -398,15 +398,16 @@ def scroll_text():
     the letters hanging from lines scored across as a scribe ruled them."""
     import random
     from PIL import ImageFont
-    font_path = next((p for p in ("/System/Library/Fonts/SFHebrew.ttf", "/System/Library/Fonts/Supplemental/Raanana.ttc",
+    # (New Peninim's square letters, thick across and thin down, are the nearest here to a scribe's hand.)
+    font_path = next((p for p in ("/System/Library/Fonts/Supplemental/NewPeninimMT.ttc", "/System/Library/Fonts/SFHebrew.ttf", "/System/Library/Fonts/Supplemental/Raanana.ttc",
                                   "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf") if os.path.exists(p)), None)
     W, H = 2400, 1300
     im = Image.new("RGB", (W, H), (255, 255, 255))
     d = ImageDraw.Draw(im)
     rng = random.Random(7)
-    size = 62
-    font = ImageFont.truetype(font_path, size) if font_path else ImageFont.load_default()
-    margin, gap, top, pitch = 150, 110, 130, 84
+    size = 72
+    font = ImageFont.truetype(font_path, size, index=3 if font_path.endswith("NewPeninimMT.ttc") else 0) if font_path else ImageFont.load_default()   # (its bold: a reed pen's weight)
+    margin, gap, top, pitch = 150, 110, 115, 97
     col_w = (W - 2 * margin - 2 * gap) // 3
     ink = (38, 26, 16)
     for c, text in enumerate(SCROLL_COLUMNS):
