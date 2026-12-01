@@ -184,89 +184,429 @@ STREET = Vector((-22.0, 22.0))               # a corner of the village, built cl
 ROOM = Vector((80.0, -80.0, 40.0))           # a room with no world outside it, for the indoor ones
 
 
+def build_texture(name, command):
+    """A picture art/post.py draws for a prop (Blender's Python has no Pillow)."""
+    import subprocess
+    path = os.path.join(figures.ART_DIR, "build", name)
+    post = os.path.join(figures.ART_DIR, "post.py")
+    if not os.path.exists(path) or os.path.getmtime(path) < os.path.getmtime(post):
+        subprocess.run(["python3", post, command], check=True)
+    return bpy.data.images.load(path, check_existing=True)
+
+
+def cut(wall, size, loc):
+    """Cut an opening (a doorway, a window, a niche) out of a solid wall."""
+    cutter = cube("Cut", size, loc)
+    mod = wall.modifiers.new("Cut", "BOOLEAN")
+    mod.operation = "DIFFERENCE"
+    mod.object = cutter
+    bpy.context.view_layer.objects.active = wall
+    bpy.ops.object.modifier_apply(modifier="Cut")
+    bpy.data.objects.remove(cutter, do_unlink=True)
+
+
+def inn(c, rng):
+    """The inn, built to be stood beside: thick plastered walls with the doorway and the small
+    high windows cut deep into them, a door of boards on its pivot, a timber lintel and a stone
+    sill, a lamp burning in a niche by the door, a bench and water jars, and Caesar's decree
+    nailed up. Built about the origin facing -Y, the ground at z = 0.2. Returns its parts, the
+    door's x, the decree and the light of the niche lamp."""
+    mats, sphere = c["mats"], c["sphere"]
+    before = set(bpy.data.objects)
+    w, d, h, g = 9.0, 6.0, 3.8, 0.2
+    front = -d / 2
+    door_x = 0.9
+    wall = cube("InnWalls", (w, d, h), (0, 0, h / 2))
+    cut(wall, (1.0, 1.1, 1.95), (door_x, front, g + 0.975))
+    for wx in (-2.6, 3.1):
+        cut(wall, (0.36, 1.3, 0.5), (wx, front, g + 2.55))
+    nx, nz = door_x + 0.95, g + 1.45
+    cut(wall, (0.3, 0.44, 0.3), (nx, front, nz + 0.15))
+    for poly in wall.data.polygons:
+        poly.use_smooth = False
+    assign(wall, mats["plaster"])
+    for sx, sy, lx, ly in ((0, -1, w, 0.28), (0, 1, w, 0.28), (-1, 0, 0.28, d), (1, 0, 0.28, d)):
+        assign(cube("Parapet", (lx, ly, 0.42), (sx * (w / 2 - 0.14), sy * (d / 2 - 0.14), h + 0.2), bevel=0.06), mats["plaster"])
+    # Inside each window, far back, a room where a lamp is burning: a dim warm wall, and bars across.
+    glow = principled("InnRoomGlow", (0.5, 0.3, 0.14), emission=(1.0, 0.5, 0.18), emission_strength=0.9)
+    timber = wood("InnTimber", dark=(0.035, 0.022, 0.012), light=(0.2, 0.125, 0.065), vary=0.25, relief=1.0)
+    upright = wood("InnBoard", dark=(0.035, 0.022, 0.012), light=(0.21, 0.135, 0.075), along="Z", vary=0.3, relief=1.0)
+    for wx in (-2.6, 3.1):
+        assign(cube("InnRoom", (0.34, 0.02, 0.48), (wx, front + 0.6, g + 2.55)), glow)
+        for bx in (-0.08, 0.08):
+            assign(cylinder("InnBar", 0.014, 0.5, (wx + bx, front + 0.12, g + 2.55), verts=8), timber)
+    # The doorway: a timber lintel, a worn stone sill, and the door itself set back in the wall.
+    assign(cube("InnLintel", (1.5, 0.3, 0.2), (door_x, front - 0.01, g + 2.05), bevel=0.02), timber)
+    assign(cube("InnSill", (1.3, 0.5, 0.1), (door_x, front - 0.12, g + 0.03), bevel=0.03), mats["limestone"])
+    iron = principled("InnIron", (0.03, 0.027, 0.025), metallic=0.85, roughness=0.6)
+    x0 = door_x - 0.5
+    widths = [rng.uniform(0.2, 0.3) for _ in range(4)]
+    k = 1.0 / sum(widths)
+    for wd in (v * k for v in widths):
+        assign(cube("InnDoorBoard", (wd - 0.006, 0.04, 1.9), (x0 + wd / 2, front + 0.3, g + 0.96 + rng.uniform(-0.01, 0.01)), bevel=0.005), upright)
+        x0 += wd
+    for bz in (g + 0.35, g + 1.6):
+        assign(cube("InnDoorBatten", (0.94, 0.025, 0.1), (door_x, front + 0.268, bz), bevel=0.005), timber)
+        for i in range(6):
+            nail = sphere("InnNail", 0.014, (door_x - 0.4 + i * 0.16 + rng.uniform(-0.01, 0.01), front + 0.254, bz + (0.02 if i % 2 else -0.02)), scale=(1, 0.45, 1), segments=10)
+            assign(nail, iron)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.05, minor_radius=0.007, location=(door_x + 0.3, front + 0.262, g + 1.02), major_segments=28, minor_segments=8)
+    ring = smooth(bpy.context.object)
+    ring.rotation_euler = (deg(84), 0, 0)
+    assign(ring, iron)
+    # The lamp in its niche, and the light it gives the doorway.
+    lamp(mats, sphere, (nx - 0.02, front + 0.08, nz), deg(-90), 0.6)
+    glow_light = point_light("InnLamp", (nx, front - 0.45, nz + 0.25), 150, (1.0, 0.56, 0.22), radius=0.06)
+    # A bench of stone against the wall, and the house's water jars.
+    assign(cube("InnBench", (1.5, 0.42, 0.1), (-3.2, front - 0.25, g + 0.42), bevel=0.02), mats["limestone"])
+    for bx in (-3.75, -2.65):
+        assign(cube("InnBenchFoot", (0.3, 0.36, 0.38), (bx, front - 0.25, g + 0.19), bevel=0.03), mats["limestone"])
+    for jx, r in ((3.2, 0.26), (3.75, 0.19)):
+        assign(sphere("InnJar", r, (jx, front - 0.3 - r * 0.2, g + r * 1.25), scale=(1.0, 1.0, 1.3), segments=28), mats["clay"])
+        assign(cylinder("InnJarNeck", r * 0.42, r * 0.5, (jx, front - 0.3 - r * 0.2, g + r * 2.62), verts=24, bevel=0.012), mats["clay"])
+    parts = [o for o in bpy.data.objects if o not in before]
+
+    # Caesar's decree, in the Greek of the eastern provinces, nailed to the wall by the door.
+    before = set(bpy.data.objects)
+    sheet = principled("Decree", (0.6, 0.5, 0.32), roughness=0.8)
+    nt = sheet.node_tree
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = build_texture("decree-text.png", "decree")
+    tex.extension = "EXTEND"
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mapping = nt.nodes.new("ShaderNodeMapping")             # the sheet's own width and height, 0..1
+    mapping.inputs["Location"].default_value = (0.5, 0.5, 0.5)
+    mapping.inputs["Scale"].default_value = (1 / 0.5, 1.0, 1 / 0.68)
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    comb = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
+    nt.links.new(mapping.outputs[0], sep.inputs[0])
+    nt.links.new(sep.outputs["X"], comb.inputs["X"])
+    nt.links.new(sep.outputs["Z"], comb.inputs["Y"])
+    nt.links.new(comb.outputs[0], tex.inputs["Vector"])
+    nt.links.new(tex.outputs["Color"], bsdf(sheet).inputs["Base Color"])
+    add_bump(sheet, scale=40.0, strength=0.25, detail=5.0)
+    px, pz = door_x - 1.2, g + 1.5
+    bpy.ops.mesh.primitive_cube_add(size=1)
+    page = bpy.context.object
+    page.name = "Notice"
+    page.scale = (0.5, 0.006, 0.68)                          # (scale kept on the object: its own coordinates place the writing)
+    page.location = (px, front - 0.008, pz)
+    page.rotation_euler = (0, deg(-1.5), 0)
+    assign(page, sheet)
+    for sx, sz in ((-1, 1), (1, 1), (-1, -1), (1, -1)):
+        assign(sphere("NoticeNail", 0.011, (px + sx * 0.22, front - 0.014, pz + sz * 0.31), scale=(1, 0.5, 1), segments=10), iron)
+    notice = [o for o in bpy.data.objects if o not in before]
+    return parts + notice, door_x, notice, glow_light
+
+
 def street(c, ground):
-    """An inn with a lamp over its door and two neighbours: a lane of the village close enough
-    to stand people in. Returns the things a scene can use."""
-    house, group, sphere = c["house"], c["group"], c["sphere"]
+    """The inn and its neighbours: a lane of the village close enough to stand people in.
+    Returns the things a scene can use."""
+    house, group = c["house"], c["group"]
     mats = c["mats"]
     rng = random.Random(21)
     gz = ground(*STREET)
-    parts = house(mats, rng, 9.0, 6.0, 3.8)
-    door = next(o for o in parts if o.name.startswith("Door"))
-    xs = [v.co.x for v in door.data.vertices]
-    door_x = (min(xs) + max(xs)) / 2
-    inn = group(parts, (STREET.x, STREET.y, gz - 0.2))
-    made = [inn]
+    parts, door_x, notice, lamp_light = inn(c, rng)
+    made = [group(parts, (STREET.x, STREET.y, gz - 0.2))]
     for dx, dy, yaw, size in ((-10.6, 3.2, 8, (6.5, 5.5, 3.4)), (10.2, 4.0, -6, (7.0, 6.0, 4.2)), (-3.0, 15.0, 4, (8.0, 6.0, 3.6)), (9.0, 17.0, -10, (5.5, 4.5, 5.6))):
         x, y = STREET.x + dx, STREET.y + dy
         made.append(group(house(mats, rng, *size), (x, y, ground(x, y) - 0.25), yaw=yaw))
     front = STREET.y - 3.0                                 # the plane of the inn's front wall
-    lamp = point_light("InnLamp", (STREET.x + door_x + 0.9, front - 0.5, gz + 2.2), 420, (1.0, 0.56, 0.22), radius=0.08)
-    flame = sphere("InnFlame", 0.035, (STREET.x + door_x + 0.9, front - 0.22, gz + 2.2), scale=(0.8, 0.8, 1.8), segments=10)
-    assign(flame, mats["flame"])
+    return {"made": made, "door": Vector((STREET.x + door_x, front, gz)), "notice": notice, "lamp": lamp_light}
+
+
+def scroll_texture():
+    """The writing on the scroll."""
+    return build_texture("scroll-text.png", "scroll")
+
+
+def scroll(at, length=0.46, width=0.25, yaw=0.0):
+    """A scroll of the prophet lying open: one long skin, rolled up tight at either end, the
+    open stretch between lying on the table with a little spring left in it. Written on the
+    inner side in columns, right to left."""
+    import bmesh
+    r_in, r_out, turns, seg = 0.007, 0.021, 3.25, 22
+    prof = []                                               # (x, z, u): u runs 0..1 over the open part
+    n = int(turns * seg)
+    for i in range(n + 1):                                  # left roll, from its heart outwards
+        t = i / n
+        a = math.radians(-90) - (1 - t) * turns * 2 * math.pi
+        r = r_in + (r_out - r_in) * t
+        prof.append((-length / 2 + r * math.cos(a), r_out + r * math.sin(a) + 0.0006, -0.02))
+    flat = 40
+    for i in range(1, flat):
+        t = i / flat
+        lift = 0.0045 * math.sin(t * math.pi) ** 0.6 * (0.6 + 0.4 * math.sin(t * 7.0)) * 0.5 + 0.0006
+        prof.append((-length / 2 + length * t, lift, t))
+    for i in range(n + 1):                                  # right roll, winding in
+        t = i / n
+        a = math.radians(-90) + t * turns * 2 * math.pi
+        r = r_out + (r_in - r_out) * t
+        prof.append((length / 2 + r * math.cos(a), r_out + r * math.sin(a) + 0.0006, 1.02))
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    rows = []
+    rng = random.Random(8)
+    for k, (px, pz, u) in enumerate(prof):
+        ragged = 0.0015 * math.sin(k * 0.9) + rng.uniform(-0.0006, 0.0006)        # edges worn, not ruled
+        rows.append((bm.verts.new((px, -width / 2 + ragged, pz)), bm.verts.new((px, width / 2 - ragged * 0.7, pz)), u))
+    for (a0, a1, u0), (b0, b1, u1) in zip(rows, rows[1:]):
+        f = bm.faces.new((a0, b0, b1, a1))
+        for loop, (uu, vv) in zip(f.loops, ((u0, 0.0), (u1, 0.0), (u1, 1.0), (u0, 1.0))):
+            loop[uv].uv = (uu, vv)
+        f.smooth = True
+    me = bpy.data.meshes.new("Scroll")
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("Scroll", me)
+    bpy.context.collection.objects.link(o)
+    solid = o.modifiers.new("Skin", "SOLIDIFY")
+    solid.thickness = 0.0007
+    o.location = at
+    o.rotation_euler = (0, 0, yaw)
+
+    m = principled("ScrollSkin", (0.62, 0.5, 0.31), roughness=0.78, specular=0.2)
+    nt = m.node_tree
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = scroll_texture()
+    tex.extension = "EXTEND"
+    uvn = nt.nodes.new("ShaderNodeUVMap")
+    nt.links.new(uvn.outputs["UV"], tex.inputs["Vector"])
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    stain = nt.nodes.new("ShaderNodeTexNoise")              # the skin itself: blotched, darker in places
+    stain.inputs["Scale"].default_value = 26.0
+    stain.inputs["Detail"].default_value = 7.0
+    nt.links.new(tc.outputs["Object"], stain.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.3
+    ramp.color_ramp.elements[0].color = (0.56, 0.42, 0.25, 1)
+    ramp.color_ramp.elements[1].position = 0.75
+    ramp.color_ramp.elements[1].color = (1.0, 0.97, 0.9, 1)
+    nt.links.new(stain.outputs["Fac"], ramp.inputs["Fac"])
+    mul = nt.nodes.new("ShaderNodeMixRGB")
+    mul.blend_type = "MULTIPLY"
+    mul.inputs["Fac"].default_value = 1.0
+    nt.links.new(tex.outputs["Color"], mul.inputs["Color1"])
+    nt.links.new(ramp.outputs["Color"], mul.inputs["Color2"])
+    nt.links.new(mul.outputs["Color"], bsdf(m).inputs["Base Color"])
+    add_bump(m, scale=90.0, strength=0.12, detail=4.0)
+    o.data.materials.append(m)
+    return o
+
+
+def lamp(mats, sphere, at, yaw, energy):
+    """A lamp of the time of Herod: a small round body thrown on the wheel, a wide filling
+    hole with a raised rim, and a short spout pared flat with a knife, the wick burning at
+    its end. `yaw` turns the spout. Returns the light it gives."""
+    x, y, z = at
+    clay = bpy.data.materials.get("LampClay")
+    if clay is None:
+        # (Its own flame would bleach it white from so near, so the lamp is left out of that
+        # light and given the faint glow a clay lamp has beside its flame.)
+        clay = principled("LampClay", (0.34, 0.19, 0.1), roughness=0.85, specular=0.15, emission=(1.0, 0.42, 0.14), emission_strength=0.05)
+        add_bump(clay, scale=120.0, strength=0.2, detail=4.0)
+    soot = bpy.data.materials.get("LampSoot") or principled("LampSoot", (0.015, 0.012, 0.01), roughness=0.9)
+    fire = bpy.data.materials.get("LampFire") or principled("LampFire", (1.0, 0.6, 0.2), emission=(1.0, 0.5, 0.13), emission_strength=5.0)
+    ux, uy = math.cos(yaw), math.sin(yaw)
+    parts = []
+    parts.append(sphere("LampBody", 0.043, (x, y, z + 0.019), scale=(1.0, 1.0, 0.46), segments=28))
+    assign(parts[-1], clay)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.017, minor_radius=0.0045, location=(x, y, z + 0.037), major_segments=28, minor_segments=10)
+    parts.append(smooth(bpy.context.object))
+    assign(parts[-1], clay)
+    parts.append(cylinder("LampHole", 0.0135, 0.004, (x, y, z + 0.0375), verts=20))
+    assign(parts[-1], soot)
+    spout = sphere("LampSpout", 0.02, (x + ux * 0.05, y + uy * 0.05, z + 0.017), scale=(1.55, 0.9, 0.55), segments=18)
+    spout.rotation_euler = (0, deg(-9), yaw)
+    assign(spout, clay)
+    parts.append(spout)
+    tip = (x + ux * 0.073, y + uy * 0.073, z + 0.026)
+    parts.append(cylinder("LampWick", 0.0045, 0.004, tip, verts=12))
+    assign(parts[-1], soot)
+    flame = sphere("LampFlame", 0.0075, (tip[0], tip[1], tip[2] + 0.015), scale=(1.0, 1.0, 2.2), segments=16)
+    top_z = max(v.co.z for v in flame.data.vertices)
+    for v in flame.data.vertices:                           # drawn up to a point, as a flame is
+        if v.co.z > 0:
+            k = (1 - v.co.z / top_z) ** 0.75
+            v.co.x *= k
+            v.co.y *= k
+            v.co.z *= 1.35
+    assign(flame, fire)
     flame.visible_shadow = False
-    bracket = cube("InnBracket", (0.06, 0.26, 0.05), (STREET.x + door_x + 0.9, front - 0.12, gz + 2.12))
-    assign(bracket, mats["timber"])
-    # The decree: a sheet of parchment fixed to the wall beside the door.
-    parchment = principled("Parchment", (0.62, 0.5, 0.3), roughness=0.8)
-    notice = cube("Notice", (0.5, 0.02, 0.68), (STREET.x + door_x - 1.25, front - 0.03, gz + 1.5))
-    assign(notice, parchment)
-    for i in range(9):
-        line = cube("NoticeLine", (0.36 - 0.05 * (i % 3), 0.012, 0.012), (STREET.x + door_x - 1.25 - 0.02 * (i % 2), front - 0.045, gz + 1.76 - i * 0.06))
-        assign(line, mats["dark"])
-    return {"made": made + [lamp, flame, bracket], "door": Vector((STREET.x + door_x, front, gz)), "notice": [notice] + [o for o in bpy.data.objects if o.name.startswith("NoticeLine")],
-            "lamp": lamp}
+    parts.append(flame)
+    glow = point_light("LampLight", (tip[0], tip[1], tip[2] + 0.03), energy, (1.0, 0.56, 0.2), radius=0.012)
+    own = bpy.data.collections.new("LampItself")
+    for o in parts:
+        own.objects.link(o)
+    glow.light_linking.receiver_collection = own
+    for child in own.collection_objects:
+        child.light_linking.link_state = "EXCLUDE"
+    for o in parts:
+        o.visible_shadow = o is not flame and o.name.startswith("LampBody")
+    return glow
 
 
 def room(c):
-    """Four plastered walls, a floor of beaten earth, a low table and a lamp: indoors, at night."""
-    oil_lamp = c["oil_lamp"]
+    """A room of a village house at night: plastered walls with a niche, a floor of beaten
+    earth with a rush mat, store jars, a low table of sawn boards and a lamp on it."""
+    oil_lamp, sphere = c["oil_lamp"], c["sphere"]
     mats = c["mats"]
     before = set(bpy.data.objects)
     x, y, z = ROOM
     assign(cube("RoomFloor", (9, 9, 0.2), (x, y, z - 0.1)), mats["earth"])
     assign(cube("RoomCeiling", (9, 9, 0.2), (x, y, z + 3.3)), mats["timber"])
-    assign(cube("RoomBack", (9, 0.3, 3.4), (x, y + 2.6, z + 1.7), bevel=0.02), mats["plaster"])
+    # The back wall is built round a niche (a shelf cut into its thickness, as such houses have).
+    nx, nz, nw, nh = x + 1.25, z + 1.32, 0.56, 0.5
+    back = cube("RoomBack", (9, 0.6, 3.4), (x, y + 2.77, z + 1.7))             # one wall, the niche cut out of it
+    cutter = cube("NicheCut", (nw, 0.52, nh), (nx, y + 2.6, nz + nh / 2), bevel=0.03)
+    cut = back.modifiers.new("Niche", "BOOLEAN")
+    cut.operation = "DIFFERENCE"
+    cut.object = cutter
+    bpy.context.view_layer.objects.active = back
+    bpy.ops.object.modifier_apply(modifier="Niche")
+    bpy.data.objects.remove(cutter, do_unlink=True)
+    for poly in back.data.polygons:
+        poly.use_smooth = False
+    assign(back, mats["plaster"])
+    jar = sphere("NicheJar", 0.11, (nx - 0.08, y + 2.6, nz + 0.13), scale=(1.0, 1.0, 1.25), segments=24)
+    assign(jar, mats["clay"])
+    assign(cylinder("NicheJarNeck", 0.05, 0.07, (nx - 0.08, y + 2.6, nz + 0.28), verts=20, bevel=0.01), mats["clay"])
+    bowl = sphere("NicheBowl", 0.075, (nx + 0.14, y + 2.58, nz + 0.03), scale=(1.0, 1.0, 0.45), segments=20)
+    assign(bowl, mats["clay"])
     assign(cube("RoomLeft", (0.3, 9, 3.4), (x - 3.4, y, z + 1.7), bevel=0.02), mats["plaster"])
     assign(cube("RoomRight", (0.3, 9, 3.4), (x + 3.4, y, z + 1.7), bevel=0.02), mats["plaster"])
     assign(cube("RoomFront", (9, 0.3, 3.4), (x, y - 4.4, z + 1.7)), mats["plaster"])
     for bx in (-1.0, 0.2, 1.4, 2.6):                        # roof beams
         assign(cube("Beam", (0.16, 9, 0.18), (x + bx - 0.8, y, z + 3.12), bevel=0.02), mats["timber"])
+    # A rush mat on the floor, and two store jars standing in the corner.
+    rush = varied_rush()
+    mat_ = cube("RushMat", (1.7, 1.2, 0.016), (x + 1.05, y + 0.05, z + 0.008), bevel=0.004)
+    assign(mat_, rush)
+    for jx, jy, r in ((-2.5, 2.05, 0.3), (-1.85, 2.2, 0.22)):
+        body = sphere("StoreJar", r, (x + jx, y + jy, z + r * 1.25), scale=(1.0, 1.0, 1.3), segments=28)
+        assign(body, mats["clay"])
+        assign(cylinder("StoreJarNeck", r * 0.42, r * 0.5, (x + jx, y + jy, z + r * 2.62), verts=24, bevel=0.012), mats["clay"])
     shell = [o for o in bpy.data.objects if o not in before]
 
+    # The table: three sawn boards on a pegged frame. Its top is at z + 0.535.
     before = set(bpy.data.objects)
-    assign(cube("Table", (1.3, 0.7, 0.07), (x, y + 1.2, z + 0.5), bevel=0.015), mats["timber"])
+    board = wood("TableBoard", dark=(0.065, 0.038, 0.02), light=(0.24, 0.145, 0.075), vary=0.2)
+    frame = wood("TableFrame", dark=(0.06, 0.032, 0.015), light=(0.2, 0.11, 0.05))
+    rng = random.Random(3)
+    top = z + 0.535
+    for i, w in enumerate((0.235, 0.25, 0.215)):
+        by = y + 1.2 - 0.35 + sum((0.235, 0.25, 0.215)[:i]) + w / 2
+        b = cube("TableBoard", (1.3 + rng.uniform(-0.02, 0.02), w - 0.004, 0.045), (x + rng.uniform(-0.008, 0.008), by, top - 0.0225), bevel=0.006)
+        assign(b, board)
     for sx in (-0.55, 0.55):
-        for sy in (-0.26, 0.26):
-            assign(cube("TableLeg", (0.07, 0.07, 0.5), (x + sx, y + 1.2 + sy, z + 0.25)), mats["timber"])
-    oil_lamp(mats, (x + 0.42, y + 1.25, z + 0.535), 26)
+        assign(cube("TableBatten", (0.07, 0.62, 0.035), (x + sx * 0.8, y + 1.2, top - 0.062), bevel=0.004), frame)
+        for sy in (-0.27, 0.27):
+            assign(cube("TableLeg", (0.075, 0.075, 0.49), (x + sx, y + 1.2 + sy, z + 0.245), bevel=0.008), frame)
+    for sy in (-0.27, 0.27):
+        assign(cube("TableRail", (1.1, 0.03, 0.06), (x, y + 1.2 + sy, z + 0.2), bevel=0.004), frame)
+    lamp(mats, sphere, (x + 0.42, y + 1.27, top), deg(200), 26)
     table = [o for o in bpy.data.objects if o not in before]
 
-    # A scroll lying part unrolled, and beside it what the census wants: a tablet and coins.
+    # The scroll of the prophet, lying open.
     before = set(bpy.data.objects)
-    parchment = principled("ScrollParchment", (0.66, 0.55, 0.36), roughness=0.75)
-    for sx in (-0.33, 0.07):
-        roll = cylinder("ScrollRoll", 0.028, 0.34, (0, 0, 0), verts=20)
-        roll.rotation_euler = (deg(90), 0, deg(8))
-        roll.location = (x + sx - 0.05, y + 1.14, z + 0.563)
-        assign(roll, parchment)
-    assign(cube("ScrollSheet", (0.38, 0.3, 0.006), (x - 0.18, y + 1.14, z + 0.539)), parchment)
-    for i in range(7):
-        assign(cube("ScrollLine", (0.3 - 0.04 * (i % 3), 0.004, 0.002), (x - 0.18, y + 1.25 - i * 0.035, z + 0.5425)), mats["dark"])
-    scroll = [o for o in bpy.data.objects if o not in before]
+    scroll((x - 0.16, y + 1.15, top), yaw=deg(7))
+    scroll_ = [o for o in bpy.data.objects if o not in before]
 
+    # What the census wants: a pair of wax tablets with names scratched in them, the stylus
+    # laid across, a purse, and the tax in silver.
     before = set(bpy.data.objects)
-    wax = principled("TabletWax", (0.16, 0.1, 0.05), roughness=0.5)
-    assign(cube("Tablet", (0.26, 0.19, 0.018), (x - 0.22, y + 1.12, z + 0.545), bevel=0.004), mats["timber"])
-    assign(cube("TabletWax", (0.22, 0.15, 0.004), (x - 0.22, y + 1.12, z + 0.556)), wax)
-    silver = principled("Denarius", (0.55, 0.55, 0.52), metallic=1.0, roughness=0.35)
+    wax = principled("TabletWax", (0.05, 0.035, 0.02), roughness=0.38, specular=0.5)
+    scratch = principled("TabletScratch", (0.42, 0.33, 0.2), roughness=0.7)
+    leaf = wood("TabletWood", dark=(0.16, 0.09, 0.04), light=(0.42, 0.27, 0.13), grain=3.0)
+    tx, ty, tyaw = x - 0.26, y + 1.13, deg(-9)
+    made = []
+    for k, side in enumerate((-1, 1)):
+        cx = side * 0.0725
+        made.append(cube("TabletLeaf", (0.14, 0.2, 0.007), (cx, 0, 0.0035), bevel=0.002))
+        assign(made[-1], leaf)
+        for rx, ry, rw, rd in ((0, 0.094, 0.14, 0.012), (0, -0.094, 0.14, 0.012), (-0.064, 0, 0.012, 0.2), (0.064, 0, 0.012, 0.2)):
+            made.append(cube("TabletRim", (rw, rd, 0.004), (cx + rx, ry, 0.009), bevel=0.0015))
+            assign(made[-1], leaf)
+        made.append(cube("TabletWax", (0.118, 0.178, 0.002), (cx, 0, 0.008)))
+        assign(made[-1], wax)
+        r2 = random.Random(5 + k)
+        for i in range(11):                                 # names, one to a line, of uneven length
+            ln = r2.uniform(0.045, 0.1)
+            if k == 1 and i > 6:
+                break                                       # the second leaf is not yet full
+            made.append(cube("TabletName", (ln, 0.0022, 0.0006), (cx - 0.052 + ln / 2, 0.078 - i * 0.0155, 0.0092)))
+            assign(made[-1], scratch)
+    for hy in (-0.06, 0.06):                                # the thongs that hinge the two leaves
+        made.append(cube("TabletThong", (0.012, 0.006, 0.003), (0, hy, 0.009)))
+        assign(made[-1], mats["dark"])
+    bronze = principled("Bronze", (0.55, 0.36, 0.14), metallic=1.0, roughness=0.38)
+    stylus = cylinder("Stylus", 0.0022, 0.13, (0, 0, 0), verts=10)
+    stylus.rotation_euler = (deg(90), 0, deg(64))
+    stylus.location = (0.1, -0.02, 0.0132)
+    assign(stylus, bronze)
+    made.append(stylus)
+    for o in made:
+        turn_about(o, tyaw)
+        o.location.x += tx
+        o.location.y += ty
+        o.location.z += top
+    silver = principled("Denarius", (0.3, 0.29, 0.27), metallic=1.0, roughness=0.55)
+    add_bump(silver, scale=300.0, strength=0.6, detail=4.0)
     rng = random.Random(4)
-    for i in range(9):
-        coin = cylinder("Coin", 0.011, 0.002, (0, 0, 0), verts=18)
-        coin.location = (x + 0.08 + rng.uniform(-0.09, 0.09), y + 1.08 + rng.uniform(-0.07, 0.07), z + 0.537 + 0.002 * (i % 3))
-        assign(coin, silver)
+
+    def coin(px, py, pz, tilt=(0.0, 0.0)):
+        """A struck coin: never quite round, never quite flat."""
+        o = cylinder("Coin", rng.uniform(0.0086, 0.0098), 0.0022, (px, py, pz), verts=22, bevel=0.0005)
+        o.scale = (1.0, rng.uniform(0.9, 0.97), 1.0)
+        o.rotation_euler = (tilt[0], tilt[1], rng.uniform(0, 6.28))
+        assign(o, silver)
+
+    cx, cy = x + 0.08, y + 1.12
+    for i in range(6):                                      # a counted pile, not quite true
+        coin(cx + rng.uniform(-0.0015, 0.0015), cy + rng.uniform(-0.0015, 0.0015), top + 0.0011 + i * 0.0022)
+    coin(cx + 0.0125, cy - 0.004, top + 0.0062, tilt=(0.0, deg(-52)))            # one leaning on the pile
+    spots = [(cx, cy, 5)]
+    for i in range(9):                                      # the rest lie where they were pushed across
+        for _ in range(60):
+            px, py = cx + rng.uniform(-0.02, 0.17), cy + rng.uniform(-0.085, 0.03)
+            if all((sx - px) ** 2 + (sy - py) ** 2 > 0.024 ** 2 for sx, sy, _l in spots) or _ == 59:
+                break
+        near = [sp for sp in spots[1:] if (sp[0] - px) ** 2 + (sp[1] - py) ** 2 < 0.02 ** 2]
+        coin(px, py, top + 0.0011 + (0.0022 if near else 0.0))
+        spots.append((px, py, 0))
     census = [o for o in bpy.data.objects if o not in before]
-    return {"shell": shell, "table": table, "scroll": scroll, "census": census}
+    return {"shell": shell, "table": table, "scroll": scroll_, "census": census}
+
+
+def turn_about(o, yaw):
+    """Turn something about the world's upright through the origin (before it is moved to its place)."""
+    cs, sn = math.cos(yaw), math.sin(yaw)
+    px, py = o.location.x, o.location.y
+    o.location.x, o.location.y = px * cs - py * sn, px * sn + py * cs
+    o.rotation_euler.z += yaw
+
+
+def varied_rush():
+    """Plaited rushes: pale straw, ribbed across."""
+    m = principled("Rush", (0.5, 0.39, 0.2), roughness=0.85, specular=0.2)
+    nt = m.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    wave = nt.nodes.new("ShaderNodeTexWave")
+    wave.inputs["Scale"].default_value = 60.0
+    wave.inputs["Distortion"].default_value = 1.2
+    nt.links.new(tc.outputs["Object"], wave.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (0.26, 0.19, 0.09, 1)
+    ramp.color_ramp.elements[1].color = (0.56, 0.45, 0.24, 1)
+    nt.links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf(m).inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.6
+    bump.inputs["Distance"].default_value = 0.004
+    nt.links.new(wave.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf(m).inputs["Normal"])
+    return m
 
 
 def pack_donkey(c):
@@ -342,33 +682,56 @@ def shoot(c):
                     sky=dict(star=((-46.0, 118.0, 34.0), 0.5)), hide_family=True)
 
     def day2():       # The promise, written long before
-        l = light("point", "Read", (ROOM.x - 0.5, ROOM.y + 0.5, ROOM.z + 1.5), 20, (1.0, 0.7, 0.4), radius=0.3)
-        return dict(cam=((ROOM.x - 0.55, ROOM.y + 0.1, ROOM.z + 0.9), (ROOM.x + 0.05, ROOM.y + 1.18, ROOM.z + 0.57), 45), who=[], props=["scroll"], exposure=0.3, room=True,
-                    stir=lambda: setattr(l.data, "energy", 32))
+        l = light("point", "Read", (ROOM.x - 0.9, ROOM.y + 0.2, ROOM.z + 1.6), 9, (1.0, 0.7, 0.42), radius=0.4)
+        return dict(cam=((ROOM.x - 0.52, ROOM.y + 0.42, ROOM.z + 0.86), (ROOM.x + 0.0, ROOM.y + 1.2, ROOM.z + 0.56), 50), who=[], props=["scroll"], exposure=0.6, room=True,
+                    stir=lambda: setattr(l.data, "energy", 14))
 
     def day3():       # Bethlehem, little among the thousands of Judah
         return dict(cam=((-14.0, 26.0, 5.0), tuple(town), 70), who=[], exposure=0.5, sky=dict(star=((town.x, town.y, town.z + 9), 0.35)))
 
     def day4():       # The angel's word to Mary
-        m = put("MaryStand", ROOM.x + 0.5, ROOM.y + 0.9, deg(-58), z=ROOM.z)
-        l = light("area", "AngelLight", (ROOM.x - 2.7, ROOM.y + 0.3, ROOM.z + 2.6), (ROOM.x + 0.5, ROOM.y + 0.9, ROOM.z + 1.35), 55, 0.35, (1.0, 0.88, 0.66))
-        return dict(cam=((ROOM.x + 0.2, ROOM.y - 3.0, ROOM.z + 1.3), (ROOM.x - 0.1, ROOM.y + 1.0, ROOM.z + 1.2), 42), who=[m], exposure=-0.4,
-                    room=True, sky=dict(shine=((ROOM.x - 2.4, ROOM.y + 2.2, ROOM.z + 2.35), 1.5)), stir=lambda: setattr(l.data, "energy", 75))
+        # The Nativity's own Mary, on her knees on the rush mat, a hand at her heart, her face to
+        # the light: it comes down into the dark room from above, a shaft of it, and falls on her.
+        mx, my = ROOM.x + 1.05, ROOM.y + 0.05
+        m = put("Mary", mx, my, deg(-100), z=ROOM.z + 0.016)
+        src = (ROOM.x - 2.4, ROOM.y + 0.9, ROOM.z + 3.0)
+        data = bpy.data.lights.new("AngelLight", "SPOT")
+        data.energy, data.color, data.spot_size, data.spot_blend, data.shadow_soft_size = 2600, (1.0, 0.93, 0.78), deg(26), 0.5, 0.05
+        l = bpy.data.objects.new("AngelLight", data)
+        bpy.context.collection.objects.link(l)
+        l.location = src
+        look_at(l, (mx - 0.1, my, ROOM.z + 0.8))
+        haze = cube("Haze", (6.6, 6.8, 3.2), (ROOM.x, ROOM.y - 0.9, ROOM.z + 1.65))        # the air the light is seen in
+        fog = bpy.data.materials.new("Haze")
+        nt = fog.node_tree
+        for node in list(nt.nodes):
+            if node.type != "OUTPUT_MATERIAL":
+                nt.nodes.remove(node)
+        vol = nt.nodes.new("ShaderNodeVolumeScatter")
+        vol.inputs["Density"].default_value = 0.11
+        vol.inputs["Anisotropy"].default_value = 0.35
+        nt.links.new(vol.outputs[0], next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL").inputs["Volume"])
+        assign(haze, fog)
+        temp.extend([l, haze])
+        return dict(cam=((ROOM.x - 0.95, ROOM.y - 2.75, ROOM.z + 0.72), (ROOM.x + 0.55, ROOM.y + 0.3, ROOM.z + 0.9), 42), who=[m], exposure=-0.3,
+                    room=True, sky=dict(shine=(src, 1.2)), stir=lambda: setattr(data, "energy", 3300))
 
     def day5():       # The decree, posted where everyone must read it
+        # Seen from along the wall, so that the faces reading it are the picture: the decree
+        # near us on the left, the lamp in its niche by the door beyond them.
         d = st["door"]
-        n = (d.x - 1.25, d.y)
-        a = put("Villager", d.x - 0.3, d.y - 1.2, to(d.x - 0.3, d.y - 1.2, *n))
-        b = put("Elder", d.x + 0.8, d.y - 1.9, to(d.x + 0.8, d.y - 1.9, *n))
-        w = put("VillagerWoman", d.x + 0.2, d.y - 3.1, to(d.x + 0.2, d.y - 3.1, *n))
-        light("area", "Fill", (d.x - 6.0, d.y - 5.0, d.z + 2.6), (d.x, d.y - 1.8, d.z + 1.3), 900, 3.0, (1.0, 0.72, 0.48))
-        return dict(cam=((d.x - 5.8, d.y - 4.4, d.z + 1.5), (d.x - 0.5, d.y - 1.2, d.z + 1.3), 42), who=[a, b, w], props=["notice"], exposure=0.3, street=True, windows=0.2,
-                    stir=lambda: setattr(st["lamp"].data, "energy", 520))
+        n = (d.x - 1.2, d.y)
+        a = put("Villager", d.x - 0.85, d.y - 1.15, to(d.x - 0.85, d.y - 1.15, n[0] - 0.5, n[1]))
+        w = put("VillagerWoman", d.x + 0.05, d.y - 1.55, to(d.x + 0.05, d.y - 1.55, n[0] - 0.6, n[1]))
+        light("area", "Moon", (d.x - 7.0, d.y - 8.0, d.z + 7.0), (d.x - 0.6, d.y - 1.0, d.z + 1.2), 700, 5.0, (0.6, 0.72, 1.0))
+        light("point", "LampOnFaces", (d.x - 1.4, d.y - 0.5, d.z + 1.75), 26, (1.0, 0.6, 0.28), radius=0.1)
+        return dict(cam=((d.x - 3.3, d.y - 0.75, d.z + 1.5), (d.x - 0.35, d.y - 1.25, d.z + 1.38), 36), who=[a, w], props=["notice"], exposure=0.6, street=True, windows=0.012,
+                    stir=lambda: setattr(st["lamp"].data, "energy", 190))
 
     def day6():       # Every name written down
-        l = light("point", "Read", (ROOM.x - 0.5, ROOM.y + 0.5, ROOM.z + 1.5), 20, (1.0, 0.7, 0.4), radius=0.3)
-        return dict(cam=((ROOM.x - 0.75, ROOM.y + 0.25, ROOM.z + 0.84), (ROOM.x + 0.1, ROOM.y + 1.14, ROOM.z + 0.56), 50), who=[], props=["census"], exposure=0.3, room=True,
-                    stir=lambda: setattr(l.data, "energy", 32))
+        l = light("point", "Read", (ROOM.x - 0.9, ROOM.y + 0.2, ROOM.z + 1.6), 9, (1.0, 0.7, 0.42), radius=0.4)
+        return dict(cam=((ROOM.x - 0.3, ROOM.y + 0.5, ROOM.z + 0.87), (ROOM.x + 0.02, ROOM.y + 1.15, ROOM.z + 0.55), 50), who=[], props=["census"], exposure=0.6, room=True,
+                    stir=lambda: setattr(l.data, "energy", 14))
 
     def day7():       # Every one into his own city: the roads are full
         who = [put("ShepherdWalk", -13.0, 13.2, to(-13, 13.2, 10, 8)), put("Villager", -15.2, 13.9, to(-15.2, 13.9, 10, 8)),
@@ -408,7 +771,7 @@ def shoot(c):
         k = put("Donkey", d.x - 3.4, d.y - 3.4, to(d.x - 3.4, d.y - 3.4, d.x, d.y) - math.pi / 2)
         f = light("area", "Fill", (d.x + 3.0, d.y - 6.0, d.z + 2.6), (d.x - 0.8, d.y - 1.8, d.z + 1.2), 500, 3.0, (1.0, 0.7, 0.45))
         return dict(cam=((d.x + 3.6, d.y - 5.6, d.z + 1.5), (d.x - 1.1, d.y - 1.6, d.z + 1.2), 45), who=[i, j, m, k], exposure=0.3, street=True, windows=0.2,
-                    stir=lambda: setattr(st["lamp"].data, "energy", 540))
+                    stir=lambda: setattr(st["lamp"].data, "energy", 190))
 
     def day12():      # Shepherds abiding in the field, keeping watch over their flock by night
         return dict(cam=((fx + 6.5, fy - 7.5, 2.3 + ground(fx + 6.5, fy - 7.5)), (fx, fy + 0.3, ground(fx, fy) + 1.4), 45), who=stage("shepherds-field"), exposure=0.6,
@@ -474,7 +837,7 @@ def shoot(c):
         w = put("VillagerWoman", d.x + 0.2, d.y - 3.3, to(d.x + 0.2, d.y - 3.3, d.x + 2.6, d.y - 2.4))
         f = light("area", "Fill", (d.x + 5.0, d.y - 8.0, d.z + 2.8), (d.x + 1.4, d.y - 2.6, d.z + 1.2), 900, 3.0, (1.0, 0.72, 0.48))
         return dict(cam=((d.x + 5.8, d.y - 8.0, d.z + 1.5), (d.x + 1.4, d.y - 2.4, d.z + 1.25), 50), who=[t, a, w], exposure=0.3, street=True, windows=0.2,
-                    stir=lambda: setattr(st["lamp"].data, "energy", 540))
+                    stir=lambda: setattr(st["lamp"].data, "energy", 190))
 
     def day22():      # All they that heard it wondered
         a = put("Villager", -6.4, -5.6, to(-6.4, -5.6, 0, 0.5))
@@ -515,8 +878,11 @@ def shoot(c):
         if key and key in node.inputs:
             window_glow.append((node, node.inputs[key].default_value))
     family = c["family"]
+    home = [(o, o.location.copy(), o.rotation_euler.copy()) for o in family]   # a day may borrow one of them
 
     for day in wanted:
+        for o, loc, rot in home:
+            o.location, o.rotation_euler = loc, rot
         for o in hidden_first:
             show(o, False)
         for o in all_props:
@@ -524,6 +890,9 @@ def shoot(c):
         for o in family:
             show(o, True)
         plan = days[day]()
+        if plan.get("room"):                               # indoors only the borrowed one is seen
+            for o in family:
+                show(o, o in plan["who"])
         for o in st["made"]:                               # the street is only there on its own days
             show(o, bool(plan.get("street")))
         for o in rm["shell"] + rm["table"]:                # and the room on its
@@ -594,10 +963,12 @@ def shoot(c):
             render(os.path.join(OUT, f"advent-{day:02d}b.png"))
         if back:
             back[0].data.energy = back[1]
-        st["lamp"].data.energy = 420
+        st["lamp"].data.energy = 150
         for o in temp:
             bpy.data.objects.remove(o, do_unlink=True)
         temp.clear()
     s.view_settings.exposure = base_exposure
+    for o, loc, rot in home:
+        o.location, o.rotation_euler = loc, rot
     for node, was in window_glow:
         node.inputs["Strength" if "Strength" in node.inputs else "Emission Strength"].default_value = was
