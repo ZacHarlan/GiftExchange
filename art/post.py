@@ -345,6 +345,61 @@ def night_sky(size, seed, notes):
     return sky
 
 
+# What the scroll says, in the consonants a scribe of that age wrote (no vowel points, no verse
+# numbers), from Isaiah: 7:14-15 and 11:1-2; 9:1-2 and 40:3; 9:5-6 (Hebrew numbering) — the virgin
+# shall conceive, the people that walked in darkness, unto us a child is born.
+SCROLL_COLUMNS = [
+    "לכן יתן אדני הוא לכם אות הנה העלמה הרה וילדת בן וקראת שמו עמנו אל חמאה ודבש יאכל לדעתו מאוס ברע ובחור בטוב "
+    "ויצא חטר מגזע ישי ונצר משרשיו יפרה ונחה עליו רוח יהוה רוח חכמה ובינה רוח עצה וגבורה רוח דעת ויראת יהוה",
+    "העם ההלכים בחשך ראו אור גדול ישבי בארץ צלמות אור נגה עליהם הרבית הגוי לו הגדלת השמחה שמחו לפניך כשמחת בקציר "
+    "קול קורא במדבר פנו דרך יהוה ישרו בערבה מסלה לאלהינו",
+    "כי ילד ילד לנו בן נתן לנו ותהי המשרה על שכמו ויקרא שמו פלא יועץ אל גבור אבי עד שר שלום "
+    "לםרבה המשרה ולשלום אין קץ על כסא דוד ועל ממלכתו להכין אתה ולסעדה במשפט ובצדקה מעתה ועד עולם קנאת יהוה צבאות תעשה זאת",
+]
+
+
+def scroll_text():
+    """art/build/scroll-text.png: three columns of Hebrew on bare skin, read from the right,
+    the letters hanging from lines scored across as a scribe ruled them."""
+    import random
+    from PIL import ImageFont
+    font_path = next((p for p in ("/System/Library/Fonts/SFHebrew.ttf", "/System/Library/Fonts/Supplemental/Raanana.ttc",
+                                  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf") if os.path.exists(p)), None)
+    W, H = 2400, 1300
+    im = Image.new("RGB", (W, H), (255, 255, 255))
+    d = ImageDraw.Draw(im)
+    rng = random.Random(7)
+    size = 62
+    font = ImageFont.truetype(font_path, size) if font_path else ImageFont.load_default()
+    margin, gap, top, pitch = 150, 110, 130, 84
+    col_w = (W - 2 * margin - 2 * gap) // 3
+    ink = (38, 26, 16)
+    for c, text in enumerate(SCROLL_COLUMNS):
+        right = W - margin - c * (col_w + gap)
+        lines, line = [], ""
+        for word in text.split():
+            trial = (line + " " + word).strip()
+            if d.textlength(trial[::-1], font=font) > col_w and line:
+                lines.append(line)
+                line = word
+            else:
+                line = trial
+        lines.append(line)
+        for i, ln in enumerate(lines):
+            y = top + i * pitch
+            if y > H - 180:
+                break
+            d.line([(right - col_w, y), (right, y)], fill=(226, 214, 196), width=2)      # the scored line
+            shown = ln[::-1]                                # drawn left to right, so turned about
+            x = right - d.textlength(shown, font=font)
+            d.text((x + rng.uniform(-3, 3), y + 4 + rng.uniform(-2, 2)), shown, font=font, fill=ink)
+    im = im.filter(ImageFilter.GaussianBlur(0.8))           # ink sinks into the skin a little
+    os.makedirs(BUILD, exist_ok=True)
+    path = os.path.join(BUILD, "scroll-text.png")
+    im.save(path)
+    print(f"[post] scroll-text.png  {W}x{H}")
+
+
 def advent_pictures(days=None):
     """assets/advent-NN.webp (and NNb, the same moment a breath later) from art/build."""
     notes = json.load(open(os.path.join(BUILD, "advent.json"))) if exists("advent.json") else {}
@@ -455,6 +510,25 @@ def main():
         path = os.path.join(ASSETS, "countdown-strip.webp")
         im.save(path, "WEBP", quality=78, method=6)
         print(f"[post] countdown-strip.webp  {im.width}x{im.height}  {os.path.getsize(path) // 1024} KB")
+
+    # The Advent calendar's door: the render cut down the middle into its two leaves, the foot
+    # of each a little darker where damp and dirt have got into the wood.
+    if want("door") and exists("door.png"):
+        im = load("door.png").convert("RGB")
+        shade = Image.linear_gradient("L").resize(im.size)                    # black at the top, white at the foot
+        shade = shade.point(lambda v: 255 - int(max(0, v - 150) * 0.9))
+        im = ImageChops.multiply(im, Image.merge("RGB", (shade, shade, shade)))
+        half = im.width // 2
+        for name, box in (("advent-door-left.webp", (0, 0, half, im.height)), ("advent-door-right.webp", (half, 0, im.width, im.height))):
+            leaf = im.crop(box)
+            path = os.path.join(ASSETS, name)
+            leaf.save(path, "WEBP", quality=84, method=6)
+            print(f"[post] {name}  {leaf.width}x{leaf.height}  {os.path.getsize(path) // 1024} KB")
+
+    # `python3 art/post.py scroll`: the writing on the prophet's scroll (art/advent.py asks for it).
+    if "scroll" in only:
+        scroll_text()
+        return
 
     # `python3 art/post.py advent` (or `advent 3 12`: just those days): the calendar's pictures.
     if "advent" in only:
