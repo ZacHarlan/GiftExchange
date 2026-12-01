@@ -353,5 +353,16 @@
       "countdown-advent"
     ],
     "passes": true
+  },
+  {
+    "id": "advent-readings-esv",
+    "category": "functional",
+    "description": "The Advent calendar follows the owner's 25-day reading plan (2026-12-01): ChristmasCountdown.READINGS holds each day's Scripture reading and theme (the promise of a Savior, preparing the way, the birth of Jesus, the gift of salvation) and one verse of that reading, shown under the clock and behind the day's door with a link to the whole reading at esv.org. Every verse on the countdown is ESV word for word (not King James), credited with Crossway's notice on the door card. The day is the visitor's own calendar day, every year. The heavenly host is over the field on the 18th and 19th; the shepherds go on the morning of the 20th. A day whose scene has not been made yet (NO_PICTURE_YET) shows its words alone, never another day's picture.",
+    "verification": "npx jest tests/unit/countdown.test.js && npx playwright test tests/e2e/countdown.spec.js",
+    "priority": 49,
+    "depends_on": [
+      "advent-doors"
+    ],
+    "passes": true
   }
 ]

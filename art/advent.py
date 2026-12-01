@@ -876,10 +876,40 @@ def shoot(c):
         return dict(cam=((-0.6, -10.2, 1.4), (0.1, 0.6, 2.5), 36), who=stage("shepherds-manger"), exposure=0.25,
                     sky=dict(star=((0.0, 0.6, 5.4), 0.7)), stir_named=("MangerLight", 1.4))
 
-    days = [None, day1, day2, day3, day4, day5, day6, day7, day8, day9, day10, day11, day12, day13, day14, day15, day16,
-            day17, day18, day19, day20, day21, day22, day23, day24, day25]
+    # The calendar's 25 days follow the owner's reading plan of 2026-12-01 (countdown.js,
+    # ChristmasCountdown.READINGS). The plans above keep the names they were first built under;
+    # this says which of them is each day's picture. None: that day's scene is still to be made
+    # (the page shows its words alone, NO_PICTURE_YET in countdown.js). Plans not listed here
+    # (the decree, the census, the roads, the inn) belong to no day now and are kept as sets.
+    days = [None,
+            None,     # 1  Genesis 3:15     God's first promise of a Savior
+            None,     # 2  Genesis 12:1-3   All nations will be blessed
+            day2,     # 3  Isaiah 7:14      the scroll of Isaiah by lamplight
+            day1,     # 4  Isaiah 9:2       the Star over the dark land
+            None,     # 5  Isaiah 9:6-7     Unto us a child is born
+            None,     # 6  Isaiah 11:1-5    A branch from the line of Jesse
+            day3,     # 7  Micah 5:2-5      little Bethlehem
+            None,     # 8  Isaiah 40:3-5    Prepare the way of the Lord
+            None,     # 9  Luke 1:5-17      The promise of John the Baptist
+            day4,     # 10 Luke 1:26-33     Gabriel visits Mary
+            None,     # 11 Luke 1:34-38     Mary's faithful obedience
+            None,     # 12 Luke 1:39-45     Mary visits Elizabeth
+            None,     # 13 Luke 1:46-55     Mary's song of praise
+            None,     # 14 Matthew 1:18-25  Joseph trusts God's plan
+            None,     # 15 Luke 1:67-79     Zechariah's prophecy
+            day8,     # 16 Luke 2:1-5       the journey to Bethlehem
+            day23,    # 17 Luke 2:6-7       Mary lays the child in the manger
+            day13,    # 18 Luke 2:8-12      the glory of the Lord over the shepherds
+            day18,    # 19 Luke 2:13-14     the heavenly host
+            day20,    # 20 Luke 2:15-20     the shepherds at the manger
+            None,     # 21 Matthew 2:1-12   The wise men worship Jesus
+            day22,    # 22 John 1:1-5       the lit shelter in the dark
+            day16,    # 23 John 1:9-14      the child
+            day24,    # 24 Galatians 4:4-7  praise at first light
+            day25]    # 25 John 3:16-17     the Nativity under the Star
     wanted = os.environ.get("ART_ADVENT", "all")
     wanted = list(range(1, 26)) if wanted == "all" else [int(n) for n in wanted.split(",") if n]
+    wanted = [n for n in wanted if days[n]]
     s.render.resolution_x, s.render.resolution_y = 1600, 900
     s.render.use_border = False
     s.cycles.samples = int(os.environ.get("ART_SAMPLES", 128))

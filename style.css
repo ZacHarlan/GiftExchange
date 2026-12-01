@@ -2804,6 +2804,35 @@ body.countdown-open {
     line-height: 1.45;
 }
 .cd-day-ref { font-style: italic; white-space: nowrap; color: rgba(245, 196, 90, 0.95); }
+/* A day with no picture yet: the words alone, set large in the middle of the frame. */
+.cd-day.words-only .cd-day-picture { display: none; }
+.cd-day.words-only .cd-day-frame {
+    min-height: min(100%, calc(var(--u) * 26));
+    justify-content: center;
+    background: radial-gradient(ellipse at 50% 45%, #3a2a16 0%, #1a1110 55%, #0b0a12 100%);
+}
+.cd-day.words-only .cd-day-words { padding: max(48px, calc(var(--u) * 4)) max(18px, calc(var(--u) * 4)) max(20px, calc(var(--u) * 3)); }
+.cd-day.words-only .cd-day-title { font-size: max(24px, calc(var(--u) * 3.2)); margin-bottom: 0.5em; }
+.cd-day.words-only .cd-day-verse { max-width: 36em; font-size: max(16px, calc(var(--u) * 1.7)); line-height: 1.55; }
+.cd-day.words-only .cd-day-reading { margin-top: 1.2em; }
+.cd-day-reading {
+    margin: 0.5em 0 0;
+    font-family: var(--font-body);
+    font-size: max(12px, calc(var(--u) * 0.85));
+    letter-spacing: 0.04em;
+    color: rgba(244, 234, 208, 0.82);
+}
+.cd-day-reading a { color: rgba(245, 196, 90, 0.95); text-underline-offset: 0.2em; }
+.cd-day-reading a:hover, .cd-day-reading a:focus-visible { color: #fff3cf; }
+.cd-day-notice {
+    margin: 0.45em auto 0;
+    max-width: 70em;
+    font-family: var(--font-body);
+    font-size: max(9px, calc(var(--u) * 0.55));
+    line-height: 1.3;
+    color: rgba(244, 234, 208, 0.45);
+}
+.cd-day.open .cd-day-reading, .cd-day.open .cd-day-notice { animation: cdDayIn 2.4s ease 9s both; }
 .cd-day.open .cd-day-date, .cd-day.open .cd-day-title { animation: cdDayIn 2.4s ease 5s both; }
 .cd-day.open .cd-day-phrase { animation: cdDayIn 2s ease calc(7s + var(--n, 0) * 1.7s) both; }
 
@@ -2830,7 +2859,8 @@ body.countdown-open {
 
 @media (prefers-reduced-motion: reduce) {
     .cd-day, .cd-day.open .cd-day-art, .cd-day.open .cd-day-alive, .cd-day.open .cd-day-glow,
-    .cd-day.open .cd-day-date, .cd-day.open .cd-day-title, .cd-day.open .cd-day-phrase { animation: none; }
+    .cd-day.open .cd-day-date, .cd-day.open .cd-day-title, .cd-day.open .cd-day-phrase,
+    .cd-day.open .cd-day-reading, .cd-day.open .cd-day-notice { animation: none; }
     .cd-day.open .cd-day-leaf, .cd-day.open .cd-day-leaf::after { animation: none; display: none; }
     .cd-day-alive { display: none; }
 }

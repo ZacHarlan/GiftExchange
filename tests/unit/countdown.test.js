@@ -69,28 +69,70 @@ describe('ChristmasCountdown', () => {
             expect(s.verse).toEqual({ ref: 'Luke 2:14', text: expect.stringMatching(/^Glory to God in the highest/) });
         });
 
-        test('a new verse every day of December, ending with Luke 2:20 on Christmas Eve', () => {
-            const refs = [];
-            for (let day = 1; day <= 24; day++) refs.push(story(2026, 11, day, 12, 0, 0).verse.ref);
-            expect(refs.slice(0, 4)).toEqual(['Isaiah 9:2', 'Isaiah 7:14', 'Micah 5:2', 'Luke 1:30–31']);
-            expect(refs.slice(4)).toEqual(Array.from({ length: 20 }, (_, i) => `Luke 2:${i + 1}`));
-            expect(story(2026, 11, 11, 0, 0, 0).verse.text).toMatch(/laid him in a manger/);
-            expect(story(2026, 11, 25, 9, 0, 0).verse).toEqual({ ref: 'Isaiah 9:6', text: expect.stringMatching(/unto us a child is born/) });
-            for (const v of ChristmasCountdown.VERSES) expect(v.text.length).toBeGreaterThan(20);
+        test('each day of December has its reading, its theme and a verse of that reading, as the owner set them out', () => {
+            const plan = [
+                ['Genesis 3:15', 'God’s first promise of a Savior'], ['Genesis 12:1–3', 'All nations will be blessed'],
+                ['Isaiah 7:14', 'The promise of Immanuel'], ['Isaiah 9:2', 'A light in the darkness'],
+                ['Isaiah 9:6–7', 'Unto us a child is born'], ['Isaiah 11:1–5', 'A branch from the line of Jesse'],
+                ['Micah 5:2–5', 'A Savior will come from Bethlehem'], ['Isaiah 40:3–5', 'Prepare the way of the Lord'],
+                ['Luke 1:5–17', 'The promise of John the Baptist'], ['Luke 1:26–33', 'Gabriel visits Mary'],
+                ['Luke 1:34–38', 'Mary’s faithful obedience'], ['Luke 1:39–45', 'Mary visits Elizabeth'],
+                ['Luke 1:46–55', 'Mary’s song of praise'], ['Matthew 1:18–25', 'Joseph trusts God’s plan'],
+                ['Luke 1:67–79', 'Zechariah’s prophecy'], ['Luke 2:1–5', 'The journey to Bethlehem'],
+                ['Luke 2:6–7', 'Jesus is born'], ['Luke 2:8–12', 'Good news of great joy'],
+                ['Luke 2:13–14', 'Glory to God in the highest'], ['Luke 2:15–20', 'The shepherds visit Jesus'],
+                ['Matthew 2:1–12', 'The wise men worship Jesus'], ['John 1:1–5', 'Jesus is the eternal Word'],
+                ['John 1:9–14', 'The Word became flesh'], ['Galatians 4:4–7', 'God sent His Son to redeem us'],
+                ['John 3:16–17', 'God’s greatest gift'],
+            ];
+            const readings = ChristmasCountdown.READINGS;
+            expect(readings).toHaveLength(26);
+            expect(readings.slice(1).map(r => [r.reading, r.theme])).toEqual(plan);
+            for (let day = 1; day <= 25; day++) {
+                const { reading, ref, text } = readings[day];
+                // The verse shown is one of the day's reading: same book and chapter, within its verses
+                const [, book, from, to] = reading.match(/^(.+ \d+):(\d+)(?:–(\d+))?$/);
+                const [, vbook, vfrom, vto] = ref.match(/^(.+ \d+):(\d+)(?:–(\d+))?$/);
+                expect(vbook).toBe(book);
+                expect(Number(vfrom)).toBeGreaterThanOrEqual(Number(from));
+                expect(Number(vto || vfrom)).toBeLessThanOrEqual(Number(to || from));
+                expect(text.length).toBeGreaterThan(20);
+                expect(story(2026, 11, day, 12, 0, 0).verse).toEqual({ ref, text });
+                expect(story(2031, 11, day, 0, 0, 0).verse.ref).toBe(ref);           // every year, from local midnight
+            }
+            expect(story(2026, 11, 1, 0, 0, 0).verse.ref).toBe('Genesis 3:15');
+            expect(story(2026, 11, 25, 9, 0, 0).verse).toEqual({ ref: 'John 3:16', text: expect.stringMatching(/^For God so loved the world/) });
         });
 
-        test('the shepherds keep watch, set out on the day they say "Let us now go", and are at the manger from the next', () => {
+        test('the wording is the ESV\'s, not the King James\'s', () => {
+            const all = [...ChristmasCountdown.VERSES, ...ChristmasCountdown.AFTER_VERSES].map(v => v.text).join(' ');
+            expect(all).not.toMatch(/\b(unto them|thou|thee|hath|shalt|saith|ye|begotten|swaddling clothes|good will toward men)\b/i);
+            expect(story(2026, 11, 17, 12, 0, 0).verse.text).toBe('And she gave birth to her firstborn son and wrapped him in swaddling cloths and laid him in a manger, because there was no place for them in the inn.');
+            expect(story(2026, 11, 4, 12, 0, 0).verse.text).toBe('The people who walked in darkness have seen a great light; those who dwelt in a land of deep darkness, on them has light shone.');
+            expect(ChristmasCountdown.VERSES[0].text).toBe('Glory to God in the highest, and on earth peace among those with whom he is pleased!');
+        });
+
+        test('a verse is set in quotation marks, with speech inside it in single ones', () => {
+            expect(ChristmasCountdown.quoted('The light shines.')).toBe('“The light shines.”');
+            expect(ChristmasCountdown.quoted('And Mary said, “Behold.” And the angel departed.')).toBe('“And Mary said, ‘Behold.’ And the angel departed.”');
+            expect(ChristmasCountdown.quoted('A voice cries: “In the wilderness prepare the way.')).toBe('“A voice cries: ‘In the wilderness prepare the way.’”');
+            expect(ChristmasCountdown.readingLink('Luke 1:5–17')).toBe('https://www.esv.org/Luke+1:5-17/');
+            expect(ChristmasCountdown.readingLink('Genesis 3:15')).toBe('https://www.esv.org/Genesis+3:15/');
+        });
+
+        test('the shepherds keep watch, go with haste on the morning of the 20th, and are at the manger from that afternoon', () => {
             expect(story(2026, 11, 1, 9, 0, 0).shepherds).toBe('field');
-            expect(story(2026, 11, 18, 23, 59, 59).shepherds).toBe('field');
-            expect(story(2026, 11, 19, 0, 0, 0)).toMatchObject({ shepherds: 'road', verse: { ref: 'Luke 2:15' } });
-            expect(story(2026, 11, 20, 0, 0, 0)).toMatchObject({ shepherds: 'manger', verse: { ref: 'Luke 2:16' } });
+            expect(story(2026, 11, 19, 23, 59, 59).shepherds).toBe('field');
+            expect(story(2026, 11, 20, 0, 0, 0)).toMatchObject({ shepherds: 'road', verse: { ref: 'Luke 2:16' } });
+            expect(story(2026, 11, 20, 12, 0, 0)).toMatchObject({ shepherds: 'manger', verse: { ref: 'Luke 2:16' } });
+            expect(story(2026, 11, 21, 0, 0, 0).shepherds).toBe('manger');
             expect(story(2026, 11, 25, 12, 0, 0).shepherds).toBe('manger');
         });
 
         test('the heavenly host is over the field on the days its verses are read', () => {
             const days = [];
             for (let day = 1; day <= 25; day++) if (story(2026, 11, day, 12, 0, 0).host) days.push(day);
-            expect(days).toEqual([13, 14, 15, 16, 17, 18]);          // Luke 2:9-14
+            expect(days).toEqual([18, 19]);                          // Luke 2:8-14
         });
 
         test('the caravan draws nearer through December and arrives on Epiphany', () => {
@@ -112,7 +154,7 @@ describe('ChristmasCountdown', () => {
             for (let d = 27; d <= 31; d++) refs.push(story(2026, 11, d, 9, 0, 0).verse.ref);
             for (let d = 1; d <= 6; d++) refs.push(story(2027, 0, d, 9, 0, 0).verse.ref);
             expect(refs).toEqual(Array.from({ length: 11 }, (_, i) => `Matthew 2:${i + 1}`));
-            expect(story(2027, 0, 6, 9, 0, 0).verse.text).toMatch(/gold, and frankincense, and myrrh\.$/);
+            expect(story(2027, 0, 6, 9, 0, 0).verse.text).toMatch(/gold and frankincense and myrrh\.$/);
             expect(ChristmasCountdown.AFTER_VERSES).toHaveLength(12);
         });
 
@@ -389,7 +431,7 @@ describe('CountdownUI', () => {
             <div id="countdownClock"></div>
             <div id="countdownDay" hidden>
                 <img data-part="art" hidden><img data-part="alive" hidden>
-                <p data-part="date"></p><h3 data-part="title"></h3><p data-part="verse"></p>
+                <p data-part="date"></p><h3 data-part="title"></h3><p data-part="verse"></p><p data-part="reading"></p>
                 <button id="countdownDayClose" type="button"></button>
             </div>
             <p id="countdownBig"></p>
@@ -530,24 +572,24 @@ describe('CountdownUI', () => {
         expect(document.getElementById('countdownTitle').textContent).toBe('Merry Christmas!');
         expect(document.getElementById('countdownBig').textContent).toBe('');
         expect(document.getElementById('countdownSleeps').textContent).toBe('Joy to the world, the Lord is come');
-        expect(document.getElementById('countdownVerse').textContent).toMatch(/unto us a child is born.*Isaiah 9:6/);
+        expect(document.getElementById('countdownVerse').textContent).toMatch(/For God so loved the world.*John 3:16, ESV$/);
         expect(ui.scene.glory).toBe(true);
         expect(sound.play).toHaveBeenCalledWith('bells');            // church bells ring it in
         expect(ui.scene.burstAt).not.toBeNull();                     // and the star flares
     });
 
     test('shows the verse and the figures for the day', () => {
-        const { ui, btn } = make([2026, 11, 19, 20, 0, 0]);
+        const { ui, btn } = make([2026, 11, 18, 20, 0, 0]);
         btn.click();
         const verse = document.getElementById('countdownVerse');
-        expect(verse.textContent).toMatch(/^“And it came to pass, as the angels were gone away.*” — Luke 2:15$/);
+        expect(verse.textContent).toMatch(/^“And the angel said to them, ‘Fear not, .*Christ the Lord\.’” — Luke 2:10–11, ESV$/);
         expect(verse.classList.contains('long')).toBe(true);
-        expect(ui.scene.story).toMatchObject({ shepherds: 'road', magi: 'mid' });
-        clock = new Date(2026, 11, 20, 0, 0, 0);                     // midnight: the next day's verse and scene
+        expect(ui.scene.story).toMatchObject({ shepherds: 'field', magi: 'mid', host: true });
+        clock = new Date(2026, 11, 20, 0, 0, 0);                     // midnight: that day's verse and scene
         ui.tick(false);
-        expect(verse.textContent).toMatch(/Luke 2:16$/);
+        expect(verse.textContent).toMatch(/Luke 2:16, ESV$/);
         expect(verse.classList.contains('long')).toBe(false);
-        expect(ui.scene.story.shepherds).toBe('manger');
+        expect(ui.scene.story.shepherds).toBe('road');
     });
 
     test('the countdown asks for its own music while it is open, and gives it back on closing', () => {
@@ -605,24 +647,24 @@ describe('CountdownUI', () => {
             const { ui, btn, sound } = make([2026, 11, 22, 20, 0, 0]);
             btn.click();
             const verse = document.getElementById('countdownVerse');
-            expect(verse.textContent).toMatch(/Luke 2:18$/);
+            expect(verse.textContent).toMatch(/John 1:5, ESV$/);
             expect(document.getElementById('countdownViewing').hidden).toBe(true);
-            doors()[12].click();                                           // the 13th: the angel appears
-            expect(verse.textContent).toMatch(/Luke 2:9$/);
+            doors()[17].click();                                           // the 18th: the angel appears
+            expect(verse.textContent).toMatch(/Luke 2:10–11, ESV$/);
             expect(ui.scene.story).toMatchObject({ shepherds: 'field', magi: 'mid', host: true });
             expect(document.getElementById('countdownViewing').hidden).toBe(false);
-            expect(document.getElementById('countdownViewingText').textContent).toBe('13 December');
-            expect(doors()[12].classList.contains('looking')).toBe(true);
+            expect(document.getElementById('countdownViewingText').textContent).toBe('18 December');
+            expect(doors()[17].classList.contains('looking')).toBe(true);
             expect(ui.scene.lookTarget).toBe(1);                           // the view turns to the fields
             expect(sound.play).toHaveBeenLastCalledWith('door');
             expect(shown('days')).toBe('2');                               // the clock still counts to this Christmas
             document.getElementById('countdownToday').click();
-            expect(verse.textContent).toMatch(/Luke 2:18$/);
+            expect(verse.textContent).toMatch(/John 1:5, ESV$/);
             expect(ui.scene.story).toMatchObject({ shepherds: 'manger', magi: 'near' });
             expect(document.getElementById('countdownViewing').hidden).toBe(true);
             doors()[4].click();
             doors()[4].click();                                            // the same door again closes it
-            expect(verse.textContent).toMatch(/Luke 2:18$/);
+            expect(verse.textContent).toMatch(/John 1:5, ESV$/);
             doors()[4].click();
             doors()[21].click();                                           // today's own door is "today"
             expect(ui.viewDay).toBeNull();
@@ -633,19 +675,33 @@ describe('CountdownUI', () => {
             btn.click();
             const panel = document.getElementById('countdownDay');
             expect(panel.hidden).toBe(true);
-            doors()[10].click();                                           // the 11th: no room at the inn
+            doors()[16].click();                                           // the 17th: Jesus is born
             expect(panel.hidden).toBe(false);
             expect(panel.classList.contains('open')).toBe(true);
-            expect(panel.querySelector('[data-part="date"]').textContent).toBe('11 December');
-            expect(panel.querySelector('[data-part="title"]').textContent).toBe('No room at the inn');
-            expect(panel.querySelector('[data-part="art"]').getAttribute('src')).toBe('assets/advent-11.webp');
-            expect(panel.querySelector('[data-part="alive"]').getAttribute('src')).toBe('assets/advent-11b.webp');
+            expect(panel.querySelector('[data-part="date"]').textContent).toBe('17 December');
+            expect(panel.querySelector('[data-part="title"]').textContent).toBe('Jesus is born');
+            expect(panel.querySelector('[data-part="art"]').getAttribute('src')).toBe('assets/advent-17.webp');
+            expect(panel.querySelector('[data-part="alive"]').getAttribute('src')).toBe('assets/advent-17b.webp');
             const phrases = [...panel.querySelectorAll('.cd-day-phrase')];
-            expect(phrases.length).toBeGreaterThan(3);
-            expect(phrases[0].textContent).toBe('\u201CAnd she brought forth her firstborn son, ');
-            expect(phrases[phrases.length - 1].textContent).toBe('\u2014 Luke 2:7');
+            expect(phrases.length).toBeGreaterThanOrEqual(3);
+            expect(phrases[0].textContent).toBe('\u201CAnd she gave birth to her firstborn son and wrapped him in swaddling cloths and laid him in a manger, ');
+            expect(phrases[phrases.length - 1].textContent).toBe('\u2014 Luke 2:7, ESV');
             expect(phrases.map(p => p.style.getPropertyValue('--n'))).toEqual(phrases.map((_, i) => String(i)));
-            expect(panel.textContent).toContain('because there was no room for them in the inn.\u201D');
+            expect(panel.textContent).toContain('because there was no place for them in the inn.\u201D');
+            // The whole reading is named, with a way to read it
+            const reading = panel.querySelector('[data-part="reading"]');
+            expect(reading.textContent).toBe('Today\u2019s reading: Luke 2:6\u20137');
+            const link = reading.querySelector('a');
+            expect(link.getAttribute('href')).toBe('https://www.esv.org/Luke+2:6-7/');
+            expect(link.target).toBe('_blank');
+            expect(link.rel).toBe('noopener');
+            doors()[10].click();                                           // the 11th: speech inside the verse
+            expect(panel.textContent).toContain('\u201CAnd Mary said, \u2018Behold, I am the servant of the Lord; let it be to me according to your word.\u2019 And the angel departed from her.\u201D');
+            expect(panel.querySelector('[data-part="art"]').hasAttribute('src')).toBe(false);   // its scene is still to be made
+            expect(panel.classList.contains('words-only')).toBe(true);
+            doors()[16].click();
+            doors()[16].click();
+            expect(panel.classList.contains('words-only')).toBe(false);
             document.getElementById('countdownDayClose').click();
             expect(panel.hidden).toBe(true);
             expect(document.getElementById('countdownViewing').hidden).toBe(true);
@@ -658,7 +714,7 @@ describe('CountdownUI', () => {
             const panel = document.getElementById('countdownDay');
             expect(panel.hidden).toBe(false);
             expect(ui.viewDay).toBeNull();
-            expect(panel.querySelector('[data-part="title"]').textContent).toBe('All who heard it wondered');
+            expect(panel.querySelector('[data-part="title"]').textContent).toBe('Jesus is the eternal Word');
             root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
             expect(panel.hidden).toBe(true);
             expect(ui.isOpen()).toBe(true);
@@ -682,10 +738,10 @@ describe('CountdownUI', () => {
             const music = { isOn: jest.fn(() => true), toggle: jest.fn(), scene: jest.fn(), hush: jest.fn() };
             const { btn, sound } = make([2026, 11, 22, 20, 0, 0], { music });
             btn.click();
-            doors()[11].click();                                           // the 12th: the shepherds' fire
+            doors()[11].click();                                           // the 12th: Mary at Elizabeth's door
             expect(sound.play).toHaveBeenLastCalledWith('door');
             jest.advanceTimersByTime(3200);
-            expect(sound.play).toHaveBeenLastCalledWith('fire');
+            expect(sound.play).toHaveBeenLastCalledWith('knock');
             jest.advanceTimersByTime(9000);
             expect(music.hush).not.toHaveBeenCalled();                     // no carol before the 20th
             doors()[19].click();                                           // the 20th
@@ -705,12 +761,22 @@ describe('CountdownUI', () => {
 
         test('every day has a name, a sound the sound service knows, and a picture; carols from the 20th', () => {
             const { SoundService } = require('../../script.js');
+            const fs = require('fs');
+            const path = require('path');
             expect(ADVENT_DAYS).toHaveLength(26);
             for (let day = 1; day <= 25; day++) {
                 const info = ADVENT_DAYS[day];
                 expect(info.title.length).toBeGreaterThan(3);
                 expect(SoundService.EFFECTS[info.sound]).toBeInstanceOf(Function);
-                expect(info.art).toMatch(/^assets\/advent-\d\d\.webp$/);
+                expect(info.reading).toBe(ChristmasCountdown.READINGS[day].reading);
+                // A day has its own picture, or none yet (never another day's): the file is there
+                if (info.art) {
+                    expect(info.art).toBe(`assets/advent-${String(day).padStart(2, '0')}.webp`);
+                    for (const file of [info.art, info.alive]) expect(fs.existsSync(path.join(__dirname, '../..', file))).toBe(true);
+                } else {
+                    expect(info.alive).toBeNull();
+                    expect(info.flames).toEqual([]);
+                }
                 expect(Boolean(info.carol)).toBe(day >= 20);
                 if (info.carol) expect(SoundService.EFFECTS[info.carol]).toBeInstanceOf(Function);
             }
@@ -815,7 +881,7 @@ describe('CountdownUI', () => {
             expect(open()).toHaveLength(25);
             doors()[18].click();                                           // the December just gone
             expect(ui.storyDate().getFullYear()).toBe(2026);
-            expect(document.getElementById('countdownVerse').textContent).toMatch(/Luke 2:15$/);
+            expect(document.getElementById('countdownVerse').textContent).toMatch(/Luke 2:14, ESV$/);
             document.getElementById('countdownClose').click();
             make([2027, 0, 7, 8, 0, 0]).btn.click();
             expect(document.getElementById('countdownCalendar').hidden).toBe(true);
@@ -830,7 +896,7 @@ describe('CountdownUI', () => {
             expect(ui.scene.glory).toBe(true);
             doors()[0].click();
             expect(ui.scene.glory).toBe(false);
-            expect(document.getElementById('countdownVerse').textContent).toMatch(/Isaiah 9:2$/);
+            expect(document.getElementById('countdownVerse').textContent).toMatch(/Genesis 3:15, ESV$/);
             document.getElementById('countdownToday').click();
             expect(ui.scene.glory).toBe(true);
         });
@@ -848,7 +914,7 @@ describe('CountdownUI', () => {
             expect(document.getElementById('countdownTitle').textContent).toBe('Merry Christmas');
             expect(document.getElementById('countdownSleeps').textContent).toBe('The third day of Christmas');
             expect(document.getElementById('countdownDate').textContent).toBe('The wise men are 10 days away');
-            expect(document.getElementById('countdownVerse').textContent).toMatch(/Matthew 2:1$/);
+            expect(document.getElementById('countdownVerse').textContent).toMatch(/Matthew 2:1, ESV$/);
             expect(ui.scene.story).toMatchObject({ shepherds: 'field', magi: 'near' });
         });
 
