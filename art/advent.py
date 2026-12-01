@@ -628,6 +628,334 @@ def pack_donkey(c):
     return animals.donkey(rng)
 
 
+WILD = Vector((300.0, -300.0, 120.0))        # open country with no village in sight, for the days before Bethlehem
+
+
+def wild_height(x, y):
+    """The lie of the open country about WILD (x, y from its middle): gently rolling, nearly
+    level where the scene is set, rising to bare ridges far off so that the sky has an edge."""
+    p = Vector((x, y, 0.0))
+    r = math.hypot(x, y)
+    roll = 1.3 * noise.noise(p * 0.035 + Vector((7, 3, 0))) + 0.3 * noise.noise(p * 0.12)
+    calm = 0.15 + 0.85 * min(1.0, max(0.0, (r - 6.0) / 18.0))
+    far = max(0.0, r - 55.0)
+    ridge = far * 0.13 * (0.4 + 1.2 * abs(noise.noise(p * 0.011 + Vector((5, 0, 0)))))
+    return roll * calm + ridge
+
+
+def goat_hair():
+    """Tent cloth of black goat's hair, woven in long strips and sewn edge to edge."""
+    m = principled("GoatHair", (0.03, 0.025, 0.02), roughness=0.95, specular=0.1)
+    nt = m.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    scale = nt.nodes.new("ShaderNodeMapping")
+    scale.inputs["Scale"].default_value = (0.02, 1.0, 1.0)     # strips run the tent's length
+    nt.links.new(tc.outputs["Object"], scale.inputs["Vector"])
+    strips = nt.nodes.new("ShaderNodeTexWave")
+    strips.bands_direction = "Y"
+    strips.inputs["Scale"].default_value = 1.35
+    strips.inputs["Distortion"].default_value = 0.25
+    strips.inputs["Detail"].default_value = 3.0
+    nt.links.new(scale.outputs["Vector"], strips.inputs["Vector"])
+    weave = nt.nodes.new("ShaderNodeTexNoise")
+    weave.inputs["Scale"].default_value = 260.0
+    weave.inputs["Detail"].default_value = 6.0
+    nt.links.new(tc.outputs["Object"], weave.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.25
+    ramp.color_ramp.elements[0].color = (0.018, 0.014, 0.011, 1)
+    ramp.color_ramp.elements[1].position = 0.85
+    ramp.color_ramp.elements[1].color = (0.075, 0.058, 0.042, 1)
+    nt.links.new(strips.outputs["Fac"], ramp.inputs["Fac"])
+    mix = nt.nodes.new("ShaderNodeMixRGB")
+    mix.blend_type = "MULTIPLY"
+    mix.inputs["Fac"].default_value = 0.55
+    nt.links.new(ramp.outputs["Color"], mix.inputs["Color1"])
+    nt.links.new(weave.outputs["Fac"], mix.inputs["Color2"])
+    nt.links.new(mix.outputs["Color"], bsdf(m).inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.5
+    bump.inputs["Distance"].default_value = 0.003
+    nt.links.new(weave.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf(m).inputs["Normal"])
+    return m
+
+
+def tent(c, L, at):
+    """A herdsman's tent as the patriarchs lived in and the Bedouin still pitch: a long low
+    roof of goat-hair cloth over three rows of poles, the back and ends hung with the same
+    cloth, the long front open, held by ropes to pegs. It opens towards -y. Returns the lamp's
+    light (the lamp stands on a stone inside)."""
+    mats, sphere = c["mats"], c["sphere"]
+    x0, y0, z0 = at
+    rng = random.Random(5)
+    cols = (-2.9, -0.97, 0.97, 2.9)
+    FRONT, RIDGE, BACK = 1.52, 2.02, 1.22
+    HALF_W, HALF_D = 3.1, 1.7
+
+    def roof(x, y):
+        t = (y + HALF_D) / HALF_D
+        if t <= 1:
+            h = FRONT + (RIDGE - FRONT) * t - 0.07 * math.sin(math.pi * t)
+        else:
+            h = RIDGE + (BACK - RIDGE) * (t - 1) - 0.06 * math.sin(math.pi * (t - 1))
+        # the cloth sags between one pole and the next along the tent, least at the ridge
+        f = 0.0
+        for a, b in zip(cols, cols[1:]):
+            if a <= x <= b:
+                f = math.sin(math.pi * (x - a) / (b - a))
+        if x < cols[0] or x > cols[-1]:
+            h -= 0.5 * (abs(x) - cols[-1])
+        h -= f * (0.11 + 0.05 * abs(t - 1))
+        for cx in cols:                                    # drawn up a little over each pole
+            for cy in (-HALF_D, 0.0, HALF_D):
+                h += 0.05 * math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / 0.05)
+        return h + 0.012 * noise.noise(Vector((x * 2.3, y * 2.3, 1.0)))
+
+    def sheet(name, nu, nv, at_uv):
+        verts = [at_uv(i / nu, j / nv) for j in range(nv + 1) for i in range(nu + 1)]
+        faces = [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i) for j in range(nv) for i in range(nu)]
+        o = L.mesh_object(name, [(x0 + x, y0 + y, z0 + z) for x, y, z in verts], faces)
+        solid = o.modifiers.new("Thickness", "SOLIDIFY")
+        solid.thickness = 0.012
+        assign(o, cloth)
+        return o
+
+    cloth = goat_hair()
+    front_edge = HALF_D + 0.14                             # the roof runs a hand past the front poles and droops
+
+    def roof_at(u, v):
+        x = -HALF_W + 2 * HALF_W * u
+        y = -front_edge + (HALF_D + front_edge) * v
+        if y < -HALF_D:
+            k = (-HALF_D - y) / 0.14
+            return (x, y, roof(x, -HALF_D) - 0.1 * k * k)
+        return (x, y, roof(x, y))
+
+    def hang(u, v, edge, out):
+        """A wall: v = 0 at the roof's edge, 1 on the ground, leaning out a little and hanging in folds."""
+        px, py, top = edge(u)
+        fold = 0.035 * math.sin(u * 46.0 + 1.3 * math.sin(u * 11.0)) * v + 0.02 * noise.noise(Vector((u * 9.0, v * 3.0, 4.0)))
+        belly = 0.05 * math.sin(math.pi * v)
+        d = 0.16 * v + fold + belly
+        return (px + out[0] * d, py + out[1] * d, top * (1 - v) + 0.01 * v)
+
+    sheet("TentRoof", 150, 84, roof_at)
+    sheet("TentBack", 150, 22, lambda u, v: hang(u, v, lambda u: (-HALF_W + 2 * HALF_W * u, HALF_D, roof(-HALF_W + 2 * HALF_W * u, HALF_D)), (0, 1)))
+    for side in (-1, 1):
+        sheet("TentEnd", 70, 22, lambda u, v, side=side: hang(u, v, lambda u: (side * HALF_W, -0.9 + (HALF_D + 0.9) * u, roof(side * HALF_W, -0.9 + (HALF_D + 0.9) * u)), (side, 0)))
+
+    rope = principled("TentRope", (0.3, 0.24, 0.15), roughness=0.9)
+    add_bump(rope, scale=220.0, strength=0.5)
+    for cx in cols:
+        for cy, tall in ((-HALF_D, FRONT), (0.0, RIDGE), (HALF_D, BACK)):
+            lean = rng.uniform(-0.03, 0.03)
+            top = roof(cx, cy) - 0.012
+            L.tube("TentPole", [(x0 + cx + lean, y0 + cy, z0 - 0.05), (x0 + cx, y0 + cy, z0 + top)], 0.034, mats["timber"], resolution=10)
+        # a rope from the front and the back pole of each row to a peg driven in aslant
+        for cy, away in ((-HALF_D, -1), (HALF_D, 1)):
+            top = roof(cx, cy)
+            px, py = cx + rng.uniform(-0.12, 0.12), cy + away * (2.0 if away < 0 else 1.5)
+            pz = wild_height(x0 - WILD.x + px, y0 - WILD.y + py) - wild_height(x0 - WILD.x, y0 - WILD.y)
+            mid = ((cx + px) / 2, (cy + py) / 2, (top + pz) / 2 - 0.03)
+            L.tube("TentRope", [(x0 + cx, y0 + cy, z0 + top), (x0 + mid[0], y0 + mid[1], z0 + mid[2]), (x0 + px, y0 + py, z0 + pz + 0.1)], 0.008, rope, resolution=6)
+            L.tube("TentPeg", [(x0 + px + 0.0, y0 + py + away * 0.07, z0 + pz - 0.14), (x0 + px, y0 + py - away * 0.05, z0 + pz + 0.17)], 0.017, mats["timber"], resolution=8)
+    for side in (-1, 1):                                   # and from the end poles of the ridge
+        top = roof(side * 2.9, 0.0)
+        px = side * 4.9
+        pz = wild_height(x0 - WILD.x + px, y0 - WILD.y) - wild_height(x0 - WILD.x, y0 - WILD.y)
+        L.tube("TentRope", [(x0 + side * 2.9, y0, z0 + top), (x0 + side * 3.9, y0, z0 + (top + pz) / 2 + 0.2), (x0 + px, y0, z0 + pz + 0.1)], 0.008, rope, resolution=6)
+        L.tube("TentPeg", [(x0 + px + side * 0.07, y0, z0 + pz - 0.14), (x0 + px - side * 0.05, y0, z0 + pz + 0.17)], 0.017, mats["timber"], resolution=8)
+
+    # Within: a floor of beaten earth with a rush mat, bedding rolled against the back, store
+    # jars and a waterskin's worth of household, and a lamp on a flat stone.
+    mat = cube("TentMat", (3.4, 1.7, 0.014), (x0 + 0.5, y0 + 0.35, z0 + 0.012), bevel=0.004)
+    assign(mat, bpy.data.materials.get("Rush") or varied_rush())
+    wool = L.varied("Bedding", (0.2, 0.09, 0.05), (0.42, 0.2, 0.1), roughness=0.95, bump=0.8, bump_scale=60.0, tex_scale=14.0)
+    L.tube("Bedroll", [(x0 + 1.0, y0 + 1.25, z0 + 0.16), (x0 + 2.3, y0 + 1.3, z0 + 0.16)], 0.15, wool, resolution=14)
+    L.tube("Bedroll", [(x0 + 1.15, y0 + 1.2, z0 + 0.43), (x0 + 2.2, y0 + 1.27, z0 + 0.43)], 0.12, mats["wool"], resolution=14)
+    for jx, jy, k in ((-1.9, 1.05, 1.0), (-2.35, 0.75, 0.78), (-1.45, 1.2, 0.62)):
+        jar = L.lathe("TentJar", [(0.0, 0.0), (0.07 * k, 0.0), (0.2 * k, 0.16 * k), (0.25 * k, 0.4 * k), (0.2 * k, 0.6 * k), (0.1 * k, 0.7 * k), (0.115 * k, 0.76 * k), (0.09 * k, 0.76 * k)], segments=28, subsurf=2)
+        jar.location = (x0 + jx, y0 + jy, z0)
+        assign(jar, mats["clay"])
+    slab = L.boulder(rng, mats["limestone"], 0.2)
+    slab.scale = (1.0, 0.8, 0.3)
+    slab.location = (x0 - 0.85, y0 + 0.55, z0 + 0.02)
+    return lamp(mats, sphere, (x0 - 0.85, y0 + 0.55, z0 + 0.075), deg(200), 55)
+
+
+def bramble(L, rng, mat, at, size=1.0):
+    """A thorn bush, dead and dry: arching canes from one root, each set with thorns
+    (Genesis 3:18, "thorns and thistles it shall bring forth for you")."""
+    verts, edges, radii = [(0.0, 0.0, -0.05)], [], [0.02 * size]
+
+    def cane(parent, pos, heading, seg, radius, n, shoots):
+        for k in range(n):
+            heading = (heading + Vector((rng.uniform(-0.22, 0.22), rng.uniform(-0.22, 0.22), -0.13 + rng.uniform(-0.06, 0.06)))).normalized()
+            pos = pos + heading * seg
+            if pos.z < 0.015:
+                pos.z, heading.z = 0.015, abs(heading.z) * 0.3
+            verts.append(tuple(pos))
+            radii.append(radius * (1 - 0.75 * (k + 1) / n))
+            edges.append((parent, len(verts) - 1))
+            parent = len(verts) - 1
+            for _ in range(2):                                 # thorns: short, sharp, at any angle
+                side = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.6, 1.0))).normalized()
+                verts.append(tuple(pos + side * rng.uniform(0.022, 0.04) * size))
+                radii.append(0.0012)
+                edges.append((parent, len(verts) - 1))
+            if shoots and rng.random() < 0.4:
+                a = rng.uniform(0, 6.283)
+                cane(parent, pos, (heading + Vector((math.cos(a), math.sin(a), 0.5))).normalized(), seg * 0.8, radii[parent] * 0.8, max(3, n // 2), False)
+
+    for _ in range(rng.randint(6, 9)):
+        a = rng.uniform(0, 6.283)
+        lean = rng.uniform(0.25, 0.9)
+        cane(0, Vector((0, 0, 0)), Vector((math.cos(a) * lean, math.sin(a) * lean, 1.0)).normalized(), rng.uniform(0.07, 0.11) * size, rng.uniform(0.008, 0.013) * size, rng.randint(7, 11), True)
+    o = L.mesh_object("Bramble", verts, [], edges=edges)
+    o.modifiers.new("Skin", "SKIN")
+    for i, r in enumerate(radii):
+        o.data.skin_vertices[0].data[i].radius = (r, r)
+    o.data.skin_vertices[0].data[0].use_root = True
+    assign(o, mat)
+    o.location = at
+    o.rotation_euler = (0, 0, rng.uniform(0, 6.283))
+    return o
+
+
+def serpent(L, sphere, at, yaw, height, length=2.8):
+    """A snake going over the ground in its S, its head raised a little at the end nearer
+    `yaw`. `at` is its middle (x, y); `height(x, y)` is the ground it lies on, which it follows."""
+    skin = principled("SerpentSkin", (0.05, 0.045, 0.03), roughness=0.36, specular=0.5)
+    nt = skin.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    cells = nt.nodes.new("ShaderNodeTexVoronoi")                # scales
+    cells.inputs["Scale"].default_value = 240.0
+    nt.links.new(tc.outputs["Object"], cells.inputs["Vector"])
+    mottle = nt.nodes.new("ShaderNodeTexNoise")                 # dull blotches, as a viper of that country has
+    mottle.inputs["Scale"].default_value = 22.0
+    mottle.inputs["Detail"].default_value = 3.0
+    nt.links.new(tc.outputs["Object"], mottle.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.42
+    ramp.color_ramp.elements[0].color = (0.022, 0.018, 0.012, 1)
+    ramp.color_ramp.elements[1].position = 0.62
+    ramp.color_ramp.elements[1].color = (0.11, 0.085, 0.05, 1)
+    nt.links.new(mottle.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf(skin).inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.9
+    bump.inputs["Distance"].default_value = 0.0015
+    nt.links.new(cells.outputs["Distance"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf(skin).inputs["Normal"])
+
+    cs, sn = math.cos(yaw), math.sin(yaw)
+    n = 110
+    verts, radii = [], []
+    for i in range(n + 1):
+        t = i / n                                              # 0 at the tail's tip, 1 where the head begins
+        along = (t - 0.5) * length * 0.6
+        across = 0.3 * math.sin(t * 11.5 + 0.4) * (0.3 + 0.7 * math.sin(math.pi * min(1.0, t * 1.1))) * (1 - 0.6 * max(0.0, t - 0.85) / 0.15)
+        thick = 0.04 * min(1.0, t / 0.35) ** 0.7              # tapering away to the tail
+        if t > 0.9:
+            thick *= 1 - 0.25 * (t - 0.9) / 0.1                # the neck
+        x, y = at[0] + along * cs - across * sn, at[1] + along * sn + across * cs
+        u = min(1.0, max(0.0, (t - 0.7) / 0.22))
+        rise = 0.3 * u * u * (3 - 2 * u)                      # the neck reared, the head carried level above it
+        verts.append((x, y, height(x, y) + thick * 0.8 + rise))
+        radii.append((thick, thick * 0.86))
+    o = L.mesh_object("Serpent", verts, [], edges=[(i, i + 1) for i in range(n)])
+    o.modifiers.new("Skin", "SKIN")
+    for i, r in enumerate(radii):
+        o.data.skin_vertices[0].data[i].radius = r
+    o.data.skin_vertices[0].data[0].use_root = True
+    sub = o.modifiers.new("Subsurf", "SUBSURF")
+    sub.levels = sub.render_levels = 2
+    assign(o, skin)
+    # The head: broad and flat, wider than the neck behind it, pointing the way the body ends.
+    tip, prev = Vector(verts[-1]), Vector(verts[-6])
+    heading = (tip - prev).normalized()
+    head = sphere("SerpentHead", 1.0, tuple(tip + heading * 0.04), scale=(0.085, 0.05, 0.03), segments=24)
+    head.rotation_euler = (0, -math.asin(max(-1.0, min(1.0, heading.z))) * 0.6, math.atan2(heading.y, heading.x))
+    assign(head, skin)
+    return o
+
+
+def wilderness(c):
+    """Open country far from the village: its own rolling ground with stones and dry grass, an
+    old olive or two, and the things set out in it for the days before Bethlehem (a tent of the
+    patriarchs). Returns {"ground": [...], "tent": [...], "lamp": the tent's lamp light}."""
+    import __main__ as L                                   # art/countdown.py, whose builders these are
+    mats = c["mats"]
+    rng = random.Random(77)
+    made = {}
+    before = set(bpy.data.objects)
+
+    def patch(name, half, n, lift, micro):
+        verts, faces = [], []
+        for j in range(n + 1):
+            y = -half + 2 * half * j / n
+            for i in range(n + 1):
+                x = -half + 2 * half * i / n
+                p = Vector((x, y, 0.0))
+                m = (0.035 * noise.noise(p * 1.1) + 0.015 * noise.noise(p * 3.7) + 0.006 * noise.noise(p * 13.0)) if micro else 0.0
+                verts.append((WILD.x + x, WILD.y + y, WILD.z + wild_height(x, y) + lift + m))
+        for j in range(n):
+            for i in range(n):
+                a = j * (n + 1) + i
+                faces.append((a, a + 1, a + n + 2, a + n + 1))
+        o = L.mesh_object(name, verts, faces)
+        assign(o, bpy.data.materials["Ground"])
+        return o
+
+    patch("WildLand", 340.0, 240, 0.0, False)
+    patch("WildNear", 14.0, 520, 0.03, True)
+    for _ in range(90):
+        a, r = rng.uniform(0, 6.283), 2.0 + 22.0 * rng.random() ** 0.7
+        x, y = r * math.cos(a), r * math.sin(a)
+        size = rng.choice([0.04, 0.06, 0.06, 0.09, 0.12, 0.2, 0.32])
+        st = L.boulder(rng, mats["limestone" if rng.random() < 0.6 else "rock"], size)
+        if math.hypot(x + 9.3, y + 5.6) < 3.2:             # (clear ground where the serpent goes)
+            x, y = x - 9.0, y - 7.0
+        st.location = (WILD.x + x, WILD.y + y, WILD.z + wild_height(x, y) + size * 0.12)
+        st.rotation_euler = (0, 0, rng.uniform(0, 6.283))
+    tuft_obj = c["sphere"]("WildTuft", 0.16, (0, 0, -0.1), scale=(1, 1, 0.5), segments=8)
+    assign(tuft_obj, mats["earth"])
+    L.strands(tuft_obj, mats["dry_grass"], 260, 0.22, children=5, thickness=0.0028, random_dir=0.28)
+    tuft = L.into_collection([tuft_obj], "WildTuft")
+    for _ in range(260):
+        a, r = rng.uniform(0, 6.283), 1.5 + 30.0 * rng.random() ** 0.8
+        x, y = r * math.cos(a), r * math.sin(a)
+        if (abs(x) < 3.6 and -3.0 < y - 4.0 < 2.2) or math.hypot(x + 9.6, y + 4.2) < 2.6:   # none inside the tent, nor where the serpent goes
+            continue
+        L.instance(tuft, (WILD.x + x, WILD.y + y, WILD.z + wild_height(x, y) + 0.02), rng.uniform(0, 6.28), rng.uniform(0.5, 1.4))
+    for x, y, size in ((-16.0, 19.0, 1.3), (19.0, 26.0, 1.0)):
+        tree = L.group(L.olive(rng, mats, size), (WILD.x + x, WILD.y + y, WILD.z + wild_height(x, y)), rng.uniform(0, 360))
+    made["ground"] = L.new_objects(before)
+
+    before = set(bpy.data.objects)
+    tx, ty = 0.0, 4.0
+    made["lamp"] = tent(c, L, (WILD.x + tx, WILD.y + ty, WILD.z + wild_height(tx, ty) + 0.04))
+    for x, y, yaw, lamb in ((4.9, 2.7, 120, False), (6.2, 3.7, 75, False), (5.5, 1.6, 100, True), (7.3, 2.4, 60, False)):
+        ewe = animals.sheep(rng, lying=True, lamb=lamb)      # his flock, lying down for the night
+        ewe.location = (WILD.x + x, WILD.y + y, WILD.z + wild_height(x, y) + 0.035)
+        ewe.rotation_euler = (0, 0, deg(yaw))
+    made["tent"] = L.new_objects(before)
+
+    # The ground outside the garden: thorns, stones, and the serpent.
+    before = set(bpy.data.objects)
+    dry = L.varied("ThornWood", (0.05, 0.04, 0.03), (0.2, 0.16, 0.11), roughness=0.9, bump=0.6, bump_scale=60.0, tex_scale=20.0)
+    for x, y, size in ((-10.25, -5.55, 1.0), (-8.45, -5.2, 1.15), (-11.4, -3.6, 1.3), (-8.3, -2.6, 0.9), (-12.6, -0.5, 1.4),
+                       (-9.1, 0.8, 1.2), (-12.0, 3.5, 1.3), (-7.2, -4.0, 0.8), (-14.6, 2.0, 1.1), (-10.6, 6.5, 1.4)):
+        bramble(L, rng, dry, (WILD.x + x, WILD.y + y, WILD.z + wild_height(x, y) + 0.03), size)
+    sx, sy = -9.75, -3.9
+    serpent(L, c["sphere"], (WILD.x + sx, WILD.y + sy), deg(8),
+            lambda x, y: WILD.z + wild_height(x - WILD.x, y - WILD.y) + 0.03 + 0.035 * noise.noise(Vector((x - WILD.x, y - WILD.y, 0.0)) * 1.1)
+            + 0.015 * noise.noise(Vector((x - WILD.x, y - WILD.y, 0.0)) * 3.7) + 0.006 * noise.noise(Vector((x - WILD.x, y - WILD.y, 0.0)) * 13.0))
+    made["thorns"] = L.new_objects(before)
+    return made
+
+
 # ---------------------------------------------------------------------------
 # The twenty-five moments
 # ---------------------------------------------------------------------------
@@ -642,11 +970,12 @@ def shoot(c):
     town = Vector((TOWN.x, TOWN.y, ground(TOWN.x, TOWN.y) + 5.0))
     st = street(c, ground)
     rm = room(c)
+    wild = wilderness(c)
     donkey = pack_donkey(c)
     everyone = dict(cast)
     everyone.update(extra)
     everyone["Donkey"] = donkey
-    props = {"notice": st["notice"], "scroll": rm["scroll"], "census": rm["census"]}
+    props = {"notice": st["notice"], "scroll": rm["scroll"], "census": rm["census"], "tent": wild["tent"], "thorns": wild["thorns"]}
     hidden_first = list(c["actors"]) + list(extra.values()) + [donkey]
     temp = []
 
@@ -876,14 +1205,29 @@ def shoot(c):
         return dict(cam=((-0.6, -10.2, 1.4), (0.1, 0.6, 2.5), 36), who=stage("shepherds-manger"), exposure=0.25,
                     sky=dict(star=((0.0, 0.6, 5.4), 0.7)), stir_named=("MangerLight", 1.4))
 
+    def wild_at(x, y, lift=0.0):
+        return (WILD.x + x, WILD.y + y, WILD.z + wild_height(x, y) + lift)
+
+    def promise():    # Genesis 3:15: thorns, the serpent, and the first light of a promise
+        import __main__ as L
+        temp.append(L.sun("DawnSun", (0.27, -0.95, -0.16), 2.4, (1.0, 0.6, 0.34), angle=3.0))     # low, from where the day is coming
+        return dict(cam=(wild_at(-9.0, -7.0, 0.3), wild_at(-11.6, 3.0, 0.8), 30), who=[], props=["thorns"], wild=True, exposure=0.95,
+                    sky=dict(dawn=True, bright=True, rise=0.2), hide_family=True)
+
+    def abram():      # Genesis 12:1-3: a tent in open country, and a sky of stars past counting
+        g = wild_at(-3.5, -2.0)
+        e = put("Elder", g[0], g[1], to(g[0], g[1], WILD.x - 40.0, WILD.y + 200.0), z=g[2] + 0.03)
+        return dict(cam=(wild_at(1.6, -8.5, 0.75), wild_at(-0.6, 4.0, 3.3), 26), who=[e], props=["tent"], wild=True, exposure=0.9,
+                    sky=dict(many=True), hide_family=True)
+
     # The calendar's 25 days follow the owner's reading plan of 2026-12-01 (countdown.js,
     # ChristmasCountdown.READINGS). The plans above keep the names they were first built under;
     # this says which of them is each day's picture. None: that day's scene is still to be made
     # (the page shows its words alone, NO_PICTURE_YET in countdown.js). Plans not listed here
     # (the decree, the census, the roads, the inn) belong to no day now and are kept as sets.
     days = [None,
-            None,     # 1  Genesis 3:15     God's first promise of a Savior
-            None,     # 2  Genesis 12:1-3   All nations will be blessed
+            promise,  # 1  Genesis 3:15     thorns, the serpent, first light
+            abram,    # 2  Genesis 12:1-3   Abram's tent under the stars
             day2,     # 3  Isaiah 7:14      the scroll of Isaiah by lamplight
             day1,     # 4  Isaiah 9:2       the Star over the dark land
             None,     # 5  Isaiah 9:6-7     Unto us a child is born
@@ -943,6 +1287,8 @@ def shoot(c):
             show(o, bool(plan.get("street")))
         for o in rm["shell"] + rm["table"]:                # and the room on its
             o.hide_render = not plan.get("room")
+        for o in wild["ground"]:                           # and the open country on its
+            o.hide_render = not plan.get("wild")
         for node, was in window_glow:
             node.inputs["Strength" if "Strength" in node.inputs else "Emission Strength"].default_value = was * plan.get("windows", 1.0)
         for o in plan["who"]:

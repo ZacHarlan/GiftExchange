@@ -250,6 +250,7 @@ class ChristmasCountdown {
 // have no flame of their own there: art/advent.py leaves it out and notes the place in
 // art/build/advent.json.
 const ADVENT_FLAMES = {
+    2: [[0.4875, 0.8195, 0.0012]],
     3: [[0.808, 0.3559, 0.00855]],
     10: [[0.3324, 0.6903, 0.00214]],
 };
@@ -260,7 +261,7 @@ const ADVENT_FLAMES = {
 // over it so that one thing in the scene stirs; a day in NO_PICTURE_YET has none and shows
 // its words alone), the sound heard as the door opens and, from the 20th, a few bars of a
 // carol (both are effects of SoundService in script.js).
-const NO_PICTURE_YET = [1, 2, 5, 6, 8, 9, 11, 12, 13, 14, 15, 21];
+const NO_PICTURE_YET = [5, 6, 8, 9, 11, 12, 13, 14, 15, 21];
 const ADVENT_DAYS = [null,
     ['wind'], ['sheep'], ['chime'], ['harp'], ['lullaby'],
     ['chime'], ['sheep'], ['wind'], ['chime'], ['harp'],

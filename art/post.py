@@ -275,7 +275,8 @@ def night_sky(size, seed, notes):
     """The sky behind a day of the Advent calendar (art/advent.py renders none): deep blue paling
     to the horizon, stars, and whatever `notes` asks for — `dawn` (first light low down),
     `star` (x, y, size: the Star of Bethlehem), `glory` (x, y, size: the angel's light) and
-    `host` (the heavenly host: a multitude of small lights)."""
+    `host` (the heavenly host: a multitude of small lights) and `many` (stars past counting, with
+    the Milky Way)."""
     import random
     w, h = size
     rng = random.Random(seed)
@@ -287,7 +288,7 @@ def night_sky(size, seed, notes):
         t = (y / (h * 0.72)) ** 1.6 if y < h * 0.72 else 1.0
         rgb = [top[i] + (low[i] - top[i]) * min(1.0, t) for i in range(3)]
         if notes.get("dawn"):                      # warmth where the sun will come
-            k = max(0.0, (y - h * 0.38) / (h * 0.34))
+            k = max(0.0, (y - h * (0.38 - notes.get("rise", 0.0))) / (h * 0.34))     # `rise`: the light stands higher
             k = min(1.0, k) ** 1.5 * (0.95 if notes.get("bright") else 0.6)
             rgb = [rgb[i] + ((255, 176, 112)[i] - rgb[i]) * k for i in range(3)]
         column.putpixel((0, y), tuple(int(v) for v in rgb))
@@ -295,7 +296,7 @@ def night_sky(size, seed, notes):
 
     stars = Image.new("RGBA", size, (0, 0, 0, 0))
     d = ImageDraw.Draw(stars)
-    count = 500 if notes.get("dawn") else 1500
+    count = 500 if notes.get("dawn") else 420 if notes.get("many") else 1500
     for _ in range(count):
         x, y = rng.uniform(0, w), rng.uniform(0, h * 0.8)
         b = rng.random() ** 3
@@ -304,6 +305,40 @@ def night_sky(size, seed, notes):
         tint = rng.choice([(255, 255, 255), (210, 225, 255), (255, 240, 215)])
         d.ellipse((x - r, y - r, x + r, y + r), fill=(*tint, a))
     sky = Image.alpha_composite(sky, stars.filter(ImageFilter.GaussianBlur(0.6 * w / 1920)))
+
+    if notes.get("many"):
+        # Stars past counting (Genesis 15:5): the Milky Way, a river of faint stars and soft light
+        # slanting up the sky, and many more stars over all of it.
+        band = Image.new("RGBA", size, (0, 0, 0, 0))
+        fine = Image.new("RGBA", size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(fine)
+        slope, x_mid, y_mid = -0.55, w * 0.56, h * 0.3
+        for _ in range(240):
+            t = rng.uniform(-0.75, 0.75) * w
+            off = rng.gauss(0, 0.045) * w
+            x, y = x_mid + t - off * slope * 0.5, y_mid + t * slope + off
+            r = rng.uniform(0.03, 0.085) * w
+            tint = rng.choice([(150, 170, 230), (190, 190, 225), (225, 205, 190)])
+            band = Image.alpha_composite(band, radial_glow(size, (x, y), r, color=tint, max_alpha=int(rng.uniform(9, 20))))
+        for _ in range(9000):
+            t = rng.uniform(-0.8, 0.8) * w
+            off = rng.gauss(0, 0.06) * w
+            if abs(off) < 0.012 * w and rng.random() < 0.55:        # the dark lane down its middle
+                continue
+            x, y = x_mid + t - off * slope * 0.5, y_mid + t * slope + off
+            if not (0 <= x < w and 0 <= y < h * 0.8):
+                continue
+            b = rng.random() ** 4
+            r = (0.35 + 0.8 * b) * w / 1920
+            d.ellipse((x - r, y - r, x + r, y + r), fill=(235, 238, 255, int((45 + 150 * b) * (1 - 0.5 * y / (h * 0.8)))))
+        for _ in range(4200):                              # most of them faint; a few great ones
+            x, y = rng.uniform(0, w), rng.uniform(0, h * 0.8)
+            b = rng.random() ** 7
+            r = (0.3 + 1.9 * b) * w / 1920
+            tint = rng.choice([(255, 255, 255), (205, 222, 255), (255, 236, 205)])
+            d.ellipse((x - r, y - r, x + r, y + r), fill=(*tint, int((22 + 233 * b) * (1 - 0.55 * y / (h * 0.8)))))
+        sky = Image.alpha_composite(sky, band.filter(ImageFilter.GaussianBlur(10 * w / 1920)))
+        sky = Image.alpha_composite(sky, fine.filter(ImageFilter.GaussianBlur(0.45 * w / 1920)))
 
     if notes.get("host"):
         lights = Image.new("RGBA", size, (0, 0, 0, 0))
