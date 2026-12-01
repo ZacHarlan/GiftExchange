@@ -85,15 +85,16 @@ class ChristmasCountdown {
     }
 
     // The Christmas story as it unfolds, for the date on `now`'s own calendar:
-    //   verse      what is read under the picture today ({ text, ref }). From 1 December a new
-    //              one each day: four of promise, then Luke 2:1-20, ending on Christmas Eve.
-    //              After Christmas: John 1:14, then the Magi's journey, Matthew 2:1-11.
-    //   shepherds  'field' (keeping watch by their fire), 'road' (the day they say "Let us now
-    //              go even unto Bethlehem") or 'manger' (from the day they find the child until
+    //   verse      what is read under the picture today ({ text, ref }): from 1 to 25 December
+    //              a verse of that day's reading (READINGS). After Christmas: John 1:14, then
+    //              the Magi's journey, Matthew 2:1-11.
+    //   shepherds  'field' (keeping watch by their fire), 'road' (the morning of the 20th, the
+    //              day "they went with haste") or 'manger' (from that afternoon until
     //              Christmas Day; then "the shepherds returned")
     //   magi       null, or how near the caravan has come: 'far', 'mid', 'near' — and 'manger'
     //              on Epiphany, 6 January, when they kneel with their gifts
     //   host       true on the days the angel and the heavenly host appear to the shepherds
+    //              (the 18th and 19th, Luke 2:8-14)
     //   star       0..1, how bright the star has grown (it grows through the last 30 days)
 //   doors      how many doors of the Advent calendar are open (null outside the season)
     //   season     see season()
@@ -111,7 +112,7 @@ class ChristmasCountdown {
             season,
         };
         if (season.name === 'christmas') {
-            return { ...story, verse: ChristmasCountdown.CHRISTMAS_VERSE, shepherds: 'manger', magi: 'near', star: 1 };
+            return { ...story, verse: ChristmasCountdown.VERSES[25], shepherds: 'manger', magi: 'near', star: 1 };
         }
         if (season.name === 'twelve' || season.name === 'epiphany') {
             return {
@@ -124,9 +125,9 @@ class ChristmasCountdown {
         if (season.name !== 'advent') return story;
         const day = season.day;
         story.verse = ChristmasCountdown.VERSES[day];
-        story.shepherds = day <= 18 ? 'field' : day === 19 ? 'road' : 'manger';
+        story.shepherds = day <= 19 ? 'field' : day === 20 && now.getHours() < 12 ? 'road' : 'manger';
         story.magi = day <= 11 ? 'far' : day <= 20 ? 'mid' : 'near';
-        story.host = day >= 13 && day <= 18;
+        story.host = day === 18 || day === 19;
         return story;
     }
 
@@ -157,59 +158,81 @@ class ChristmasCountdown {
         return { light, dawn: hour < 12 };
     }
 
-    static get CHRISTMAS_VERSE() {
-        return { text: 'For unto us a child is born, unto us a son is given.', ref: 'Isaiah 9:6' };
-    }
-
-    // 26 December (index 0) to Epiphany, 6 January (index 11). King James Version.
+    // Every verse on this screen is from the ESV (owner's wish, 2026-12-01), word for word; where
+    // a verse is taken out of a longer speech, the quotation mark left hanging at its start or
+    // end is not kept.
+    // 26 December (index 0) to Epiphany, 6 January (index 11).
     static get AFTER_VERSES() {
         const v = (ref, text) => ({ ref, text });
         return [
-            v('John 1:14', 'And the Word was made flesh, and dwelt among us, (and we beheld his glory, the glory as of the only begotten of the Father,) full of grace and truth.'),
-            v('Matthew 2:1', 'Now when Jesus was born in Bethlehem of Judaea in the days of Herod the king, behold, there came wise men from the east to Jerusalem,'),
-            v('Matthew 2:2', 'Saying, Where is he that is born King of the Jews? for we have seen his star in the east, and are come to worship him.'),
-            v('Matthew 2:3', 'When Herod the king had heard these things, he was troubled, and all Jerusalem with him.'),
-            v('Matthew 2:4', 'And when he had gathered all the chief priests and scribes of the people together, he demanded of them where Christ should be born.'),
-            v('Matthew 2:5', 'And they said unto him, In Bethlehem of Judaea: for thus it is written by the prophet,'),
-            v('Matthew 2:6', 'And thou Bethlehem, in the land of Juda, art not the least among the princes of Juda: for out of thee shall come a Governor, that shall rule my people Israel.'),
-            v('Matthew 2:7', 'Then Herod, when he had privily called the wise men, enquired of them diligently what time the star appeared.'),
-            v('Matthew 2:8', 'And he sent them to Bethlehem, and said, Go and search diligently for the young child; and when ye have found him, bring me word again, that I may come and worship him also.'),
-            v('Matthew 2:9', 'When they had heard the king, they departed; and, lo, the star, which they saw in the east, went before them, till it came and stood over where the young child was.'),
-            v('Matthew 2:10', 'When they saw the star, they rejoiced with exceeding great joy.'),
-            v('Matthew 2:11', 'And when they were come into the house, they saw the young child with Mary his mother, and fell down, and worshipped him: and when they had opened their treasures, they presented unto him gifts; gold, and frankincense, and myrrh.'),
+            v('John 1:14', 'And the Word became flesh and dwelt among us, and we have seen his glory, glory as of the only Son from the Father, full of grace and truth.'),
+            v('Matthew 2:1', 'Now after Jesus was born in Bethlehem of Judea in the days of Herod the king, behold, wise men from the east came to Jerusalem,'),
+            v('Matthew 2:2', 'saying, “Where is he who has been born king of the Jews? For we saw his star when it rose and have come to worship him.”'),
+            v('Matthew 2:3', 'When Herod the king heard this, he was troubled, and all Jerusalem with him;'),
+            v('Matthew 2:4', 'and assembling all the chief priests and scribes of the people, he inquired of them where the Christ was to be born.'),
+            v('Matthew 2:5', 'They told him, “In Bethlehem of Judea, for so it is written by the prophet:'),
+            v('Matthew 2:6', 'And you, O Bethlehem, in the land of Judah, are by no means least among the rulers of Judah; for from you shall come a ruler who will shepherd my people Israel.'),
+            v('Matthew 2:7', 'Then Herod summoned the wise men secretly and ascertained from them what time the star had appeared.'),
+            v('Matthew 2:8', 'And he sent them to Bethlehem, saying, “Go and search diligently for the child, and when you have found him, bring me word, that I too may come and worship him.”'),
+            v('Matthew 2:9', 'After listening to the king, they went on their way. And behold, the star that they had seen when it rose went before them until it came to rest over the place where the child was.'),
+            v('Matthew 2:10', 'When they saw the star, they rejoiced exceedingly with great joy.'),
+            v('Matthew 2:11', 'And going into the house, they saw the child with Mary his mother, and they fell down and worshiped him. Then, opening their treasures, they offered him gifts, gold and frankincense and myrrh.'),
         ];
     }
 
-    // King James Version (public domain). Index 0 is shown outside December; 1-24 on that day.
-    static get VERSES() {
-        const v = (ref, text) => ({ ref, text });
-        return [
-            v('Luke 2:14', 'Glory to God in the highest, and on earth peace, good will toward men.'),
-            v('Isaiah 9:2', 'The people that walked in darkness have seen a great light: they that dwell in the land of the shadow of death, upon them hath the light shined.'),
-            v('Isaiah 7:14', 'Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.'),
-            v('Micah 5:2', 'But thou, Bethlehem Ephratah, though thou be little among the thousands of Judah, yet out of thee shall he come forth unto me that is to be ruler in Israel; whose goings forth have been from of old, from everlasting.'),
-            v('Luke 1:30–31', 'And the angel said unto her, Fear not, Mary: for thou hast found favour with God. And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.'),
-            v('Luke 2:1', 'And it came to pass in those days, that there went out a decree from Caesar Augustus, that all the world should be taxed.'),
-            v('Luke 2:2', '(And this taxing was first made when Cyrenius was governor of Syria.)'),
-            v('Luke 2:3', 'And all went to be taxed, every one into his own city.'),
-            v('Luke 2:4', 'And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)'),
-            v('Luke 2:5', 'To be taxed with Mary his espoused wife, being great with child.'),
-            v('Luke 2:6', 'And so it was, that, while they were there, the days were accomplished that she should be delivered.'),
-            v('Luke 2:7', 'And she brought forth her firstborn son, and wrapped him in swaddling clothes, and laid him in a manger; because there was no room for them in the inn.'),
-            v('Luke 2:8', 'And there were in the same country shepherds abiding in the field, keeping watch over their flock by night.'),
-            v('Luke 2:9', 'And, lo, the angel of the Lord came upon them, and the glory of the Lord shone round about them: and they were sore afraid.'),
-            v('Luke 2:10', 'And the angel said unto them, Fear not: for, behold, I bring you good tidings of great joy, which shall be to all people.'),
-            v('Luke 2:11', 'For unto you is born this day in the city of David a Saviour, which is Christ the Lord.'),
-            v('Luke 2:12', 'And this shall be a sign unto you; Ye shall find the babe wrapped in swaddling clothes, lying in a manger.'),
-            v('Luke 2:13', 'And suddenly there was with the angel a multitude of the heavenly host praising God, and saying,'),
-            v('Luke 2:14', 'Glory to God in the highest, and on earth peace, good will toward men.'),
-            v('Luke 2:15', 'And it came to pass, as the angels were gone away from them into heaven, the shepherds said one to another, Let us now go even unto Bethlehem, and see this thing which is come to pass, which the Lord hath made known unto us.'),
-            v('Luke 2:16', 'And they came with haste, and found Mary, and Joseph, and the babe lying in a manger.'),
-            v('Luke 2:17', 'And when they had seen it, they made known abroad the saying which was told them concerning this child.'),
-            v('Luke 2:18', 'And all they that heard it wondered at those things which were told them by the shepherds.'),
-            v('Luke 2:19', 'But Mary kept all these things, and pondered them in her heart.'),
-            v('Luke 2:20', 'And the shepherds returned, glorifying and praising God for all the things that they had heard and seen, as it was told unto them.'),
+    // The 25 days of Advent (index 0 is unused): the day's reading and its theme, as the owner
+    // set them out on 2026-12-01 (the promise of a Savior, preparing the way, the birth of
+    // Jesus, the gift of salvation), and one verse of that reading to show.
+    static get READINGS() {
+        const r = (reading, theme, ref, text) => ({ reading, theme, ref, text });
+        return [null,
+            r('Genesis 3:15', 'God’s first promise of a Savior', 'Genesis 3:15', 'I will put enmity between you and the woman, and between your offspring and her offspring; he shall bruise your head, and you shall bruise his heel.'),
+            r('Genesis 12:1–3', 'All nations will be blessed', 'Genesis 12:3', 'I will bless those who bless you, and him who dishonors you I will curse, and in you all the families of the earth shall be blessed.'),
+            r('Isaiah 7:14', 'The promise of Immanuel', 'Isaiah 7:14', 'Therefore the Lord himself will give you a sign. Behold, the virgin shall conceive and bear a son, and shall call his name Immanuel.'),
+            r('Isaiah 9:2', 'A light in the darkness', 'Isaiah 9:2', 'The people who walked in darkness have seen a great light; those who dwelt in a land of deep darkness, on them has light shone.'),
+            r('Isaiah 9:6–7', 'Unto us a child is born', 'Isaiah 9:6', 'For to us a child is born, to us a son is given; and the government shall be upon his shoulder, and his name shall be called Wonderful Counselor, Mighty God, Everlasting Father, Prince of Peace.'),
+            r('Isaiah 11:1–5', 'A branch from the line of Jesse', 'Isaiah 11:1', 'There shall come forth a shoot from the stump of Jesse, and a branch from his roots shall bear fruit.'),
+            r('Micah 5:2–5', 'A Savior will come from Bethlehem', 'Micah 5:2', 'But you, O Bethlehem Ephrathah, who are too little to be among the clans of Judah, from you shall come forth for me one who is to be ruler in Israel, whose coming forth is from of old, from ancient days.'),
+            r('Isaiah 40:3–5', 'Prepare the way of the Lord', 'Isaiah 40:3', 'A voice cries: “In the wilderness prepare the way of the LORD; make straight in the desert a highway for our God.'),
+            r('Luke 1:5–17', 'The promise of John the Baptist', 'Luke 1:13', 'But the angel said to him, “Do not be afraid, Zechariah, for your prayer has been heard, and your wife Elizabeth will bear you a son, and you shall call his name John.'),
+            r('Luke 1:26–33', 'Gabriel visits Mary', 'Luke 1:30–31', 'And the angel said to her, “Do not be afraid, Mary, for you have found favor with God. And behold, you will conceive in your womb and bear a son, and you shall call his name Jesus.'),
+            r('Luke 1:34–38', 'Mary’s faithful obedience', 'Luke 1:38', 'And Mary said, “Behold, I am the servant of the Lord; let it be to me according to your word.” And the angel departed from her.'),
+            r('Luke 1:39–45', 'Mary visits Elizabeth', 'Luke 1:45', 'And blessed is she who believed that there would be a fulfillment of what was spoken to her from the Lord.'),
+            r('Luke 1:46–55', 'Mary’s song of praise', 'Luke 1:46–47', 'And Mary said, “My soul magnifies the Lord, and my spirit rejoices in God my Savior,'),
+            r('Matthew 1:18–25', 'Joseph trusts God’s plan', 'Matthew 1:21', 'She will bear a son, and you shall call his name Jesus, for he will save his people from their sins.'),
+            r('Luke 1:67–79', 'Zechariah’s prophecy', 'Luke 1:78–79', 'because of the tender mercy of our God, whereby the sunrise shall visit us from on high to give light to those who sit in darkness and in the shadow of death, to guide our feet into the way of peace.'),
+            r('Luke 2:1–5', 'The journey to Bethlehem', 'Luke 2:4', 'And Joseph also went up from Galilee, from the town of Nazareth, to Judea, to the city of David, which is called Bethlehem, because he was of the house and lineage of David,'),
+            r('Luke 2:6–7', 'Jesus is born', 'Luke 2:7', 'And she gave birth to her firstborn son and wrapped him in swaddling cloths and laid him in a manger, because there was no place for them in the inn.'),
+            r('Luke 2:8–12', 'Good news of great joy', 'Luke 2:10–11', 'And the angel said to them, “Fear not, for behold, I bring you good news of great joy that will be for all the people. For unto you is born this day in the city of David a Savior, who is Christ the Lord.'),
+            r('Luke 2:13–14', 'Glory to God in the highest', 'Luke 2:14', 'Glory to God in the highest, and on earth peace among those with whom he is pleased!'),
+            r('Luke 2:15–20', 'The shepherds visit Jesus', 'Luke 2:16', 'And they went with haste and found Mary and Joseph, and the baby lying in a manger.'),
+            r('Matthew 2:1–12', 'The wise men worship Jesus', 'Matthew 2:11', 'And going into the house, they saw the child with Mary his mother, and they fell down and worshiped him. Then, opening their treasures, they offered him gifts, gold and frankincense and myrrh.'),
+            r('John 1:1–5', 'Jesus is the eternal Word', 'John 1:5', 'The light shines in the darkness, and the darkness has not overcome it.'),
+            r('John 1:9–14', 'The Word became flesh', 'John 1:14', 'And the Word became flesh and dwelt among us, and we have seen his glory, glory as of the only Son from the Father, full of grace and truth.'),
+            r('Galatians 4:4–7', 'God sent His Son to redeem us', 'Galatians 4:4–5', 'But when the fullness of time had come, God sent forth his Son, born of woman, born under the law, to redeem those who were under the law, so that we might receive adoption as sons.'),
+            r('John 3:16–17', 'God’s greatest gift', 'John 3:16', 'For God so loved the world, that he gave his only Son, that whoever believes in him should not perish but have eternal life.'),
         ];
+    }
+
+    // The verse shown each day: index 0 outside December, 1-25 on that day of December.
+    static get VERSES() {
+        const days = ChristmasCountdown.READINGS.slice(1).map(({ ref, text }) => ({ ref, text }));
+        return [{ ref: 'Luke 2:14', text: 'Glory to God in the highest, and on earth peace among those with whom he is pleased!' }, ...days];
+    }
+
+    // A verse as it is set on the screen, in quotation marks: speech inside it takes single
+    // marks, and one left open where the verse breaks off is closed with it.
+    static quoted(text) {
+        let inner = String(text).replace(/“/g, '‘').replace(/”/g, '’');
+        const open = (inner.match(/‘/g) || []).length;
+        const shut = (text.match(/”/g) || []).length;
+        if (open > shut) inner += '’';
+        return `“${inner}”`;
+    }
+
+    // Where the whole of a day's reading can be read (esv.org; the page only links to it).
+    static readingLink(reading) {
+        return `https://www.esv.org/${encodeURIComponent(String(reading).replace(/–/g, '-')).replace(/%20/g, '+').replace(/%3A/g, ':')}/`;
     }
 
     // What a screen reader hears instead of four flipping numbers.
@@ -227,52 +250,31 @@ class ChristmasCountdown {
 // have no flame of their own there: art/advent.py leaves it out and notes the place in
 // art/build/advent.json.
 const ADVENT_FLAMES = {
-    2: [[0.808, 0.3559, 0.00855]],
-    4: [[0.3324, 0.6903, 0.00214]],
-    5: [[0.433, 0.4198, 0.0014]],
-    6: [[0.8592, 0.3735, 0.00671]],
-    21: [[0.6507, 0.3943, 0.0012]],
+    3: [[0.808, 0.3559, 0.00855]],
+    10: [[0.3324, 0.6903, 0.00214]],
 };
 
-// What is behind each door, 1-25 (index 0 is unused). The verse is the day's own (see
-// ChristmasCountdown.story); here are the name of the moment, its picture
-// (assets/advent-NN.webp, rendered by art/advent.py; `alive` is the same picture a moment
-// later, which fades slowly in and out over it so that one thing in the scene stirs), the
-// sound heard as the door opens and, from the 20th, a few bars of a carol (both are effects
-// of SoundService in script.js).
+// What is behind each door, 1-25 (index 0 is unused): the day's reading and theme (see
+// ChristmasCountdown.READINGS), its picture (assets/advent-NN.webp, rendered by
+// art/advent.py; `alive` is the same picture a moment later, which fades slowly in and out
+// over it so that one thing in the scene stirs; a day in NO_PICTURE_YET has none and shows
+// its words alone), the sound heard as the door opens and, from the 20th, a few bars of a
+// carol (both are effects of SoundService in script.js).
+const NO_PICTURE_YET = [1, 2, 5, 6, 8, 9, 11, 12, 13, 14, 15, 21];
 const ADVENT_DAYS = [null,
-    ['A light in the darkness', 'wind'],
-    ['The promise', 'chime'],
-    ['Little Bethlehem', 'sheep'],
-    ['The angel\u2019s word', 'harp'],
-    ['The decree', 'knock'],
-    ['Every name written down', 'coins'],
-    ['Everyone on the road', 'footsteps'],
-    ['Leaving Nazareth', 'hooves'],
-    ['The long road south', 'hooves'],
-    ['Bethlehem at last', 'wind'],
-    ['No room at the inn', 'knock'],
-    ['Keeping watch', 'fire'],
-    ['The angel of the Lord', 'harp'],
-    ['Fear not', 'chime'],
-    ['Good tidings of great joy', 'harp'],
-    ['The sign', 'lullaby'],
-    ['The heavenly host', 'glory'],
-    ['Glory to God in the highest', 'glory'],
-    ['Let us go to Bethlehem', 'footsteps'],
-    ['They found the child', 'lullaby', 'carol-manger'],
-    ['Telling everyone', 'chime', 'carol-noel'],
-    ['All who heard it wondered', 'chime', 'carol-child'],
-    ['Mary kept these things', 'lullaby', 'carol-town'],
-    ['Glorifying and praising God', 'glory', 'carol-angels'],
-    ['Unto us a child is born', 'glory', 'carol-joy'],
+    ['wind'], ['sheep'], ['chime'], ['harp'], ['lullaby'],
+    ['chime'], ['sheep'], ['wind'], ['chime'], ['harp'],
+    ['harp'], ['knock'], ['harp'], ['chime'], ['lullaby'],
+    ['hooves'], ['lullaby'], ['harp'], ['glory'], ['footsteps', 'carol-manger'],
+    ['chime', 'carol-noel'], ['chime', 'carol-town'], ['lullaby', 'carol-child'], ['glory', 'carol-angels'], ['glory', 'carol-joy'],
 ].map((entry, day) => entry && {
     day,
-    title: entry[0],
-    sound: entry[1],
-    carol: entry[2] || null,
-    art: `assets/advent-${String(day).padStart(2, '0')}.webp`,
-    alive: `assets/advent-${String(day).padStart(2, '0')}b.webp`,
+    title: ChristmasCountdown.READINGS[day].theme,
+    reading: ChristmasCountdown.READINGS[day].reading,
+    sound: entry[0],
+    carol: entry[1] || null,
+    art: NO_PICTURE_YET.includes(day) ? null : `assets/advent-${String(day).padStart(2, '0')}.webp`,
+    alive: NO_PICTURE_YET.includes(day) ? null : `assets/advent-${String(day).padStart(2, '0')}b.webp`,
     flames: ADVENT_FLAMES[day] || [],
 });
 
@@ -369,6 +371,7 @@ class AdventDoor {
         this.date = find('date');
         this.title = find('title');
         this.verse = find('verse');
+        this.reading = find('reading');
         this.flames = find('flames');              // a canvas over the picture: its lamps, alight
         for (const img of [this.art, this.alive]) {
             if (!img) continue;
@@ -382,7 +385,7 @@ class AdventDoor {
 
     // The verse in the phrases it is read in: "And she brought forth her firstborn son," …
     static phrases(text) {
-        return (String(text).match(/[^,;:.!?]+[,;:.!?)]*\s*/g) || [String(text)]).map(part => part.trim()).filter(Boolean);
+        return (String(text).match(/[^,;:.!?]+[,;:.!?)\u2018\u2019\u201C\u201D]*\s*/g) || [String(text)]).map(part => part.trim()).filter(Boolean);
     }
 
     isShowing() {
@@ -397,26 +400,37 @@ class AdventDoor {
         if (this.date) this.date.textContent = `${day} December`;
         if (this.title) this.title.textContent = info.title;
         if (this.verse) {
-            const parts = AdventDoor.phrases(verse.text).map((text, i) => {
+            const parts = AdventDoor.phrases(ChristmasCountdown.quoted(verse.text)).map((text, i) => {
                 const span = document.createElement('span');
                 span.className = 'cd-day-phrase';
                 span.style.setProperty('--n', String(i));
-                span.textContent = `${i === 0 ? '\u201C' : ''}${text} `;
+                span.textContent = `${text} `;
                 return span;
             });
-            if (parts.length) parts[parts.length - 1].textContent = `${parts[parts.length - 1].textContent.trim()}\u201D `;
             const ref = document.createElement('cite');
             ref.className = 'cd-day-phrase cd-day-ref';
             ref.style.setProperty('--n', String(parts.length));
-            ref.textContent = `\u2014 ${verse.ref}`;
+            ref.textContent = `\u2014 ${verse.ref}, ESV`;
             this.verse.replaceChildren(...parts, ref);
+        }
+        if (this.reading) {
+            // The whole reading is a step away, at esv.org.
+            const link = document.createElement('a');
+            link.href = ChristmasCountdown.readingLink(info.reading);
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.textContent = info.reading;
+            this.reading.replaceChildren('Today\u2019s reading: ', link);
         }
         for (const [img, src] of [[this.art, info.art], [this.alive, info.alive]]) {
             if (!img) continue;
             img.hidden = true;                     // until it has loaded
-            img.setAttribute('src', src);
+            if (src) img.setAttribute('src', src);
+            else img.removeAttribute('src');
         }
         if (this.art) this.art.alt = info.title;
+        // A day whose scene is still to be made: its words fill the frame, like an inscription.
+        this.root.classList.toggle('words-only', !info.art);
         // Shut, then open: the leaves swing from the start each time.
         this.root.classList.remove('open');
         this.root.hidden = false;
@@ -1987,7 +2001,7 @@ class CountdownUI {
                 : after ? ChristmasCountdown.seasonLine(today) : ChristmasCountdown.sleepsLine(state);
         }
         if (this.verse) {
-            const text = `“${story.verse.text}” — ${story.verse.ref}`;
+            const text = `${ChristmasCountdown.quoted(story.verse.text)} — ${story.verse.ref}, ESV`;
             if (this.verse.textContent !== text) this.verse.textContent = text;
             this.verse.classList.toggle('long', story.verse.text.length > 150);
         }

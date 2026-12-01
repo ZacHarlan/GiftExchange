@@ -488,3 +488,19 @@ DONE on feat/advent-art-2 (not merged; waits for the owner to see them and say g
   from the front, so those figures are shown in profile or from behind; the donkey only passes from behind.
 NOT DONE: days 1, 3, 9, 10, 12-20, 22-25 have not had the same hard look; manger-lamp days have no living
   flame yet (they need re-rendering with the flame left out); day 21 has a grass tuft in the foreground.
+
+=== 2026-12-01 — Advent calendar: the owner's reading plan, in the ESV ===
+PRs #36 (real doors) and #37 (eight pictures, living flames) merged on the owner's go and are live.
+Owner then gave a 25-day plan (reading + theme per day) and asked for ESV, not King James.
+DONE on feat/advent-readings-esv (not merged; waits for the owner's go):
+- countdown.js: ChristmasCountdown.READINGS (reading, theme, one verse of it), VERSES built from it, AFTER_VERSES
+  in ESV, quoted() (speech inside a verse takes single marks), readingLink() (esv.org). ESV wording was fetched
+  from BibleGateway and copied, not written from memory. Christmas Day now shows John 3:16.
+- Story timing moved with the plan: host on the 18th-19th; shepherds on the road the morning of the 20th.
+- Door card: theme as title, "Today's reading" link, Crossway's notice. Days without a scene show words alone.
+- Pictures renumbered to the days they fit (3 scroll, 4 Star over the land, 7 Bethlehem, 10 Mary and the light,
+  16 the road, 17 Mary lays the child down, 18 glory over the shepherds, 19 the host, 20 shepherds at the manger,
+  22 the lit shelter, 23 the child, 24 praise at dawn, 25 Nativity). The decree, census, inn and road pictures
+  were removed with their days. art/advent.py: the `days` list in shoot() maps day -> plan.
+NOT DONE: scenes for days 1, 2, 5, 6, 8, 9, 11, 12, 13, 14, 15, 21 (NO_PICTURE_YET). Make them in date order.
+  Hanukkah's verses stay JPS 1917 (the owner spoke of the Christmas calendar).
