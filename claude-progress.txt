@@ -545,3 +545,15 @@ DONE on feat/advent-scenes-5:
   Nativity staff stands beside the hand, not in it, when seen close.
 NOT DONE: day 9 (Zechariah in the temple) still shows its words alone. Known weakness: Mary's tunic rounds
   at the belly on days 10 and 11, before she is with child.
+
+=== 2026-12-02 (later) — Advent day 9: every door has its picture ===
+PR #43 merged and live (days 10-14, 21; Mary's and Joseph's own poses). Checked on the live site in a
+browser: all 25 doors opened, 24 pictures loading, flames drawn.
+DONE on feat/advent-day-9: holy_place() in art/advent.py (TEMPLE): the altar of incense overlaid with gold,
+four horns, coals, a column of incense smoke (volume), the veil behind, and the angel's light as a shaft at the
+altar's right. NO_PICTURE_YET is now empty.
+- Lesson: lighting the veil enough to show its colours filled the hazy air and turned the room milky; the
+  dark version is the picture. A cloth's hem seen edge-on catches light as a white line: sink it in the floor.
+Known weaknesses: Mary's tunic rounds at the belly on days 10 and 11; day 21 has a sheep cut by the frame's
+  corner (as day 20 has); days 16-20 and 22-25 are the first pass's pictures, renumbered, not re-examined
+  as hard as the new ones.

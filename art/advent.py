@@ -1197,6 +1197,112 @@ def highway(L, mats, rng, x_road, y_from, y_to):
         st.rotation_euler = (0, 0, rng.uniform(0, 6.283))
 
 
+TEMPLE = Vector((-200.0, -300.0, 150.0))     # the Holy Place, for the day of Zechariah's lot
+
+
+def holy_place(c):
+    """Within the temple, before the veil (Luke 1:8-11; Exodus 30:1-6): a floor of cedar boards,
+    the veil of blue and purple and scarlet hanging across the back, and before it the altar of
+    incense, a cubit square and two cubits high, overlaid with gold, a horn at each corner and a
+    moulding round its top, coals glowing on it. Returns everything made, and where the coals are."""
+    import __main__ as L
+    before = set(bpy.data.objects)
+    x, y, z = TEMPLE
+    rng = random.Random(9)
+    floor = cube("TempleFloor", (9.0, 9.0, 0.2), (x, y, z - 0.1))
+    assign(floor, wood("TempleCedar", dark=(0.07, 0.03, 0.015), light=(0.24, 0.11, 0.05), grain=1.6, vary=0.25))
+    for sx in (-1, 1):                                       # the side walls: cedar, lost in the dark
+        assign(cube("TempleWall", (0.3, 9.0, 6.0), (x + sx * 3.4, y, z + 3.0)), bpy.data.materials["TempleCedar"])
+    assign(cube("TempleRoof", (9.0, 9.0, 0.3), (x, y, z + 6.1)), bpy.data.materials["TempleCedar"])
+
+    # The veil: heavy cloth hanging in deep folds from its rod to the floor.
+    veil = principled("Veil", (0.05, 0.03, 0.14), roughness=0.85, sheen=0.5)
+    nt = veil.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+    bands = nt.nodes.new("ShaderNodeValToRGB")               # blue, purple and scarlet, worked in broad bands up its height
+    stops = ((0.0, (0.035, 0.05, 0.2)), (0.3, (0.035, 0.05, 0.2)), (0.36, (0.13, 0.03, 0.17)), (0.62, (0.13, 0.03, 0.17)),
+             (0.68, (0.3, 0.025, 0.03)), (0.84, (0.3, 0.025, 0.03)), (0.9, (0.035, 0.05, 0.2)))
+    bands.color_ramp.elements[0].position, bands.color_ramp.elements[0].color = stops[0][0], (*stops[0][1], 1)
+    bands.color_ramp.elements[1].position, bands.color_ramp.elements[1].color = stops[-1][0], (*stops[-1][1], 1)
+    for pos, col in stops[1:-1]:
+        e = bands.color_ramp.elements.new(pos)
+        e.color = (*col, 1)
+    nt.links.new(sep.outputs["Z"], bands.inputs["Fac"])
+    thread = nt.nodes.new("ShaderNodeTexNoise")              # and the weave itself
+    thread.inputs["Scale"].default_value = 420.0
+    thread.inputs["Detail"].default_value = 4.0
+    nt.links.new(tc.outputs["Object"], thread.inputs["Vector"])
+    mix = nt.nodes.new("ShaderNodeMixRGB")
+    mix.blend_type = "MULTIPLY"
+    mix.inputs["Fac"].default_value = 0.5
+    nt.links.new(bands.outputs["Color"], mix.inputs["Color1"])
+    nt.links.new(thread.outputs["Fac"], mix.inputs["Color2"])
+    nt.links.new(mix.outputs["Color"], bsdf(veil).inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.4
+    bump.inputs["Distance"].default_value = 0.002
+    nt.links.new(thread.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf(veil).inputs["Normal"])
+    NU, NV, WIDE, TALL = 260, 60, 6.6, 5.6
+    verts, faces = [], []
+    for j in range(NV + 1):
+        v = j / NV
+        for i in range(NU + 1):
+            u = i / NU
+            fold = 0.11 * math.sin(u * 62.0 + 1.4 * math.sin(u * 9.0)) * (0.35 + 0.65 * v) + 0.04 * math.sin(u * 151.0) * v
+            sway = 0.03 * noise.noise(Vector((u * 5.0, v * 2.0, 3.0)))
+            verts.append((-WIDE / 2 + WIDE * u, fold + sway, TALL * (1 - v)))
+    for j in range(NV):
+        for i in range(NU):
+            a = j * (NU + 1) + i
+            faces.append((a, a + 1, a + NU + 2, a + NU + 1))
+    cloth = L.mesh_object("TempleVeil", verts, faces)
+    cloth.location = (x, y + 2.6, z - 0.18)             # (its hem goes into the floor: seen edge-on it caught the light as a white line)
+    assign(cloth, veil)
+
+    # The altar of incense.
+    gold_ = gold("AltarGold", roughness=0.3, tint=(1.0, 0.7, 0.26))
+    add_bump(gold_, scale=40.0, strength=0.12, detail=5.0)     # beaten sheet over wood: never quite flat
+    ax, ay = x - 0.25, y + 0.9
+    SIDE, HIGH = 0.46, 0.92
+    assign(cube("AltarBody", (SIDE, SIDE, HIGH), (ax, ay, z + HIGH / 2), bevel=0.008), gold_)
+    assign(cube("AltarFoot", (SIDE + 0.06, SIDE + 0.06, 0.05), (ax, ay, z + 0.025), bevel=0.01), gold_)
+    assign(cube("AltarCrown", (SIDE + 0.07, SIDE + 0.07, 0.045), (ax, ay, z + HIGH - 0.06), bevel=0.014), gold_)   # the moulding round it
+    assign(cube("AltarTop", (SIDE + 0.02, SIDE + 0.02, 0.03), (ax, ay, z + HIGH + 0.005), bevel=0.008), gold_)
+    for sx in (-1, 1):
+        for sy in (-1, 1):                                   # its four horns, of one piece with it
+            horn = L.lathe("AltarHorn", [(0.0, 0.0), (0.038, 0.0), (0.034, 0.03), (0.024, 0.06), (0.011, 0.085), (0.0, 0.095)], segments=20, subsurf=2)
+            horn.location = (ax + sx * (SIDE / 2 - 0.035), ay + sy * (SIDE / 2 - 0.035), z + HIGH + 0.018)
+            assign(horn, gold_)
+        for k in (0,):                                       # a ring under the moulding on either side, for the poles that carry it
+            ring = curve_tube("AltarRing", [(ax + sx * (SIDE / 2 + 0.012), ay + 0.03 * math.cos(a), z + HIGH - 0.13 + 0.03 * math.sin(a)) for a in [2 * math.pi * i / 16 for i in range(16)]], 0.006, resolution=6, closed=True)
+            ring.data.materials.append(gold_)
+    # The fire-pan's coals and the incense laid on them: a low heap, glowing through its ash.
+    ember = principled("AltarEmber", (0.04, 0.02, 0.015), roughness=0.9, emission=(1.0, 0.3, 0.05), emission_strength=1.0)
+    nt = ember.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    heat = nt.nodes.new("ShaderNodeTexNoise")
+    heat.inputs["Scale"].default_value = 60.0
+    heat.inputs["Detail"].default_value = 4.0
+    nt.links.new(tc.outputs["Object"], heat.inputs["Vector"])
+    glow = nt.nodes.new("ShaderNodeMapRange")
+    glow.inputs["From Min"].default_value = 0.42
+    glow.inputs["From Max"].default_value = 0.7
+    glow.inputs["To Min"].default_value = 0.0
+    glow.inputs["To Max"].default_value = 8.0
+    nt.links.new(heat.outputs["Fac"], glow.inputs["Value"])
+    nt.links.new(glow.outputs["Result"], bsdf(ember).inputs["Emission Strength"])
+    for _ in range(46):
+        a, r = rng.uniform(0, 6.283), 0.13 * rng.random() ** 0.6
+        lump = L.boulder(rng, ember, rng.uniform(0.012, 0.024))
+        lump.location = (ax + r * math.cos(a), ay + r * math.sin(a), z + HIGH + 0.03 + 0.03 * (1 - r / 0.13))
+    coals = (ax, ay, z + HIGH + 0.07)
+    warm = point_light("AltarGlow", (ax, ay, z + HIGH + 0.25), 45, (1.0, 0.42, 0.13), radius=0.12)
+    return {"made": L.new_objects(before), "coals": coals, "altar": (ax, ay, z)}
+
+
 def wilderness(c):
     """Open country far from the village: its own rolling ground with stones and dry grass, an
     old olive or two, and the things set out in it for the days before Bethlehem (a tent of the
@@ -1298,11 +1404,12 @@ def shoot(c):
     st = street(c, ground)
     rm = room(c)
     wild = wilderness(c)
+    temple = holy_place(c)
     donkey = pack_donkey(c)
     everyone = dict(cast)
     everyone.update(extra)
     everyone["Donkey"] = donkey
-    props = {"notice": st["notice"], "scroll": rm["scroll"], "census": rm["census"], "john": rm["john"], "tent": wild["tent"], "thorns": wild["thorns"], "stump": wild["stump"], "road": wild["road"]}
+    props = {"notice": st["notice"], "scroll": rm["scroll"], "census": rm["census"], "john": rm["john"], "tent": wild["tent"], "thorns": wild["thorns"], "stump": wild["stump"], "road": wild["road"], "temple": temple["made"]}
     hidden_first = list(c["actors"]) + list(extra.values()) + [donkey]
     temp = []
 
@@ -1546,7 +1653,7 @@ def shoot(c):
         return dict(cam=((ROOM.x - 0.4, ROOM.y + 0.83, ROOM.z + 0.8), (ROOM.x - 0.25, ROOM.y + 1.15, ROOM.z + 0.54), 58), who=[], props=["scroll"], exposure=0.6, room=True,
                     stir=lambda: setattr(l.data, "energy", 11))
 
-    def shaft(src, at, energy, density=0.11, spread=26):
+    def shaft(src, at, energy, density=0.11, spread=26, air=None):
         """Light coming down into the dark room from above, seen in the air: where an angel speaks."""
         data = bpy.data.lights.new("AngelLight", "SPOT")
         data.energy, data.color, data.spot_size, data.spot_blend, data.shadow_soft_size = energy, (1.0, 0.93, 0.78), deg(spread), 0.5, 0.05
@@ -1554,7 +1661,7 @@ def shoot(c):
         bpy.context.collection.objects.link(l)
         l.location = src
         look_at(l, at)
-        haze = cube("Haze", (6.6, 6.8, 3.2), (ROOM.x, ROOM.y - 0.9, ROOM.z + 1.65))
+        haze = cube("Haze", *(air or ((6.6, 6.8, 3.2), (ROOM.x, ROOM.y - 0.9, ROOM.z + 1.65))))
         fog = bpy.data.materials.new("Haze")
         nt = fog.node_tree
         for node in list(nt.nodes):
@@ -1567,6 +1674,73 @@ def shoot(c):
         assign(haze, fog)
         temp.extend([l, haze])
         return data
+
+    def incense():    # Luke 1:8-13: the hour of incense, and an angel standing on the right side of the altar
+        ax, ay, az = temple["altar"]
+        cx, cy, cz = temple["coals"]
+        # The smoke of the incense, going straight up in the still air and spreading under the roof.
+        smoke = cube("Incense", (0.9, 0.9, 4.4), (cx, cy, cz + 2.2))
+        m = bpy.data.materials.new("Incense")
+        nt = m.node_tree
+        for node in list(nt.nodes):
+            if node.type != "OUTPUT_MATERIAL":
+                nt.nodes.remove(node)
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+        curl = nt.nodes.new("ShaderNodeTexNoise")
+        curl.inputs["Scale"].default_value = 2.2
+        curl.inputs["Detail"].default_value = 5.0
+        curl.inputs["Distortion"].default_value = 1.6
+        nt.links.new(tc.outputs["Object"], curl.inputs["Vector"])
+        column = nt.nodes.new("ShaderNodeMath")              # thin at the coals, wider as it climbs: distance from its axis
+        column.operation = "MULTIPLY"
+        radial = nt.nodes.new("ShaderNodeVectorMath")
+        radial.operation = "LENGTH"
+        flat = nt.nodes.new("ShaderNodeCombineXYZ")
+        for axis, centre in (("X", cx), ("Y", cy)):          # (the cube's own coordinates are the world's: measure from the column's axis)
+            off = nt.nodes.new("ShaderNodeMath")
+            off.operation = "SUBTRACT"
+            off.inputs[1].default_value = centre
+            nt.links.new(sep.outputs[axis], off.inputs[0])
+            nt.links.new(off.outputs[0], flat.inputs[axis])
+        nt.links.new(flat.outputs["Vector"], radial.inputs[0])
+        width = nt.nodes.new("ShaderNodeMapRange")           # how wide the column is at this height
+        width.inputs["From Min"].default_value = cz
+        width.inputs["From Max"].default_value = cz + 4.4
+        width.inputs["To Min"].default_value = 0.035
+        width.inputs["To Max"].default_value = 0.34
+        nt.links.new(sep.outputs["Z"], width.inputs["Value"])
+        inside = nt.nodes.new("ShaderNodeMath")
+        inside.operation = "DIVIDE"
+        nt.links.new(radial.outputs["Value"], inside.inputs[0])
+        nt.links.new(width.outputs["Result"], inside.inputs[1])
+        fall = nt.nodes.new("ShaderNodeMapRange")
+        fall.interpolation_type = "SMOOTHSTEP"
+        fall.inputs["From Min"].default_value = 0.35
+        fall.inputs["From Max"].default_value = 1.0
+        fall.inputs["To Min"].default_value = 1.0
+        fall.inputs["To Max"].default_value = 0.0
+        nt.links.new(inside.outputs[0], fall.inputs["Value"])
+        nt.links.new(fall.outputs["Result"], column.inputs[0])
+        nt.links.new(curl.outputs["Fac"], column.inputs[1])
+        dense = nt.nodes.new("ShaderNodeMath")
+        dense.operation = "MULTIPLY"
+        dense.inputs[1].default_value = 5.5
+        nt.links.new(column.outputs[0], dense.inputs[0])
+        vol = nt.nodes.new("ShaderNodeVolumeScatter")
+        vol.inputs["Color"].default_value = (0.85, 0.86, 0.9, 1)
+        nt.links.new(dense.outputs[0], vol.inputs["Density"])
+        nt.links.new(vol.outputs[0], next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL").inputs["Volume"])
+        assign(smoke, m)
+        temp.append(smoke)
+        # (The world's "right side" of an altar is its south, the worshipper facing west: here, to our right.)
+        src = (ax + 2.6, ay - 0.6, az + 5.2)
+        data = shaft(src, (ax + 0.75, ay - 0.1, az + 0.9), 5200, density=0.07, spread=22,
+                     air=((6.4, 6.0, 5.8), (TEMPLE.x, TEMPLE.y - 0.3, TEMPLE.z + 2.95)))
+        light("area", "VeilFill", (ax + 0.3, ay - 3.0, az + 3.4), (ax, ay + 1.7, az + 2.2), 20, 4.0, (1.0, 0.8, 0.6))     # so the veil's colours can be told in the dark
+        return dict(cam=((ax + 0.55, ay - 3.9, az + 1.25), (ax + 0.35, ay, az + 1.2), 32), who=[], props=["temple"], exposure=0.1,
+                    hide_family=True, stir=lambda: setattr(data, "energy", 6600))
 
     def handmaid():   # Luke 1:38: "let it be to me according to your word", and the angel departed from her
         mx, my = ROOM.x + 1.05, ROOM.y + 0.05
@@ -1653,7 +1827,7 @@ def shoot(c):
             jesse,    # 6  Isaiah 11:1-5    the stump and its shoot
             day3,     # 7  Micah 5:2-5      little Bethlehem
             the_way,  # 8  Isaiah 40:3-5    a straight way through the wilderness
-            None,     # 9  Luke 1:5-17      The promise of John the Baptist
+            incense,  # 9  Luke 1:5-17      the altar of incense and the angel's light
             day4,     # 10 Luke 1:26-33     Gabriel visits Mary
             handmaid, # 11 Luke 1:34-38     Mary, as the light departs
             visitation,  # 12 Luke 1:39-45  Mary at Elizabeth's door
