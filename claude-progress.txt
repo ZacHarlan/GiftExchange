@@ -517,3 +517,14 @@ DONE on feat/advent-scenes:
   ground point by point, and let its reared neck stand against lit ground. An area light near the ground
   leaves a white-hot strip; a low sun does not.
 NOT DONE: scenes for days 5, 6, 8, 9, 11, 12, 13, 14, 15, 21 (words alone until then).
+
+=== 2026-12-01 (afternoon) — Advent scenes: days 3, 5, 6, 8 ===
+Merged and live: PR #39 (days 1, 2), PR #40 (day 5: the scroll's last column close up; scroll lettering now
+New Peninim bold, a square hand; day 3 re-rendered with it).
+DONE on feat/advent-scenes-3: day 6 (jesse: stump() with a shoot, close-up with depth of field via a plan's
+`focus`), day 8 (the_way: highway(), a beaten track straight to the skyline, the dawn's glow where it leads).
+- Tried and dropped for day 5: the manger empty. Up close it is a spiky heap of straw; nothing to look at.
+- Lessons: a thin plant only reads in close-up (camera within ~1.2 m, soft background); object-space textures
+  need the mesh built about its own origin (rings came out as stripes when verts were in world coordinates);
+  a strip laid over the ground must follow the ground's small relief too or it shows through in patches.
+NOT DONE: scenes for days 9, 11, 12, 13, 14, 15, 21 (all need people or interiors).

@@ -893,8 +893,8 @@ def stump(L, mats, at):
         root = max(0.0, math.cos(2.5 * a + 0.7 + 0.5 * math.sin(a))) ** 6 * 0.55 * (1 - t) ** 2.0    # roots running out into the ground
         flare = 0.2 * (1 - t) ** 3
         knot = 0.2 * noise.noise(Vector((math.cos(a) * 1.9, math.sin(a) * 1.9, t * 2.6 + 4.0)))        # an old tree is never round
-        p = Vector((math.cos(a) * 9.0, math.sin(a) * 9.0, t * 1.6))
-        furrow = 0.03 * abs(noise.noise(p)) + 0.012 * noise.noise(p * 3.0)                             # the bark's ridges, running up it
+        p = Vector((math.cos(a) * 11.0, math.sin(a) * 11.0, t * 0.9))
+        furrow = 0.07 * (abs(noise.noise(p)) ** 0.6) + 0.018 * noise.noise(Vector((p.x * 3.0, p.y * 3.0, t * 4.0)))    # deep ridges of old bark, running up it
         return R * (1 + knot) + root + flare + furrow
 
     verts, faces = [], []
@@ -911,7 +911,7 @@ def stump(L, mats, at):
             faces.append((j * SEG + i, j * SEG + i2, (j + 1) * SEG + i2, (j + 1) * SEG + i))
     body = L.mesh_object("StumpBark", verts, faces)
     body.location = at
-    assign(body, mats["bark"])
+    assign(body, L.varied("StumpBark", (0.035, 0.028, 0.022), (0.21, 0.17, 0.125), roughness=0.95, bump=1.0, bump_scale=46.0, tex_scale=15.0))
     # The sawn face: weathered grey, its rings and the cracks drying has opened still to be read.
     cut = principled("StumpCut", (0.3, 0.24, 0.17), roughness=0.85, specular=0.2)
     nt = cut.node_tree
@@ -1018,6 +1018,76 @@ def stump(L, mats, at):
     return tip
 
 
+def highway(L, mats, rng, x_road, y_from, y_to):
+    """A way made straight through the wilderness (Isaiah 40:3): a track of beaten earth
+    running dead ahead over the rises to the skyline, the stones cleared off it to either side."""
+    dust = principled("RoadDust", (0.4, 0.34, 0.25), roughness=0.95, specular=0.1)
+    nt = dust.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    edge = nt.nodes.new("ShaderNodeMath")                      # how far from the middle, 0..1
+    edge.operation = "ABSOLUTE"
+    nt.links.new(sep.outputs["X"], edge.inputs[0])
+    ragged = nt.nodes.new("ShaderNodeTexNoise")
+    ragged.inputs["Scale"].default_value = 1.6
+    ragged.inputs["Detail"].default_value = 4.0
+    nt.links.new(tc.outputs["Object"], ragged.inputs["Vector"])
+    add = nt.nodes.new("ShaderNodeMath")
+    add.operation = "MULTIPLY_ADD"                             # edge + (noise - 0.5) * 0.7
+    nt.links.new(ragged.outputs["Fac"], add.inputs[0])
+    add.inputs[1].default_value = 0.7
+    nt.links.new(edge.outputs[0], add.inputs[2])
+    fade = nt.nodes.new("ShaderNodeMapRange")
+    fade.interpolation_type = "SMOOTHSTEP"
+    fade.inputs["From Min"].default_value = 0.8
+    fade.inputs["From Max"].default_value = 1.85
+    fade.inputs["To Min"].default_value = 1.0
+    fade.inputs["To Max"].default_value = 0.0
+    nt.links.new(add.outputs[0], fade.inputs["Value"])
+    nt.links.new(fade.outputs["Result"], bsdf(dust).inputs["Alpha"])
+    grit = nt.nodes.new("ShaderNodeTexNoise")
+    grit.inputs["Scale"].default_value = 9.0
+    grit.inputs["Detail"].default_value = 6.0
+    nt.links.new(tc.outputs["Object"], grit.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (0.25, 0.2, 0.145, 1)      # a little paler than the land, no more
+    ramp.color_ramp.elements[1].color = (0.39, 0.33, 0.24, 1)
+    nt.links.new(grit.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf(dust).inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.4
+    bump.inputs["Distance"].default_value = 0.01
+    nt.links.new(grit.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf(dust).inputs["Normal"])
+
+    HALF, ACROSS = 1.9, 12
+    rows = int((y_to - y_from) / 0.5)
+    verts, faces = [], []
+    for j in range(rows + 1):
+        y = y_from + (y_to - y_from) * j / rows
+        for i in range(ACROSS + 1):
+            x = -HALF + 2 * HALF * i / ACROSS
+            p = Vector((x_road + x, y, 0.0))                    # it lies on the ground as the ground really is, humps and all
+            micro = 0.035 * noise.noise(p * 1.1) + 0.015 * noise.noise(p * 3.7) + 0.006 * noise.noise(p * 13.0)
+            verts.append((x, y, wild_height(x_road + x, y) + 0.03 + micro + 0.012))
+    for j in range(rows):
+        for i in range(ACROSS):
+            a = j * (ACROSS + 1) + i
+            faces.append((a, a + 1, a + ACROSS + 2, a + ACROSS + 1))
+    road = L.mesh_object("Highway", verts, faces)
+    road.location = (WILD.x + x_road, WILD.y, WILD.z)
+    assign(road, dust)
+    for _ in range(170):                                       # the stones thrown off it lie along its edges
+        y = y_from + (rng.random() ** 1.5) * 70.0
+        side = rng.choice((-1, 1))
+        x = x_road + side * (1.75 + abs(rng.gauss(0, 0.35)))
+        size = rng.choice([0.05, 0.07, 0.07, 0.1, 0.13, 0.18])
+        st = L.boulder(rng, mats["limestone" if rng.random() < 0.6 else "rock"], size)
+        st.location = (WILD.x + x, WILD.y + y, WILD.z + wild_height(x, y) + size * 0.15)
+        st.rotation_euler = (0, 0, rng.uniform(0, 6.283))
+
+
 def wilderness(c):
     """Open country far from the village: its own rolling ground with stones and dry grass, an
     old olive or two, and the things set out in it for the days before Bethlehem (a tent of the
@@ -1054,6 +1124,8 @@ def wilderness(c):
         st = L.boulder(rng, mats["limestone" if rng.random() < 0.6 else "rock"], size)
         if math.hypot(x + 9.3, y + 5.6) < 3.2:             # (clear ground where the serpent goes)
             x, y = x - 9.0, y - 7.0
+        if abs(x - 6.0) < 1.6:                             # (and off the road)
+            x += 2.4 if x > 6.0 else -2.4
         st.location = (WILD.x + x, WILD.y + y, WILD.z + wild_height(x, y) + size * 0.12)
         st.rotation_euler = (0, 0, rng.uniform(0, 6.283))
     tuft_obj = c["sphere"]("WildTuft", 0.16, (0, 0, -0.1), scale=(1, 1, 0.5), segments=8)
@@ -1063,7 +1135,7 @@ def wilderness(c):
     for _ in range(260):
         a, r = rng.uniform(0, 6.283), 1.5 + 30.0 * rng.random() ** 0.8
         x, y = r * math.cos(a), r * math.sin(a)
-        if (abs(x) < 3.6 and -3.0 < y - 4.0 < 2.2) or math.hypot(x + 9.6, y + 4.2) < 2.6 or math.hypot(x - 11.0, y + 8.0) < 0.9:   # none inside the tent, nor where the serpent goes
+        if (abs(x) < 3.6 and -3.0 < y - 4.0 < 2.2) or math.hypot(x + 9.6, y + 4.2) < 2.6 or math.hypot(x - 11.0, y + 8.0) < 0.9 or abs(x - 6.0) < 1.7:   # none inside the tent, nor where the serpent goes
             continue
         L.instance(tuft, (WILD.x + x, WILD.y + y, WILD.z + wild_height(x, y) + 0.02), rng.uniform(0, 6.28), rng.uniform(0.5, 1.4))
     for x, y, size in ((-16.0, 19.0, 1.3), (19.0, 26.0, 1.0)):
@@ -1095,6 +1167,10 @@ def wilderness(c):
     px, py = 11.0, -8.0
     made["shoot_tip"] = stump(L, mats, (WILD.x + px, WILD.y + py, WILD.z + wild_height(px, py) + 0.03))
     made["stump"] = L.new_objects(before)
+
+    before = set(bpy.data.objects)
+    highway(L, mats, random.Random(40), 6.0, -22.0, 320.0)
+    made["road"] = L.new_objects(before)
     return made
 
 
@@ -1117,7 +1193,7 @@ def shoot(c):
     everyone = dict(cast)
     everyone.update(extra)
     everyone["Donkey"] = donkey
-    props = {"notice": st["notice"], "scroll": rm["scroll"], "census": rm["census"], "tent": wild["tent"], "thorns": wild["thorns"], "stump": wild["stump"]}
+    props = {"notice": st["notice"], "scroll": rm["scroll"], "census": rm["census"], "tent": wild["tent"], "thorns": wild["thorns"], "stump": wild["stump"], "road": wild["road"]}
     hidden_first = list(c["actors"]) + list(extra.values()) + [donkey]
     temp = []
 
@@ -1367,9 +1443,16 @@ def shoot(c):
         tip = wild["shoot_tip"]
         aim = Vector((tip[0] + 0.12, tip[1] - 0.1, tip[2] - 0.17))
         pos = Vector(wild_at(9.9, -6.9, 0.0)[:2] + (tip[2] - 0.3,))
+        light("area", "Fill", (pos.x - 0.5, pos.y + 0.3, pos.z + 0.5), tuple(aim - Vector((0, 0, 0.25))), 9, 1.6, (0.85, 0.86, 0.95))   # so the bark is not a black shape
         plan = dict(cam=(tuple(pos), tuple(aim), 40), who=[], props=["stump"], wild=True, exposure=0.7,
                     sky=dict(dawn=True, bright=True, rise=0.22), hide_family=True, focus=((Vector(tip) - Vector((0, 0, 0.2)) - pos).length, 4.0))
         return plan
+
+    def the_way():    # Isaiah 40:3: in the wilderness prepare the way of the LORD
+        import __main__ as L
+        temp.append(L.sun("DawnSun", (-0.32, -0.93, -0.17), 2.2, (1.0, 0.62, 0.36), angle=2.0))     # low, from ahead and a little to the right
+        return dict(cam=(wild_at(6.0, -13.2, 1.35), wild_at(6.0, 40.0, 2.4), 30), who=[], props=["road"], wild=True, exposure=0.8,
+                    sky=dict(dawn=True, bright=True, rise=0.3, glory=(wild_at(6.0, 330.0, 6.0), 0.3)), hide_family=True)   # the light is coming where the way leads
 
     def abram():      # Genesis 12:1-3: a tent in open country, and a sky of stars past counting
         g = wild_at(-3.5, -2.0)
@@ -1390,7 +1473,7 @@ def shoot(c):
             child_foretold,  # 5  Isaiah 9:6-7  the scroll's last column, close
             jesse,    # 6  Isaiah 11:1-5    the stump and its shoot
             day3,     # 7  Micah 5:2-5      little Bethlehem
-            None,     # 8  Isaiah 40:3-5    Prepare the way of the Lord
+            the_way,  # 8  Isaiah 40:3-5    a straight way through the wilderness
             None,     # 9  Luke 1:5-17      The promise of John the Baptist
             day4,     # 10 Luke 1:26-33     Gabriel visits Mary
             None,     # 11 Luke 1:34-38     Mary's faithful obedience
