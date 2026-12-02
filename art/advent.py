@@ -128,7 +128,43 @@ SHEPHERD = dict(body=build(1.0, 0.6, muscle=0.6), skin=("middleage_caucasian_mal
 YOUTH = dict(body=build(1.0, 0.33, weight=0.4, muscle=0.4, height=0.4), skin=("young_caucasian_male", OLIVE),
              hair=("short01", DARK_HAIR), tunic="wool_ochre", wrap="wool_rust")
 
+def pose_handmaid(lift=0):
+    """Mary on her knees with both hands laid on her breast, one over the other: at prayer,
+    not at the manger (the Nativity's Mary holds a hand out to the child, which away from him
+    reaches at nothing: owner, 2026-12-02). `lift` raises her face (degrees) for her song."""
+    def pose(rig):
+        figures.kneel(rig, lean=3, sit=12)
+        bow(rig, spine=1, chest=1, neck=9 - lift * 0.45, head=12 - lift * 0.55)
+        s = shoulder(rig, "L")
+        w = reach(rig, "L", (0.06, s.y - 0.17, s.z - 0.08), (0.6, 0.3, -1.0))
+        aim(rig, "hand.L", w + Vector((-0.15, -0.01, 0.07)))
+        palm_to(rig, "L", (0.0, 1.0, -0.2))                    # laid flat on her breast
+        s = shoulder(rig, "R")
+        w = reach(rig, "R", (-0.05, s.y - 0.185, s.z - 0.17), (-0.6, 0.3, -1.0))
+        aim(rig, "hand.R", w + Vector((0.15, -0.01, 0.06)))
+        palm_to(rig, "R", (0.0, 1.0, -0.2))                    # and the other below it
+        return {"kneel": True}
+    return pose
+
+
+def pose_at_home(rig):
+    """Joseph without his staff: head bowed, his left hand on his heart as at the manger, his
+    right arm loose at his side (with the staff gone, the hand that held it was left out in the air)."""
+    bow(rig, chest=6, neck=12, head=15)
+    s = shoulder(rig, "L")
+    w = reach(rig, "L", (0.07, s.y - 0.15, s.z - 0.2), (0.6, 0.3, -1.0))
+    aim(rig, "hand.L", w + Vector((-0.16, -0.01, 0.05)))
+    palm_to(rig, "L", (0.0, 1.0, -0.2))
+    s = shoulder(rig, "R")
+    w = reach(rig, "R", (s.x - 0.06, s.y - 0.1, s.z - 0.52), (-0.5, 0.8, 0.0))
+    aim(rig, "hand.R", w + Vector((0.0, -0.03, -0.15)))
+    return {}
+
+
 CAST = [
+    ("JosephHome", pose_at_home, JOSEPH, 44),
+    ("MaryKneel", pose_handmaid(), MARY, 42),
+    ("MaryPraise", pose_handmaid(lift=30), MARY, 43),
     ("MaryStand", pose_standing, MARY, 31),
     ("MaryWalk", pose_walking(False), MARY, 32),
     ("JosephWalk", pose_walking(True), JOSEPH, 33),
@@ -160,6 +196,18 @@ def people():
         for o in dst.objects:
             bpy.context.collection.objects.link(o)
         print("[art] advent figures: reused " + path)
+        missing = [c for c in CAST if c[0] not in bpy.data.objects]
+        if missing:                                        # a figure added since: build it alone and keep it with the rest
+            mats = figures.figure_materials()
+            for m in mats.values():
+                m.use_fake_user = True
+            before = set(bpy.data.objects)
+            for n, (name, pose, look, seed) in enumerate(missing):
+                root = figures.figure(name, pose, look, mats, seed)
+                root.location = (60.0 + 2.0 * (len(CAST) + n), -64.0, 0.0)
+                print(f"[art] advent figures: built {name}")
+            bpy.data.libraries.write(path, set(dst.objects) | {o for o in bpy.data.objects if o not in before}, fake_user=True)
+            print("[art] advent figures: saved " + path)
         return {c[0]: bpy.data.objects[c[0]] for c in CAST}
     before = set(bpy.data.objects)
     mats = figures.figure_materials()
@@ -1315,7 +1363,7 @@ def shoot(c):
         # The Nativity's own Mary, on her knees on the rush mat, a hand at her heart, her face to
         # the light: it comes down into the dark room from above, a shaft of it, and falls on her.
         mx, my = ROOM.x + 1.05, ROOM.y + 0.05
-        m = put("Mary", mx, my, deg(-100), z=ROOM.z + 0.016)
+        m = put("MaryPraise", mx, my, deg(-100), z=ROOM.z + 0.016)
         src = (ROOM.x - 2.4, ROOM.y + 0.9, ROOM.z + 3.0)
         data = bpy.data.lights.new("AngelLight", "SPOT")
         data.energy, data.color, data.spot_size, data.spot_blend, data.shadow_soft_size = 2600, (1.0, 0.93, 0.78), deg(26), 0.5, 0.05
@@ -1522,17 +1570,19 @@ def shoot(c):
 
     def handmaid():   # Luke 1:38: "let it be to me according to your word", and the angel departed from her
         mx, my = ROOM.x + 1.05, ROOM.y + 0.05
-        m = put("Mary", mx, my, deg(-100), z=ROOM.z + 0.016)
+        m = put("MaryKneel", mx, my, deg(-100), z=ROOM.z + 0.016)
         src = (ROOM.x - 2.4, ROOM.y + 0.9, ROOM.z + 3.0)
         data = shaft(src, (mx - 0.1, my, ROOM.z + 0.8), 700, density=0.05, spread=34)       # the light is going; it lingers on her
-        return dict(cam=((ROOM.x - 0.75, ROOM.y - 1.1, ROOM.z + 1.0), (mx - 0.05, my, ROOM.z + 0.93), 62), who=[m], exposure=0.2,
+        return dict(cam=((ROOM.x - 2.3, ROOM.y - 2.6, ROOM.z + 1.0), (ROOM.x + 0.3, ROOM.y + 0.4, ROOM.z + 0.75), 32), who=[m], exposure=0.1,
                     room=True, stir=lambda: setattr(data, "energy", 900))
 
     def carpenter():  # Matthew 1:20-24: the angel's word to Joseph by night
         jx, jy = ROOM.x + 1.05, ROOM.y + 0.05
-        j = put("Joseph", jx, jy, deg(-100), z=ROOM.z + 0.016)
+        j = put("JosephHome", jx, jy, deg(-100), z=ROOM.z + 0.016)
         src = (ROOM.x - 2.4, ROOM.y + 0.9, ROOM.z + 3.0)
         data = shaft(src, (jx - 0.1, jy, ROOM.z + 1.3), 2600)
+        # (His own figure for this: at home he has no staff, and seen this close the Nativity's
+        # staff stands beside his hand, not in it.)
         return dict(cam=((ROOM.x - 0.95, ROOM.y - 2.75, ROOM.z + 0.95), (ROOM.x + 0.55, ROOM.y + 0.3, ROOM.z + 1.15), 42), who=[j], exposure=-0.3,
                     room=True, sky=dict(shine=(src, 1.2)), stir=lambda: setattr(data, "energy", 3300))
 
@@ -1541,16 +1591,21 @@ def shoot(c):
         e = put("VillagerWoman", d.x + 0.1, d.y - 0.7, to(d.x + 0.1, d.y - 0.7, d.x - 1.3, d.y - 2.4))
         m = put("MaryWalk", d.x - 1.1, d.y - 2.2, to(d.x - 1.1, d.y - 2.2, d.x + 0.1, d.y - 0.7))
         light("area", "Fill", (d.x + 3.0, d.y - 6.0, d.z + 2.6), (d.x - 0.8, d.y - 1.8, d.z + 1.2), 300, 3.0, (0.7, 0.78, 1.0))
-        return dict(cam=((d.x + 3.6, d.y - 5.6, d.z + 1.5), (d.x - 0.7, d.y - 1.5, d.z + 1.25), 45), who=[e, m], exposure=0.15, street=True, windows=0.012,
+        return dict(cam=((d.x + 3.6, d.y - 5.6, d.z + 1.5), (d.x - 0.7, d.y - 1.5, d.z + 1.25), 45), who=[e, m], exposure=0.15, street=True, windows=0.012, no_notice=True,
                     stir=lambda: setattr(st["lamp"].data, "energy", 190))
 
     def magnificat(): # Luke 1:46-55: "My soul magnifies the Lord"
+        # Mary small under a great sky: on her knees on a rise at first light, a hand at her
+        # heart and a hand held out to the coming day, dark against it.
         import __main__ as L
-        temp.append(L.sun("DawnSun", (0.2, -0.96, -0.2), 2.2, (1.0, 0.64, 0.38), angle=2.0))
-        g = wild_at(-2.5, -9.0)
-        m = put("Mary", g[0], g[1], to(g[0], g[1], g[0] - 14.0, g[1] + 70.0), z=g[2] + 0.02)
-        return dict(cam=(wild_at(-0.9, -12.3, 0.95), (g[0] - 0.5, g[1] + 2.0, g[2] + 1.15), 40), who=[m], wild=True, exposure=0.8,
-                    sky=dict(dawn=True, bright=True, rise=0.3, glory=(wild_at(-20.0, 330.0, 8.0), 0.32)))
+        temp.append(L.sun("DawnSun", (-0.24, -0.95, -0.16), 2.4, (1.0, 0.64, 0.38), angle=2.0))
+        cx, cy = -2.0, -15.0
+        mx, my = cx - 0.85, cy + 6.0
+        g = wild_at(mx, my)
+        m = put("MaryPraise", g[0], g[1], to(g[0], g[1], g[0] + 10.0, g[1] + 1.5), z=g[2] + 0.02)
+        light("area", "Fill", wild_at(cx + 1.5, cy + 1.0, 1.6), (g[0], g[1], g[2] + 0.8), 120, 2.5, (0.62, 0.72, 1.0))
+        return dict(cam=(wild_at(cx, cy, 0.25), wild_at(cx + 0.6, cy + 20.0, 3.3), 35), who=[m], wild=True, exposure=0.6,
+                    sky=dict(dawn=True, bright=True, rise=0.3, glory=(wild_at(cx + 80.0, cy + 320.0, 10.0), 0.34)))
 
     def wise_men():   # Matthew 2:9-11: they fell down and worshiped him, and opened their treasures
         return dict(cam=((-6.6, -5.2, 1.5), (0.0, 0.5, 1.05), 50), who=stage("magi-manger"), exposure=0.2, stir_named=("MangerLight", 1.4),
@@ -1653,6 +1708,9 @@ def shoot(c):
                 show(o, o in plan["who"])
         for o in st["made"]:                               # the street is only there on its own days
             show(o, bool(plan.get("street")))
+        if plan.get("no_notice"):                          # (Elizabeth's house is no inn: no decree on its wall)
+            for o in st["notice"]:
+                o.hide_render = True
         for o in rm["shell"] + rm["table"]:                # and the room on its
             o.hide_render = not plan.get("room")
         for o in wild["ground"]:                           # and the open country on its
@@ -1661,6 +1719,13 @@ def shoot(c):
             node.inputs["Strength" if "Strength" in node.inputs else "Emission Strength"].default_value = was * plan.get("windows", 1.0)
         for o in plan["who"]:
             show(o, True)
+        if plan.get("without"):                            # something a figure carries that this moment has no use for
+            for o in bpy.data.objects:
+                root = o
+                while root.parent is not None:
+                    root = root.parent
+                if root in plan["who"] and o.name.startswith(tuple(plan["without"])):
+                    o.hide_render = True
         for name in plan.get("props", []):
             for o in props[name]:
                 o.hide_render = False

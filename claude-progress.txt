@@ -528,3 +528,20 @@ DONE on feat/advent-scenes-3: day 6 (jesse: stump() with a shoot, close-up with 
   need the mesh built about its own origin (rings came out as stripes when verts were in world coordinates);
   a strip laid over the ground must follow the ground's small relief too or it shows through in patches.
 NOT DONE: scenes for days 9, 11, 12, 13, 14, 15, 21 (all need people or interiors).
+
+=== 2026-12-02 — Advent scenes with people: days 10-14, 15, 21 ===
+Merged and live earlier today: PR #41 (days 6, 8), PR #42 (day 15, Zechariah's tablet).
+Owner asked why Mary had her arm out oddly on days 11 and 13: she was the Nativity's Mary, whose hand reaches
+to the child in the manger; away from it the arm reaches at nothing. Same fault on Joseph without his staff.
+DONE on feat/advent-scenes-5:
+- New figures in art/advent.py CAST: MaryKneel and MaryPraise (pose_handmaid: both hands on her breast; head
+  bowed, or face lifted), JosephHome (pose_at_home: hand on heart, other arm at his side, no staff).
+  people() now builds only the figures the cache lacks and saves them with the rest.
+- Day 10 re-rendered with MaryPraise (the live picture had the outstretched arm). Day 11 (handmaid: the room,
+  wide), 12 (visitation: Mary at Elizabeth's door, no decree on the wall), 13 (magnificat: Mary kneeling
+  towards the sunrise), 14 (carpenter: Joseph in the shaft of light), 21 (wise_men: the Magi at the manger).
+- Lessons: never reuse a figure whose hands were posed for something that is not in the new picture; a
+  close-up of these figures' faces and veils does not hold (keep them at full figure or smaller); the
+  Nativity staff stands beside the hand, not in it, when seen close.
+NOT DONE: day 9 (Zechariah in the temple) still shows its words alone. Known weakness: Mary's tunic rounds
+  at the belly on days 10 and 11, before she is with child.

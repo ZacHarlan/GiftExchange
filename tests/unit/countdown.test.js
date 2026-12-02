@@ -697,7 +697,9 @@ describe('CountdownUI', () => {
             expect(link.rel).toBe('noopener');
             doors()[10].click();                                           // the 11th: speech inside the verse
             expect(panel.textContent).toContain('\u201CAnd Mary said, \u2018Behold, I am the servant of the Lord; let it be to me according to your word.\u2019 And the angel departed from her.\u201D');
-            expect(panel.querySelector('[data-part="art"]').hasAttribute('src')).toBe(false);   // its scene is still to be made
+            doors()[8].click();                                            // the 9th: its scene is still to be made
+            expect(panel.querySelector('[data-part="title"]').textContent).toBe('The promise of John the Baptist');
+            expect(panel.querySelector('[data-part="art"]').hasAttribute('src')).toBe(false);
             expect(panel.classList.contains('words-only')).toBe(true);
             doors()[16].click();
             doors()[16].click();
