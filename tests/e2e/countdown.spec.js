@@ -254,8 +254,8 @@ test.describe('Countdown to Christmas', () => {
         }
         await expect(page.locator('#countdownViewing')).toBeHidden();         // the door has its own way back
         await expect(page.locator('#countdownScreen [data-unit="days"] .cd-digits')).toHaveAttribute('data-value', '2');   // still today's count
-        await doors.nth(10).click();                                          // another door, straight from this one
-        await expect(day.locator('[data-part="title"]')).toHaveText('Mary’s faithful obedience');
+        await doors.nth(8).click();                                           // another door, straight from this one
+        await expect(day.locator('[data-part="title"]')).toHaveText('The promise of John the Baptist');
         // (its scene is still to be made: the words stand alone, and no other day's picture is borrowed)
         await expect(day.locator('[data-part="art"]')).toBeHidden();
         // A day whose picture has a lamp: its flame is drawn alight over the wick; a day without has none
