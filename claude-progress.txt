@@ -557,3 +557,20 @@ altar's right. NO_PICTURE_YET is now empty.
 Known weaknesses: Mary's tunic rounds at the belly on days 10 and 11; day 21 has a sheep cut by the frame's
   corner (as day 20 has); days 16-20 and 22-25 are the first pass's pictures, renumbered, not re-examined
   as hard as the new ones.
+
+=== 2026-12-02 (evening) — Advent second pass: days 10, 11, 13, 16-18, 20-24 ===
+PR #44 merged and live (day 9). Owner asked: fix the weaknesses and do the rest of the days as recommended.
+DONE on feat/advent-second-pass:
+- Mary slimmer (build_figure scales figures.blouse by the look's `blouse`, without touching figures.py):
+  days 10, 11, 13 re-rendered; her tunic no longer rounds at the belly.
+- New scenes: 16 journey (Joseph, Mary and the donkey small, far down the road under the Milky Way),
+  17 born (the family at the manger, from the side), 22 shining (the lit shelter alone in the dark),
+  23 flesh (mother, child and Joseph from the front), 24 fullness (day breaking over Bethlehem).
+- 20 and 21: new camera (lens 55); no sheep cut off by the frame's corner.
+- 18: the watch fire's rendered cones are left out; the page draws it with paintFire (the night scene's
+  drawFire, made a plain function) at ADVENT_FIRES. Two lamp flames there looked like candles.
+- ADVENT_FLAMES rebuilt from art/build/advent.json for every re-rendered day (17, 20-24 now have lamps
+  drawn alive). advent.json kept a stale "04" entry from an earlier picture: not copied.
+- Lesson: the walking figures do not hold up close (stiff, feet floating); keep them small and far.
+Known weaknesses: on 20 and 21 Mary is mostly hidden behind the kneeling figure in front; the fire's
+  ember bed has a firm edge when seen this close; the doors' sounds and carols have not been listened to.

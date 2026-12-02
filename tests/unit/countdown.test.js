@@ -837,6 +837,53 @@ describe('CountdownUI', () => {
             expect(Math.abs(moving[0] - held[0])).toBeLessThan(0.02 * 800); // and never far from it
         });
 
+        test('the shepherds’ watch fire behind the 18th door burns alive, where the picture has its logs', () => {
+            for (let day = 1; day <= 25; day++) {
+                for (const [x, y, u] of ADVENT_DAYS[day].fires) {
+                    expect(x).toBeGreaterThan(0); expect(x).toBeLessThan(1);
+                    expect(y).toBeGreaterThan(0); expect(y).toBeLessThan(1);
+                    expect(u).toBeGreaterThan(0.002); expect(u).toBeLessThan(0.04);
+                }
+            }
+            expect(ADVENT_DAYS[18].fires).toHaveLength(1);
+            expect(ADVENT_DAYS[18].flames).toEqual([]);                     // a fire, not candles
+            const calls = [];
+            const ctx = new Proxy({}, {
+                get: (_, name) => name === 'createRadialGradient' || name === 'createLinearGradient'
+                    ? () => ({ addColorStop() {} })
+                    : (...args) => { calls.push([name, args]); },
+                set: () => true,
+            });
+            const getContext = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = () => ctx;              // jsdom draws nothing; count what is drawn
+            try {
+                const root = document.createElement('div');
+                root.innerHTML = '<img data-part="art"><canvas data-part="flames" hidden></canvas>';
+                const canvas = root.querySelector('canvas');
+                Object.defineProperty(root, 'clientWidth', { value: 1600 });
+                Object.defineProperty(root, 'clientHeight', { value: 900 });
+                const door = new AdventDoor(root);
+                door.day = 18;
+                const bases = still => {
+                    calls.length = 0;
+                    door.draw(4.1, still);
+                    return calls.filter(c => c[0] === 'moveTo').map(c => c[1]);   // where each tongue of flame starts
+                };
+                const moving = bases(false);
+                expect(canvas.hidden).toBe(false);
+                expect(moving.length).toBe(12);                             // the fire's three layers of tongues
+                const [fx, fy, u] = ADVENT_DAYS[18].fires[0];
+                for (const [x, y] of moving) {
+                    expect(Math.abs(x - fx * 1600)).toBeLessThan(u * 1600 * 2.5);   // within the ring of stones
+                    expect(y).toBeCloseTo(fy * 900, 5);                     // standing on the ground
+                }
+                expect(bases(true)).toEqual(bases(true));                   // held still on request
+                expect(calls.filter(c => c[0] === 'drawImage').length).toBeGreaterThan(2);   // its light and sparks
+            } finally {
+                HTMLCanvasElement.prototype.getContext = getContext;
+            }
+        });
+
         test('one more window of the village is lit for each open door', () => {
             expect(COUNTDOWN_LAND.windows).toHaveLength(24);
             expect(ChristmasCountdown.story(new Date(2026, 10, 20)).doors).toBeNull();

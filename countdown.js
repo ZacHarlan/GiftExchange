@@ -257,7 +257,20 @@ const ADVENT_FLAMES = {
     12: [[0.9777, 0.4163, 0.00163]],
     14: [[0.3318, 0.8185, 0.00215]],
     15: [[0.7282, 0.2471, 0.01156]],
-    21: [[0.6943, 0.8272, 0.0018]],
+    17: [[0.7245, 0.9516, 0.00256]],
+    20: [[0.6199, 0.8973, 0.00214]],
+    21: [[0.6199, 0.8973, 0.00214]],
+    22: [[0.6331, 0.7083, 0.0012]],
+    23: [[0.3195, 0.9219, 0.00233], [0.829, 0.4356, 0.0014], [0.137, 0.5048, 0.0014]],
+    24: [[0.5589, 0.827, 0.0012], [0.555, 0.756, 0.0012]],
+};
+
+// A watch fire in a day's picture (the shepherds' on the 18th): [x, y, u], where it sits on the
+// ground, as fractions of the picture's width and height, and half its width as a fraction of
+// the picture's width. The render leaves only the ring of stones and the logs; the page lights it
+// with paintFire, the night scene's own fire.
+const ADVENT_FIRES = {
+    18: [[0.3375, 0.8833, 0.013]],
 };
 
 // What is behind each door, 1-25 (index 0 is unused): the day's reading and theme (see
@@ -282,6 +295,7 @@ const ADVENT_DAYS = [null,
     art: NO_PICTURE_YET.includes(day) ? null : `assets/advent-${String(day).padStart(2, '0')}.webp`,
     alive: NO_PICTURE_YET.includes(day) ? null : `assets/advent-${String(day).padStart(2, '0')}b.webp`,
     flames: ADVENT_FLAMES[day] || [],
+    fires: ADVENT_FIRES[day] || [],
 });
 
 // One living flame, as a candle or lamp flame really looks: a blue cup about the wick, a dim
@@ -366,6 +380,102 @@ function paintFlame(b, x, y, s, t, a, strength, still) {
 // verse. The two leaves swing slowly open on the picture and the verse arrives a phrase at a
 // time (the motion is all in style.css, and is left out with reduced motion). A picture that
 // is not there simply leaves the words.
+// A watch fire, alive: a bed of embers, tongues of flame that rise, lean and fall each in their
+// own time, the light they throw on the men and the ground, a thread of smoke, and sparks that
+// climb and die. (x, foot) is where it sits on the ground, u half its width, live the time (one
+// fixed moment where motion is unwelcome), warm a soft glow to paint light with, sparks a list
+// of { life, offset, sway, lean }. The night scene's fire and the fire behind an Advent door
+// (ADVENT_FIRES) are both drawn by it.
+function paintFire(ctx, x, foot, u, live, warm, sparks) {
+    // The fire's strength wanders: slow swells, quick flutters. 0..1.
+    const power = 0.6 + 0.22 * Math.sin(live * 1.3) * Math.sin(live * 0.53 + 1) + 0.1 * Math.sin(live * 6.7 + 2) + 0.08 * Math.sin(live * 13.1);
+    ctx.save();
+
+    // Its light on the men, the sheep and the ground about it.
+    ctx.globalCompositeOperation = 'lighter';
+    const reach = u * 33.3;
+    ctx.globalAlpha = 0.12 + 0.16 * power;
+    ctx.drawImage(warm, x - reach / 2, foot - reach * 0.52, reach, reach * 0.8);
+    const pool = u * 11.43;
+    ctx.globalAlpha = 0.22 + 0.26 * power;
+    ctx.drawImage(warm, x - pool / 2, foot - pool * 0.3, pool, pool * 0.42);
+
+    // A thread of smoke, climbing and drifting off on the night air.
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 7; i++) {
+        const p = ((live * 0.055 + i / 7) % 1);
+        const sx = x + (p * p * 5.5 + Math.sin(live * 0.4 + i * 2.1 + p * 4) * 0.8 * p) * u;
+        const sy = foot - u * (3 + p * 15);
+        const r = u * (1.2 + p * 4.2);
+        const smoke = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+        smoke.addColorStop(0, `rgba(150, 140, 135, ${0.085 * Math.sin(p * Math.PI)})`);
+        smoke.addColorStop(1, 'rgba(150, 140, 135, 0)');
+        ctx.fillStyle = smoke;
+        ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+    }
+
+    // The bed of embers, over the pale shape in the picture.
+    const bed = ctx.createRadialGradient(x, foot - u * 0.5, 0, x, foot - u * 0.5, u * 2.1);
+    bed.addColorStop(0, 'rgba(255, 150, 50, 0.98)');
+    bed.addColorStop(0.45, `rgba(${200 + 40 * power}, 70, 18, 0.95)`);
+    bed.addColorStop(1, 'rgba(90, 20, 6, 0)');
+    ctx.fillStyle = bed;
+    ctx.beginPath();
+    ctx.ellipse(x, foot - u * 1.2, u * 1.75, u * 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // The flames: dark red at the edges first, then orange, then the bright heart.
+    const tongue = (cx, width, height, lean) => {
+        ctx.beginPath();
+        ctx.moveTo(cx - width, foot);
+        ctx.bezierCurveTo(cx - width * 1.15, foot - height * 0.45, cx - width * 0.25 + lean * 0.5, foot - height * 0.7, cx + lean, foot - height);
+        ctx.bezierCurveTo(cx + width * 0.45 + lean * 0.5, foot - height * 0.62, cx + width * 1.15, foot - height * 0.4, cx + width, foot);
+        ctx.closePath();
+        ctx.fill();
+    };
+    const layers = [
+        { n: 5, spread: 1.15, width: 0.62, height: 4.3, top: 'rgba(190, 40, 8, 0)', mid: 'rgba(235, 90, 20, 0.85)', low: 'rgba(250, 130, 30, 0.95)', mode: 'source-over' },
+        { n: 4, spread: 0.8, width: 0.5, height: 3.4, top: 'rgba(255, 120, 20, 0)', mid: 'rgba(255, 165, 50, 0.9)', low: 'rgba(255, 205, 100, 0.95)', mode: 'source-over' },
+        { n: 3, spread: 0.45, width: 0.34, height: 2.2, top: 'rgba(255, 210, 110, 0)', mid: 'rgba(255, 235, 170, 0.75)', low: 'rgba(255, 250, 225, 0.9)', mode: 'lighter' },
+    ];
+    // (A soft edge: flame has no outline.)
+    ctx.shadowColor = 'rgba(255, 120, 30, 0.9)';
+    ctx.shadowBlur = u * 0.9;
+    layers.forEach((layer, k) => {
+        ctx.globalCompositeOperation = layer.mode;
+        ctx.globalAlpha = 0.92;
+        for (let i = 0; i < layer.n; i++) {
+            const seed = k * 7.3 + i * 2.9;
+            const place = layer.n === 1 ? 0 : (i / (layer.n - 1)) * 2 - 1;
+            // Each tongue leaps and sinks on two rhythms of its own, and leans with the air.
+            const leap = 0.5 + 0.5 * Math.sin(live * (3.1 + i * 0.7 + k) + seed) * Math.sin(live * (1.3 + i * 0.37) + seed * 1.7);
+            const height = u * layer.height * (0.5 + 0.38 * leap + 0.3 * power) * (1 - 0.3 * Math.abs(place));
+            const lean = u * (0.35 * Math.sin(live * 0.9 + 1) + 0.3 * Math.sin(live * (2.3 + i * 0.5) + seed)) + u * 0.25;
+            const cx = x + place * u * layer.spread + u * 0.12 * Math.sin(live * 2.1 + seed);
+            const fill = ctx.createLinearGradient(0, foot, 0, foot - height);
+            fill.addColorStop(0, layer.low);
+            fill.addColorStop(0.5, layer.mid);
+            fill.addColorStop(1, layer.top);
+            ctx.fillStyle = fill;
+            tongue(cx, u * layer.width, height, lean);
+        }
+    });
+
+    // Sparks: each climbs on the heat, wanders, and goes out.
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+    ctx.globalCompositeOperation = 'lighter';
+    for (const spark of sparks) {
+        const p = ((live + spark.offset) % spark.life) / spark.life;
+        const sx = x + (spark.lean * 1.6 + Math.sin(p * 6 + spark.sway) * 0.7 * p + p * p * 1.6) * u;
+        const sy = foot - u * (2.5 + p * 11);
+        const size = u * 0.5 * (1 - p * 0.6);
+        ctx.globalAlpha = 0.95 * Math.pow(1 - p, 1.6);
+        ctx.drawImage(warm, sx - size, sy - size, size * 2, size * 2);
+    }
+    ctx.restore();
+}
+
 class AdventDoor {
     constructor(root) {
         this.root = root || null;
@@ -464,10 +574,12 @@ class AdventDoor {
         const canvas = this.flames;
         const info = ADVENT_DAYS[this.day];
         if (!canvas || !canvas.getContext) return;
-        const lit = info && this.art && !this.art.hidden ? info.flames : [];
+        const shown = info && this.art && !this.art.hidden;
+        const lit = shown ? info.flames : [];
+        const fires = shown ? info.fires || [] : [];
         const box = canvas.parentNode || canvas;     // (the canvas itself has no size while it is hidden)
         const w = box.clientWidth, h = box.clientHeight;
-        if (!lit.length || !w || !h) {
+        if ((!lit.length && !fires.length) || !w || !h) {
             canvas.hidden = true;
             return;
         }
@@ -487,6 +599,15 @@ class AdventDoor {
             paintFlame(b, at.x, at.y, size * at.width, t, i * 2.39 + this.day, 1, still);
             b.restore();
         });
+        if (fires.length && !this.warm) {
+            this.warm = CountdownScene.softDot(96, '255,196,110');
+            const rnd = countdownSeeded(1218);
+            this.sparks = Array.from({ length: 16 }, () => ({ life: 2.2 + rnd() * 2.6, offset: rnd() * 5, sway: rnd() * Math.PI * 2, lean: rnd() - 0.5 }));
+        }
+        for (const [fx, fy, u] of fires) {
+            const at = AdventDoor.place(w, h, fx, fy);
+            paintFire(b, at.x, at.y, u * at.width, still ? 3 : t, this.warm, this.sparks);
+        }
     }
 }
 
@@ -1302,97 +1423,8 @@ class CountdownScene {
     // of smoke, and sparks that climb and die.
     drawFire(ctx, t) {
         const { x, y } = this.at.fire;
-        const s = this.at.dw;
-        const u = s * 0.0021;                       // half the width of the fire: knee-high to the men beside it
-        const foot = y + u * 1.25;                  // where it sits on the ground
-        const live = this.drift ? t : 3;            // a still scene shows one moment of it
-        // The fire's strength wanders: slow swells, quick flutters. 0..1.
-        const power = 0.6 + 0.22 * Math.sin(live * 1.3) * Math.sin(live * 0.53 + 1) + 0.1 * Math.sin(live * 6.7 + 2) + 0.08 * Math.sin(live * 13.1);
-        ctx.save();
-
-        // Its light on the men, the sheep and the ground about it.
-        ctx.globalCompositeOperation = 'lighter';
-        const reach = s * 0.07;
-        ctx.globalAlpha = 0.12 + 0.16 * power;
-        ctx.drawImage(this.warm, x - reach / 2, foot - reach * 0.52, reach, reach * 0.8);
-        const pool = s * 0.024;
-        ctx.globalAlpha = 0.22 + 0.26 * power;
-        ctx.drawImage(this.warm, x - pool / 2, foot - pool * 0.3, pool, pool * 0.42);
-
-        // A thread of smoke, climbing and drifting off on the night air.
-        ctx.globalCompositeOperation = 'source-over';
-        for (let i = 0; i < 7; i++) {
-            const p = ((live * 0.055 + i / 7) % 1);
-            const sx = x + (p * p * 5.5 + Math.sin(live * 0.4 + i * 2.1 + p * 4) * 0.8 * p) * u;
-            const sy = foot - u * (3 + p * 15);
-            const r = u * (1.2 + p * 4.2);
-            const smoke = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
-            smoke.addColorStop(0, `rgba(150, 140, 135, ${0.085 * Math.sin(p * Math.PI)})`);
-            smoke.addColorStop(1, 'rgba(150, 140, 135, 0)');
-            ctx.fillStyle = smoke;
-            ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
-        }
-
-        // The bed of embers, over the pale shape in the picture.
-        const bed = ctx.createRadialGradient(x, foot - u * 0.5, 0, x, foot - u * 0.5, u * 2.1);
-        bed.addColorStop(0, 'rgba(255, 150, 50, 0.98)');
-        bed.addColorStop(0.45, `rgba(${200 + 40 * power}, 70, 18, 0.95)`);
-        bed.addColorStop(1, 'rgba(90, 20, 6, 0)');
-        ctx.fillStyle = bed;
-        ctx.beginPath();
-        ctx.ellipse(x, foot - u * 1.2, u * 1.75, u * 2.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // The flames: dark red at the edges first, then orange, then the bright heart.
-        const tongue = (cx, width, height, lean) => {
-            ctx.beginPath();
-            ctx.moveTo(cx - width, foot);
-            ctx.bezierCurveTo(cx - width * 1.15, foot - height * 0.45, cx - width * 0.25 + lean * 0.5, foot - height * 0.7, cx + lean, foot - height);
-            ctx.bezierCurveTo(cx + width * 0.45 + lean * 0.5, foot - height * 0.62, cx + width * 1.15, foot - height * 0.4, cx + width, foot);
-            ctx.closePath();
-            ctx.fill();
-        };
-        const layers = [
-            { n: 5, spread: 1.15, width: 0.62, height: 4.3, top: 'rgba(190, 40, 8, 0)', mid: 'rgba(235, 90, 20, 0.85)', low: 'rgba(250, 130, 30, 0.95)', mode: 'source-over' },
-            { n: 4, spread: 0.8, width: 0.5, height: 3.4, top: 'rgba(255, 120, 20, 0)', mid: 'rgba(255, 165, 50, 0.9)', low: 'rgba(255, 205, 100, 0.95)', mode: 'source-over' },
-            { n: 3, spread: 0.45, width: 0.34, height: 2.2, top: 'rgba(255, 210, 110, 0)', mid: 'rgba(255, 235, 170, 0.75)', low: 'rgba(255, 250, 225, 0.9)', mode: 'lighter' },
-        ];
-        // (A soft edge: flame has no outline.)
-        ctx.shadowColor = 'rgba(255, 120, 30, 0.9)';
-        ctx.shadowBlur = u * 0.9;
-        layers.forEach((layer, k) => {
-            ctx.globalCompositeOperation = layer.mode;
-            ctx.globalAlpha = 0.92;
-            for (let i = 0; i < layer.n; i++) {
-                const seed = k * 7.3 + i * 2.9;
-                const place = layer.n === 1 ? 0 : (i / (layer.n - 1)) * 2 - 1;
-                // Each tongue leaps and sinks on two rhythms of its own, and leans with the air.
-                const leap = 0.5 + 0.5 * Math.sin(live * (3.1 + i * 0.7 + k) + seed) * Math.sin(live * (1.3 + i * 0.37) + seed * 1.7);
-                const height = u * layer.height * (0.5 + 0.38 * leap + 0.3 * power) * (1 - 0.3 * Math.abs(place));
-                const lean = u * (0.35 * Math.sin(live * 0.9 + 1) + 0.3 * Math.sin(live * (2.3 + i * 0.5) + seed)) + u * 0.25;
-                const cx = x + place * u * layer.spread + u * 0.12 * Math.sin(live * 2.1 + seed);
-                const fill = ctx.createLinearGradient(0, foot, 0, foot - height);
-                fill.addColorStop(0, layer.low);
-                fill.addColorStop(0.5, layer.mid);
-                fill.addColorStop(1, layer.top);
-                ctx.fillStyle = fill;
-                tongue(cx, u * layer.width, height, lean);
-            }
-        });
-
-        // Sparks: each climbs on the heat, wanders, and goes out.
-        ctx.shadowBlur = 0;
-        ctx.shadowColor = 'transparent';
-        ctx.globalCompositeOperation = 'lighter';
-        for (const spark of this.sparks) {
-            const p = ((live + spark.offset) % spark.life) / spark.life;
-            const sx = x + (spark.lean * 1.6 + Math.sin(p * 6 + spark.sway) * 0.7 * p + p * p * 1.6) * u;
-            const sy = foot - u * (2.5 + p * 11);
-            const size = u * 0.5 * (1 - p * 0.6);
-            ctx.globalAlpha = 0.95 * Math.pow(1 - p, 1.6);
-            ctx.drawImage(this.warm, sx - size, sy - size, size * 2, size * 2);
-        }
-        ctx.restore();
+        const u = this.at.dw * 0.0021;             // half the width of the fire: knee-high to the men beside it
+        paintFire(ctx, x, y + u * 1.25, u, this.drift ? t : 3, this.warm, this.sparks);   // a still scene shows one moment of it
     }
 
     // The oil lamps breathe very slightly, like real flames: the whole lit shelter with them,
@@ -2061,5 +2093,5 @@ class CountdownUI {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { ChristmasCountdown, CountdownScene, CountdownUI, FlipClock, COUNTDOWN_LAND, ADVENT_DAYS, AdventDoor, paintFlame };
+    module.exports = { ChristmasCountdown, CountdownScene, CountdownUI, FlipClock, COUNTDOWN_LAND, ADVENT_DAYS, AdventDoor, paintFlame, paintFire };
 }
