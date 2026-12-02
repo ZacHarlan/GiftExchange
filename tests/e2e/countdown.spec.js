@@ -256,8 +256,8 @@ test.describe('Countdown to Christmas', () => {
         await expect(page.locator('#countdownScreen [data-unit="days"] .cd-digits')).toHaveAttribute('data-value', '2');   // still today's count
         await doors.nth(8).click();                                           // another door, straight from this one
         await expect(day.locator('[data-part="title"]')).toHaveText('The promise of John the Baptist');
-        // (its scene is still to be made: the words stand alone, and no other day's picture is borrowed)
-        await expect(day.locator('[data-part="art"]')).toBeHidden();
+        await expect(day.locator('[data-part="art"]')).toHaveAttribute('src', 'assets/advent-09.webp');
+        await expect(day.locator('[data-part="art"]')).toBeVisible();
         // A day whose picture has a lamp: its flame is drawn alight over the wick; a day without has none
         await expect(day.locator('[data-part="flames"]')).toBeHidden();
         await doors.nth(2).click();                                           // 3 December: the scroll of Isaiah by lamplight

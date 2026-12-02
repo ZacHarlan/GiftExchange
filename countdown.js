@@ -266,7 +266,7 @@ const ADVENT_FLAMES = {
 // over it so that one thing in the scene stirs; a day in NO_PICTURE_YET has none and shows
 // its words alone), the sound heard as the door opens and, from the 20th, a few bars of a
 // carol (both are effects of SoundService in script.js).
-const NO_PICTURE_YET = [9];
+const NO_PICTURE_YET = [];
 const ADVENT_DAYS = [null,
     ['wind'], ['sheep'], ['chime'], ['harp'], ['lullaby'],
     ['chime'], ['sheep'], ['wind'], ['chime'], ['harp'],
