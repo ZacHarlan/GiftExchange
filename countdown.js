@@ -253,6 +253,7 @@ const ADVENT_FLAMES = {
     2: [[0.4875, 0.8195, 0.0012]],
     3: [[0.808, 0.3559, 0.00855]],
     10: [[0.3324, 0.6903, 0.00214]],
+    15: [[0.7282, 0.2471, 0.01156]],
 };
 
 // What is behind each door, 1-25 (index 0 is unused): the day's reading and theme (see
@@ -261,7 +262,7 @@ const ADVENT_FLAMES = {
 // over it so that one thing in the scene stirs; a day in NO_PICTURE_YET has none and shows
 // its words alone), the sound heard as the door opens and, from the 20th, a few bars of a
 // carol (both are effects of SoundService in script.js).
-const NO_PICTURE_YET = [9, 11, 12, 13, 14, 15, 21];
+const NO_PICTURE_YET = [9, 11, 12, 13, 14, 21];
 const ADVENT_DAYS = [null,
     ['wind'], ['sheep'], ['chime'], ['harp'], ['lullaby'],
     ['chime'], ['sheep'], ['wind'], ['chime'], ['harp'],
