@@ -163,8 +163,8 @@ def pose_at_home(rig):
 
 CAST = [
     ("JosephHome", pose_at_home, JOSEPH, 44),
-    ("MaryKneel", pose_handmaid(), MARY, 42),
-    ("MaryPraise", pose_handmaid(lift=30), MARY, 43),
+    ("MaryKneel", pose_handmaid(), dict(MARY, blouse=0.3), 42),
+    ("MaryPraise", pose_handmaid(lift=30), dict(MARY, blouse=0.3), 43),
     ("MaryStand", pose_standing, MARY, 31),
     ("MaryWalk", pose_walking(False), MARY, 32),
     ("JosephWalk", pose_walking(True), JOSEPH, 33),
@@ -184,6 +184,30 @@ CAST = [
 ]
 
 
+def build_figure(name, pose, look, mats, seed):
+    """One of the calendar's people. A look may ask for less `blouse` (0..1): figures.py lets
+    the tunic out over the belt until it is as full as the skirt below, which on a kneeling
+    woman, whose skirt is pushed forward by her thighs, rounds her like one with child."""
+    look = dict(look)
+    less = look.pop("blouse", None)
+    if less is None:
+        return figures.figure(name, pose, look, mats, seed)
+    whole = figures.blouse
+
+    def partly(top, *args, **kw):
+        before = [v.co.copy() for v in top.data.vertices]
+        whole(top, *args, **kw)
+        for v, was in zip(top.data.vertices, before):
+            v.co = was + (v.co - was) * less
+        top.data.update()
+
+    figures.blouse = partly
+    try:
+        return figures.figure(name, pose, look, mats, seed)
+    finally:
+        figures.blouse = whole
+
+
 def people():
     """The calendar's own people, built once and kept (see the top of this file). Call while
     the scene is empty apart from the Nativity's cast. Returns {name: root}."""
@@ -196,6 +220,13 @@ def people():
         for o in dst.objects:
             bpy.context.collection.objects.link(o)
         print("[art] advent figures: reused " + path)
+        # ART_ADVENT_REFRESH="MaryKneel,MaryPraise": build those again (after changing their pose or look).
+        for name in [n for n in os.environ.get("ART_ADVENT_REFRESH", "").split(",") if n in bpy.data.objects]:
+            def family_of(o):
+                return [o] + [x for child in o.children for x in family_of(child)]
+            for o in family_of(bpy.data.objects[name]):
+                dst.objects.remove(o)
+                bpy.data.objects.remove(o, do_unlink=True)
         missing = [c for c in CAST if c[0] not in bpy.data.objects]
         if missing:                                        # a figure added since: build it alone and keep it with the rest
             mats = figures.figure_materials()
@@ -203,7 +234,7 @@ def people():
                 m.use_fake_user = True
             before = set(bpy.data.objects)
             for n, (name, pose, look, seed) in enumerate(missing):
-                root = figures.figure(name, pose, look, mats, seed)
+                root = build_figure(name, pose, look, mats, seed)
                 root.location = (60.0 + 2.0 * (len(CAST) + n), -64.0, 0.0)
                 print(f"[art] advent figures: built {name}")
             bpy.data.libraries.write(path, set(dst.objects) | {o for o in bpy.data.objects if o not in before}, fake_user=True)
@@ -215,7 +246,7 @@ def people():
         m.use_fake_user = True
     roots = {}
     for name, pose, look, seed in CAST:
-        roots[name] = figures.figure(name, pose, look, mats, seed)
+        roots[name] = build_figure(name, pose, look, mats, seed)
         roots[name].location = (60.0 + 2.0 * len(roots), -60.0, 0.0)      # out of the next one's way
         print(f"[art] advent figures: built {name}")
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -1607,7 +1638,7 @@ def shoot(c):
                     extra_light=("area", "Moon", (-3.0, 3.0, 7.0), (-9.0, 9.0, 1.0), 1500, 5.0, (0.72, 0.8, 1.0)), stir_named=("RoadLampLight", 1.4))
 
     def day20():      # They found Mary, and Joseph, and the babe lying in a manger
-        return dict(cam=((-6.6, -5.2, 1.5), (0.0, 0.5, 1.05), 50), who=stage("shepherds-manger"), exposure=0.2, stir_named=("MangerLight", 1.4))
+        return dict(cam=((-5.3, -5.9, 1.5), (0.25, 0.5, 1.05), 55), who=stage("shepherds-manger"), exposure=0.2, stir_named=("MangerLight", 1.4))
 
     def day21():      # They made known abroad the saying
         d = st["door"]
@@ -1782,8 +1813,35 @@ def shoot(c):
                     sky=dict(dawn=True, bright=True, rise=0.3, glory=(wild_at(cx + 80.0, cy + 320.0, 10.0), 0.34)))
 
     def wise_men():   # Matthew 2:9-11: they fell down and worshiped him, and opened their treasures
-        return dict(cam=((-6.6, -5.2, 1.5), (0.0, 0.5, 1.05), 50), who=stage("magi-manger"), exposure=0.2, stir_named=("MangerLight", 1.4),
+        return dict(cam=((-5.3, -5.9, 1.5), (0.25, 0.5, 1.05), 55), who=stage("magi-manger"), exposure=0.2, stir_named=("MangerLight", 1.4),
                     sky=dict(star=((0.0, 0.6, 7.5), 0.7)))
+
+    def journey():    # Luke 2:1-5: Joseph went up from Galilee to Bethlehem, with Mary
+        # Small on the long road under the stars: the two of them and the donkey, going away.
+        far = wild_at(6.0, 60.0)
+        places = (("JosephWalk", 5.25, 15.2, -0.03), ("Donkey", 6.05, 14.3, 0.045), ("MaryWalk", 6.85, 14.8, -0.03))
+        who = []
+        for name, px, py, lift in places:            # the walkers' feet stand a little above their own ground line
+            g = wild_at(px, py)
+            turn = -math.pi / 2 if name == "Donkey" else 0.0
+            who.append(put(name, g[0], g[1], to(g[0], g[1], far[0], far[1]) + turn, z=g[2] + lift))
+        return dict(cam=(wild_at(6.0, -6.0, 1.5), wild_at(6.0, 40.0, 3.3), 34), who=who, props=["road"], wild=True, exposure=1.0,
+                    sky=dict(many=True), hide_family=False)
+
+    def born():       # Luke 2:6-7: she gave birth to her firstborn son and laid him in a manger
+        return dict(cam=((-4.7, -4.3, 1.4), (0.05, 0.5, 1.0), 50), who=[], exposure=0.2, stir_named=("MangerLight", 1.4))
+
+    def shining():    # John 1:5: the light shines in the darkness, and the darkness has not overcome it
+        return dict(cam=((-10.6, -10.4, 1.75), (-1.2, 0.2, 1.45), 45), who=[], exposure=0.05, stir_named=("MangerLight", 1.4))
+
+    def flesh():      # John 1:14: the Word became flesh and dwelt among us
+        return dict(cam=((-0.5, -6.3, 1.25), (0.1, 0.6, 1.1), 45), who=[], exposure=0.25, stir_named=("MangerLight", 1.4))
+
+    def fullness():   # Galatians 4:4: when the fullness of time had come, God sent forth his Son
+        import __main__ as L
+        temp.append(L.sun("DawnSun", (0.35, -0.92, -0.16), 1.5, (1.0, 0.64, 0.4), angle=2.0))     # day breaking behind Bethlehem
+        return dict(cam=((8.0, -26.0, 5.0), (-24.0, 46.0, 9.0), 28), who=[], exposure=0.7,
+                    sky=dict(dawn=True, bright=True, rise=0.22, glory=((TOWN.x - 30.0, TOWN.y + 260.0, 12.0), 0.36)), stir_named=("MangerLight", 1.4))
 
     def named():      # Luke 1:63, 67-79: "John is his name", and Zechariah's tongue is loosed
         l = light("point", "Read", (ROOM.x - 0.7, ROOM.y + 0.4, ROOM.z + 1.5), 7, (1.0, 0.7, 0.42), radius=0.4)
@@ -1834,15 +1892,15 @@ def shoot(c):
             magnificat,  # 13 Luke 1:46-55  Mary at first light
             carpenter,   # 14 Matthew 1:18-25 Joseph and the angel's light
             named,    # 15 Luke 1:67-79     the tablet: "John is his name"
-            day8,     # 16 Luke 2:1-5       the journey to Bethlehem
-            day23,    # 17 Luke 2:6-7       Mary lays the child in the manger
+            journey,  # 16 Luke 2:1-5       small on the long road under the stars
+            born,     # 17 Luke 2:6-7       the family at the manger
             day13,    # 18 Luke 2:8-12      the glory of the Lord over the shepherds
             day18,    # 19 Luke 2:13-14     the heavenly host
             day20,    # 20 Luke 2:15-20     the shepherds at the manger
             wise_men, # 21 Matthew 2:1-12   the Magi at the manger
-            day22,    # 22 John 1:1-5       the lit shelter in the dark
-            day16,    # 23 John 1:9-14      the child
-            day24,    # 24 Galatians 4:4-7  praise at first light
+            shining,  # 22 John 1:1-5       the lit shelter in the dark
+            flesh,    # 23 John 1:9-14      mother and child, close
+            fullness, # 24 Galatians 4:4-7  day breaking over Bethlehem
             day25]    # 25 John 3:16-17     the Nativity under the Star
     wanted = os.environ.get("ART_ADVENT", "all")
     wanted = list(range(1, 26)) if wanted == "all" else [int(n) for n in wanted.split(",") if n]
@@ -1938,7 +1996,8 @@ def shoot(c):
         dg = bpy.context.evaluated_depsgraph_get()
         flames = []
         for o in bpy.data.objects:
-            if not o.name.startswith("LampFlame") or o.hide_render or (o.parent is not None and o.parent.hide_render):
+            # (and the shepherds' watch fire, whose rendered flames are plain cones)
+            if not o.name.startswith(("LampFlame", "Flame")) or o.hide_render or (o.parent is not None and o.parent.hide_render):
                 continue
             o.visible_camera = False
             pts = [o.matrix_world @ Vector(corner) for corner in o.bound_box]
