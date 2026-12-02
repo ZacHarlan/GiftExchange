@@ -590,7 +590,68 @@ def room(c):
         coin(px, py, top + 0.0011 + (0.0022 if near else 0.0))
         spots.append((px, py, 0))
     census = [o for o in bpy.data.objects if o not in before]
-    return {"shell": shell, "table": table, "scroll": scroll_, "census": census}
+
+    # Zechariah's writing tablet (Luke 1:63): one leaf of wood, its hollow filled with dark wax,
+    # and in the wax, in his own tongue, "John is his name". The stylus lies where he put it down.
+    before = set(bpy.data.objects)
+    jx, jy, jyaw = x + 0.04, y + 1.1, deg(-7)
+    words = principled("TabletWritten", (0.05, 0.035, 0.02), roughness=0.4, specular=0.5)
+    nt = words.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    img = nt.nodes.new("ShaderNodeTexImage")
+    img.image = build_texture("tablet-text.png", "tablet")
+    img.extension = "EXTEND"
+    nt.links.new(tc.outputs["Generated"], img.inputs["Vector"])
+    tone = nt.nodes.new("ShaderNodeMixRGB")                 # where the stylus went the wax is ploughed up pale
+    tone.inputs["Color1"].default_value = (0.33, 0.255, 0.16, 1)
+    tone.inputs["Color2"].default_value = (0.05, 0.035, 0.02, 1)
+    nt.links.new(img.outputs["Color"], tone.inputs["Fac"])
+    nt.links.new(tone.outputs["Color"], bsdf(words).inputs["Base Color"])
+    rough = nt.nodes.new("ShaderNodeMapRange")
+    rough.inputs["To Min"].default_value = 0.9
+    rough.inputs["To Max"].default_value = 0.62             # (wax that has been smoothed and written on many times: dull, not glass)
+    nt.links.new(img.outputs["Color"], rough.inputs["Value"])
+    nt.links.new(rough.outputs["Result"], bsdf(words).inputs["Roughness"])
+    groove = nt.nodes.new("ShaderNodeBump")
+    groove.inputs["Strength"].default_value = 0.8
+    groove.inputs["Distance"].default_value = 0.0012
+    nt.links.new(img.outputs["Color"], groove.inputs["Height"])
+    uneven = nt.nodes.new("ShaderNodeTexNoise")             # the wax is never quite flat: old strokes smoothed over, thumb marks
+    uneven.inputs["Scale"].default_value = 90.0
+    uneven.inputs["Detail"].default_value = 5.0
+    nt.links.new(tc.outputs["Object"], uneven.inputs["Vector"])
+    marks = nt.nodes.new("ShaderNodeBump")
+    marks.inputs["Strength"].default_value = 0.35
+    marks.inputs["Distance"].default_value = 0.002
+    nt.links.new(uneven.outputs["Fac"], marks.inputs["Height"])
+    nt.links.new(groove.outputs["Normal"], marks.inputs["Normal"])
+    nt.links.new(marks.outputs["Normal"], bsdf(words).inputs["Normal"])
+    made = [cube("JohnLeaf", (0.26, 0.185, 0.011), (0, 0, 0.0055), bevel=0.004)]       # a stout little board, its edges worn round
+    assign(made[-1], leaf)
+    for rx, ry, rw, rd in ((0, 0.0815, 0.26, 0.022), (0, -0.0815, 0.26, 0.022), (-0.119, 0, 0.022, 0.185), (0.119, 0, 0.022, 0.185)):
+        made.append(cube("JohnRim", (rw, rd, 0.005), (rx, ry, 0.013), bevel=0.0024))
+        assign(made[-1], leaf)
+    made.append(cube("JohnWax", (0.218, 0.143, 0.002), (0, 0, 0.0125)))
+    assign(made[-1], words)
+    for hx in (-0.07, 0.07):                                # the thongs that tied it to its fellow, hanging loose
+        made.append(cube("JohnThong", (0.008, 0.03, 0.003), (hx, 0.1, 0.004), bevel=0.001))
+        assign(made[-1], mats["dark"])
+    made.append(cube("JohnStylusBlade", (0.016, 0.007, 0.0016), (0.0, 0.0, 0.0), bevel=0.0005))   # the stylus's flat end, for smoothing the wax
+    made[-1].rotation_euler = (0, 0, deg(72))
+    made[-1].location = (0.03 + 0.068 * math.cos(deg(72)) , -0.135 + 0.068 * math.sin(deg(72)), 0.0012)
+    assign(made[-1], bronze)
+    pen = cylinder("JohnStylus", 0.0022, 0.13, (0, 0, 0), verts=10)
+    pen.rotation_euler = (deg(90), 0, deg(72))
+    pen.location = (0.03, -0.135, 0.0022)
+    assign(pen, bronze)
+    made.append(pen)
+    for o in made:
+        turn_about(o, jyaw)
+        o.location.x += jx
+        o.location.y += jy
+        o.location.z += top
+    john = [o for o in bpy.data.objects if o not in before]
+    return {"shell": shell, "table": table, "scroll": scroll_, "census": census, "john": john}
 
 
 def turn_about(o, yaw):
@@ -1193,7 +1254,7 @@ def shoot(c):
     everyone = dict(cast)
     everyone.update(extra)
     everyone["Donkey"] = donkey
-    props = {"notice": st["notice"], "scroll": rm["scroll"], "census": rm["census"], "tent": wild["tent"], "thorns": wild["thorns"], "stump": wild["stump"], "road": wild["road"]}
+    props = {"notice": st["notice"], "scroll": rm["scroll"], "census": rm["census"], "john": rm["john"], "tent": wild["tent"], "thorns": wild["thorns"], "stump": wild["stump"], "road": wild["road"]}
     hidden_first = list(c["actors"]) + list(extra.values()) + [donkey]
     temp = []
 
@@ -1437,6 +1498,69 @@ def shoot(c):
         return dict(cam=((ROOM.x - 0.4, ROOM.y + 0.83, ROOM.z + 0.8), (ROOM.x - 0.25, ROOM.y + 1.15, ROOM.z + 0.54), 58), who=[], props=["scroll"], exposure=0.6, room=True,
                     stir=lambda: setattr(l.data, "energy", 11))
 
+    def shaft(src, at, energy, density=0.11, spread=26):
+        """Light coming down into the dark room from above, seen in the air: where an angel speaks."""
+        data = bpy.data.lights.new("AngelLight", "SPOT")
+        data.energy, data.color, data.spot_size, data.spot_blend, data.shadow_soft_size = energy, (1.0, 0.93, 0.78), deg(spread), 0.5, 0.05
+        l = bpy.data.objects.new("AngelLight", data)
+        bpy.context.collection.objects.link(l)
+        l.location = src
+        look_at(l, at)
+        haze = cube("Haze", (6.6, 6.8, 3.2), (ROOM.x, ROOM.y - 0.9, ROOM.z + 1.65))
+        fog = bpy.data.materials.new("Haze")
+        nt = fog.node_tree
+        for node in list(nt.nodes):
+            if node.type != "OUTPUT_MATERIAL":
+                nt.nodes.remove(node)
+        vol = nt.nodes.new("ShaderNodeVolumeScatter")
+        vol.inputs["Density"].default_value = density
+        vol.inputs["Anisotropy"].default_value = 0.35
+        nt.links.new(vol.outputs[0], next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL").inputs["Volume"])
+        assign(haze, fog)
+        temp.extend([l, haze])
+        return data
+
+    def handmaid():   # Luke 1:38: "let it be to me according to your word", and the angel departed from her
+        mx, my = ROOM.x + 1.05, ROOM.y + 0.05
+        m = put("Mary", mx, my, deg(-100), z=ROOM.z + 0.016)
+        src = (ROOM.x - 2.4, ROOM.y + 0.9, ROOM.z + 3.0)
+        data = shaft(src, (mx - 0.1, my, ROOM.z + 0.8), 700, density=0.05, spread=34)       # the light is going; it lingers on her
+        return dict(cam=((ROOM.x - 0.75, ROOM.y - 1.1, ROOM.z + 1.0), (mx - 0.05, my, ROOM.z + 0.93), 62), who=[m], exposure=0.2,
+                    room=True, stir=lambda: setattr(data, "energy", 900))
+
+    def carpenter():  # Matthew 1:20-24: the angel's word to Joseph by night
+        jx, jy = ROOM.x + 1.05, ROOM.y + 0.05
+        j = put("Joseph", jx, jy, deg(-100), z=ROOM.z + 0.016)
+        src = (ROOM.x - 2.4, ROOM.y + 0.9, ROOM.z + 3.0)
+        data = shaft(src, (jx - 0.1, jy, ROOM.z + 1.3), 2600)
+        return dict(cam=((ROOM.x - 0.95, ROOM.y - 2.75, ROOM.z + 0.95), (ROOM.x + 0.55, ROOM.y + 0.3, ROOM.z + 1.15), 42), who=[j], exposure=-0.3,
+                    room=True, sky=dict(shine=(src, 1.2)), stir=lambda: setattr(data, "energy", 3300))
+
+    def visitation(): # Luke 1:39-45: Mary comes to Elizabeth's door in the hill country
+        d = st["door"]
+        e = put("VillagerWoman", d.x + 0.1, d.y - 0.7, to(d.x + 0.1, d.y - 0.7, d.x - 1.3, d.y - 2.4))
+        m = put("MaryWalk", d.x - 1.1, d.y - 2.2, to(d.x - 1.1, d.y - 2.2, d.x + 0.1, d.y - 0.7))
+        light("area", "Fill", (d.x + 3.0, d.y - 6.0, d.z + 2.6), (d.x - 0.8, d.y - 1.8, d.z + 1.2), 300, 3.0, (0.7, 0.78, 1.0))
+        return dict(cam=((d.x + 3.6, d.y - 5.6, d.z + 1.5), (d.x - 0.7, d.y - 1.5, d.z + 1.25), 45), who=[e, m], exposure=0.15, street=True, windows=0.012,
+                    stir=lambda: setattr(st["lamp"].data, "energy", 190))
+
+    def magnificat(): # Luke 1:46-55: "My soul magnifies the Lord"
+        import __main__ as L
+        temp.append(L.sun("DawnSun", (0.2, -0.96, -0.2), 2.2, (1.0, 0.64, 0.38), angle=2.0))
+        g = wild_at(-2.5, -9.0)
+        m = put("Mary", g[0], g[1], to(g[0], g[1], g[0] - 14.0, g[1] + 70.0), z=g[2] + 0.02)
+        return dict(cam=(wild_at(-0.9, -12.3, 0.95), (g[0] - 0.5, g[1] + 2.0, g[2] + 1.15), 40), who=[m], wild=True, exposure=0.8,
+                    sky=dict(dawn=True, bright=True, rise=0.3, glory=(wild_at(-20.0, 330.0, 8.0), 0.32)))
+
+    def wise_men():   # Matthew 2:9-11: they fell down and worshiped him, and opened their treasures
+        return dict(cam=((-6.6, -5.2, 1.5), (0.0, 0.5, 1.05), 50), who=stage("magi-manger"), exposure=0.2, stir_named=("MangerLight", 1.4),
+                    sky=dict(star=((0.0, 0.6, 7.5), 0.7)))
+
+    def named():      # Luke 1:63, 67-79: "John is his name", and Zechariah's tongue is loosed
+        l = light("point", "Read", (ROOM.x - 0.7, ROOM.y + 0.4, ROOM.z + 1.5), 7, (1.0, 0.7, 0.42), radius=0.4)
+        return dict(cam=((ROOM.x - 0.16, ROOM.y + 0.6, ROOM.z + 0.83), (ROOM.x + 0.13, ROOM.y + 1.14, ROOM.z + 0.55), 48), who=[], props=["john"], exposure=0.6, room=True,
+                    stir=lambda: setattr(l.data, "energy", 11))
+
     def jesse():      # Isaiah 11:1: a shoot from the stump of Jesse
         import __main__ as L
         temp.append(L.sun("DawnSun", (-0.92, 0.32, -0.22), 2.2, (1.0, 0.62, 0.36), angle=2.0))     # low, from the left and behind: through the leaves
@@ -1476,17 +1600,17 @@ def shoot(c):
             the_way,  # 8  Isaiah 40:3-5    a straight way through the wilderness
             None,     # 9  Luke 1:5-17      The promise of John the Baptist
             day4,     # 10 Luke 1:26-33     Gabriel visits Mary
-            None,     # 11 Luke 1:34-38     Mary's faithful obedience
-            None,     # 12 Luke 1:39-45     Mary visits Elizabeth
-            None,     # 13 Luke 1:46-55     Mary's song of praise
-            None,     # 14 Matthew 1:18-25  Joseph trusts God's plan
-            None,     # 15 Luke 1:67-79     Zechariah's prophecy
+            handmaid, # 11 Luke 1:34-38     Mary, as the light departs
+            visitation,  # 12 Luke 1:39-45  Mary at Elizabeth's door
+            magnificat,  # 13 Luke 1:46-55  Mary at first light
+            carpenter,   # 14 Matthew 1:18-25 Joseph and the angel's light
+            named,    # 15 Luke 1:67-79     the tablet: "John is his name"
             day8,     # 16 Luke 2:1-5       the journey to Bethlehem
             day23,    # 17 Luke 2:6-7       Mary lays the child in the manger
             day13,    # 18 Luke 2:8-12      the glory of the Lord over the shepherds
             day18,    # 19 Luke 2:13-14     the heavenly host
             day20,    # 20 Luke 2:15-20     the shepherds at the manger
-            None,     # 21 Matthew 2:1-12   The wise men worship Jesus
+            wise_men, # 21 Matthew 2:1-12   the Magi at the manger
             day22,    # 22 John 1:1-5       the lit shelter in the dark
             day16,    # 23 John 1:9-14      the child
             day24,    # 24 Galatians 4:4-7  praise at first light

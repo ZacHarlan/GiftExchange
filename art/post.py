@@ -436,6 +436,34 @@ def scroll_text():
     print(f"[post] scroll-text.png  {W}x{H}")
 
 
+def tablet_text():
+    """art/build/tablet-text.png: what Zechariah wrote on the writing tablet (Luke 1:63), "John is
+    his name", as a stylus leaves it in wax: thin strokes, not quite even. Black on white; the
+    render turns it into scratches."""
+    from PIL import ImageFont
+    import random
+    font_path = next((p for p in ("/System/Library/Fonts/Supplemental/NewPeninimMT.ttc", "/System/Library/Fonts/SFHebrew.ttf",
+                                  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf") if os.path.exists(p)), None)
+    W, H = 1600, 1120
+    im = Image.new("L", (W, H), 255)
+    rng = random.Random(3)
+    font = ImageFont.truetype(font_path, 300) if font_path else ImageFont.load_default()
+    x = W - 170
+    for word in ("יוחנן", "שמו"):                              # right to left, a word at a time, each a little off the line
+        layer = Image.new("L", (W, H), 255)
+        d = ImageDraw.Draw(layer)
+        shown = word[::-1]
+        width = d.textlength(shown, font=font)
+        x -= width
+        d.text((x, H * 0.34 + rng.uniform(-18, 18)), shown, font=font, fill=0)
+        im = ImageChops.darker(im, layer.rotate(rng.uniform(-2.0, 2.0), fillcolor=255, center=(x + width / 2, H / 2)))
+        x -= 150
+    im = im.filter(ImageFilter.GaussianBlur(1.2))
+    path = os.path.join(BUILD, "tablet-text.png")
+    im.convert("RGB").save(path)
+    print(f"[post] tablet-text.png  {W}x{H}")
+
+
 def decree_text():
     """art/build/decree-text.png: Caesar's decree as Luke gives it (2:1, 2:3), in Greek capitals
     with no spaces between the words, as public notices of the time were written."""
@@ -595,6 +623,11 @@ def main():
     # `python3 art/post.py decree`: the writing on Caesar's decree.
     if "decree" in only:
         decree_text()
+        return
+
+    # `python3 art/post.py tablet`: the writing on Zechariah's tablet (art/advent.py asks for it).
+    if "tablet" in only:
+        tablet_text()
         return
 
     # `python3 art/post.py scroll`: the writing on the prophet's scroll (art/advent.py asks for it).
