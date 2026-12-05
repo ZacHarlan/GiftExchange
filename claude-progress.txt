@@ -594,3 +594,11 @@ DONE on fix/advent-fire-edge, in paintFire (countdown.js):
 - Where the fire is large (u > 9 px: behind a door) the tongues are painted on a small canvas at 9 px per u
   and drawn up to size, softening every edge in proportion; the night scene's fire (u about 3 px) is still
   painted directly. 7 px per u with the full glow was too soft: a fuzzy ball.
+
+=== 2026-12-04 (later) — Hanukkah: verses of the Torah ===
+Owner asked for more appropriate Torah verses for the Hanukkah days. The old set was mostly Psalms, Proverbs,
+Zechariah and the dreidel letters. DONE on feat/hanukkah-torah-verses: HANUKKAH_VERSES are all from the Torah,
+JPS 1917 wording fetched from Sefaria (not typed from memory): waiting Exodus 27:20 (pure olive oil, a lamp to
+burn continually); nights 1-8 Genesis 1:3, Exodus 25:31, 25:37, 40:25, Leviticus 24:4, Numbers 7:11 (the
+dedication of the altar, from the festival's reading), Numbers 6:24-26 (the priestly blessing, read on the
+first day), Numbers 8:2 (the eighth day's reading ends with the lighting of the lamps).

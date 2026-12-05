@@ -74,12 +74,20 @@ describe('HanukkahCalendar', () => {
         expect(at(2025, 0, 1, 20)).toMatchObject({ year: 2024, night: 8 });
     });
 
-    test('a verse for the waiting and for each night', () => {
+    test('a verse of the Torah for the waiting and for each night: the oil, the lamps, the dedication', () => {
         expect(HANUKKAH_VERSES).toHaveLength(9);
-        expect(HanukkahCalendar.verse(at(2026, 10, 29, 10)).text).toMatch(/great miracle/);
-        expect(HanukkahCalendar.verse(at(2026, 11, 4, 18)).ref).toBe('Genesis 1:3');
-        expect(HanukkahCalendar.verse(at(2026, 11, 11, 18)).ref).toBe('Zechariah 4:6');
-        HANUKKAH_VERSES.forEach(v => { expect(v.text.length).toBeGreaterThan(10); expect(v.ref.length).toBeGreaterThan(5); });
+        // Every one from the five books of Moses
+        HANUKKAH_VERSES.forEach(v => {
+            expect(v.ref).toMatch(/^(Genesis|Exodus|Leviticus|Numbers|Deuteronomy) \d+:\d+(–\d+)?$/);
+            expect(v.text.length).toBeGreaterThan(10);
+            // quotation marks inside a verse are opened and closed
+            expect((v.text.match(/‘/g) || []).length).toBe((v.text.match(/’/g) || []).length);
+        });
+        expect(HanukkahCalendar.verse(at(2026, 10, 29, 10))).toEqual(expect.objectContaining({ ref: 'Exodus 27:20' }));   // waiting: the oil for the lamp
+        expect(HanukkahCalendar.verse(at(2026, 10, 29, 10)).text).toMatch(/pure olive oil beaten for the light/);
+        expect(HanukkahCalendar.verse(at(2026, 11, 4, 18)).ref).toBe('Genesis 1:3');                // the first night: let there be light
+        expect(HANUKKAH_VERSES[6].text).toMatch(/dedication of the altar/);                          // from the festival's Torah reading
+        expect(HanukkahCalendar.verse(at(2026, 11, 11, 18)).ref).toBe('Numbers 8:2');               // the eighth night: when thou lightest the lamps
     });
 });
 
@@ -204,7 +212,7 @@ describe('HanukkahUI', () => {
         expect(text('hanukkahTitle')).toBe('Hanukkah is coming');
         expect(text('hanukkahEyebrow')).toBe('Counting down to Hanukkah');
         expect(text('hanukkahLine')).toBe('5 nights until the first candle');
-        expect(text('hanukkahVerse')).toMatch(/great miracle/);
+        expect(text('hanukkahVerse')).toMatch(/pure olive oil.*Exodus 27:20$/);
         expect([shown('days'), shown('hours'), shown('minutes'), shown('seconds')]).toEqual(['5', '07', '00', '00']);
         expect(ui.scene.night).toBe(0);
         advance(ui, 1);

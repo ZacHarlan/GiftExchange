@@ -15,18 +15,21 @@
 const HANUKKAH_ORDINALS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
 const HANUKKAH_NUMBERS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
 
-// A verse of light for each night (Jewish Publication Society translation of 1917, with the
-// Hebrew verse numbers), and the words on the dreidel for the days of waiting.
+// The Torah's own words for Hanukkah, in the Jewish Publication Society translation of 1917
+// (Hebrew verse numbers): the oil for the lamp while we wait, then night by night the light,
+// the golden candlestick, its seven lamps, their lighting, the lamps kept before the LORD, the
+// dedication (chanukah) of the altar and the priestly blessing from the festival's reading
+// (Numbers 6:22-7:89), and on the eighth night the lighting of the lamps that closes it (8:2).
 const HANUKKAH_VERSES = [
-    { text: 'A great miracle happened there.', ref: 'the letters on the dreidel: nun, gimel, hei, shin' },
+    { text: 'And thou shalt command the children of Israel, that they bring unto thee pure olive oil beaten for the light, to cause a lamp to burn continually.', ref: 'Exodus 27:20' },
     { text: 'And God said: ‘Let there be light.’ And there was light.', ref: 'Genesis 1:3' },
-    { text: 'Thy word is a lamp unto my feet, and a light unto my path.', ref: 'Psalm 119:105' },
-    { text: 'The LORD is my light and my salvation; whom shall I fear?', ref: 'Psalm 27:1' },
-    { text: 'For Thou dost light my lamp; the LORD my God doth lighten my darkness.', ref: 'Psalm 18:29' },
-    { text: 'The spirit of man is the lamp of the LORD, searching all the inward parts.', ref: 'Proverbs 20:27' },
-    { text: 'For with Thee is the fountain of life; in Thy light do we see light.', ref: 'Psalm 36:10' },
-    { text: 'Light is sown for the righteous, and gladness for the upright in heart.', ref: 'Psalm 97:11' },
-    { text: 'Not by might, nor by power, but by My spirit, saith the LORD of hosts.', ref: 'Zechariah 4:6' },
+    { text: 'And thou shalt make a candlestick of pure gold: of beaten work shall the candlestick be made, even its base, and its shaft; its cups, its knops, and its flowers, shall be of one piece with it.', ref: 'Exodus 25:31' },
+    { text: 'And thou shalt make the lamps thereof, seven; and they shall light the lamps thereof, to give light over against it.', ref: 'Exodus 25:37' },
+    { text: 'And he lighted the lamps before the LORD; as the LORD commanded Moses.', ref: 'Exodus 40:25' },
+    { text: 'He shall order the lamps upon the pure candlestick before the LORD continually.', ref: 'Leviticus 24:4' },
+    { text: 'And the LORD said unto Moses: ‘They shall present their offering each prince on his day, for the dedication of the altar.’', ref: 'Numbers 7:11' },
+    { text: 'The LORD bless thee, and keep thee; The LORD make His face to shine upon thee, and be gracious unto thee; The LORD lift up His countenance upon thee, and give thee peace.', ref: 'Numbers 6:24–26' },
+    { text: 'Speak unto Aaron, and say unto him: When thou lightest the lamps, the seven lamps shall give light in front of the candlestick.', ref: 'Numbers 8:2' },
 ];
 
 class HanukkahCalendar {
