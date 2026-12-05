@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 
-const { ChristmasCountdown, CountdownScene, CountdownUI, COUNTDOWN_LAND, ADVENT_DAYS, AdventDoor } = require('../../countdown.js');
+const { ChristmasCountdown, CountdownScene, CountdownUI, COUNTDOWN_LAND, ADVENT_DAYS, AdventDoor, paintFire } = require('../../countdown.js');
 
 const at = (...args) => ChristmasCountdown.at(new Date(...args));
 
@@ -879,6 +879,16 @@ describe('CountdownUI', () => {
                 }
                 expect(bases(true)).toEqual(bases(true));                   // held still on request
                 expect(calls.filter(c => c[0] === 'drawImage').length).toBeGreaterThan(2);   // its light and sparks
+                // Seen this close, the flames have no hard outline: they are painted small on a canvas of
+                // their own and drawn up to the fire's size, which softens their edges
+                const sheet = calls.find(c => c[0] === 'drawImage' && c[1].length === 5 && Math.abs(c[1][3] - u * 1600 * 9) < 1e-6);
+                expect(sheet).toBeDefined();
+                expect(sheet[1][0].width).toBeLessThan(sheet[1][3]);
+                // The night scene's small fire is painted directly, as sharp as it ever was
+                calls.length = 0;
+                paintFire(ctx, 100, 100, 3, 1, document.createElement('canvas'), []);
+                expect(calls.filter(c => c[0] === 'moveTo')).toHaveLength(12);
+                expect(calls.some(c => c[0] === 'drawImage' && c[1].length === 5 && c[1][3] === 27)).toBe(false);
             } finally {
                 HTMLCanvasElement.prototype.getContext = getContext;
             }

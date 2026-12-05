@@ -414,36 +414,62 @@ function paintFire(ctx, x, foot, u, live, warm, sparks) {
         ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
     }
 
-    // The bed of embers, over the pale shape in the picture.
-    const bed = ctx.createRadialGradient(x, foot - u * 0.5, 0, x, foot - u * 0.5, u * 2.1);
-    bed.addColorStop(0, 'rgba(255, 150, 50, 0.98)');
-    bed.addColorStop(0.45, `rgba(${200 + 40 * power}, 70, 18, 0.95)`);
-    bed.addColorStop(1, 'rgba(90, 20, 6, 0)');
+    // The bed of embers, over the pale shape in the picture: an oval glow that fades out to nothing
+    // all round (no outline, and no darker rim where it ends).
+    ctx.save();
+    ctx.translate(x, foot - u * 0.7);
+    ctx.scale(1, 0.75);
+    const reachBed = u * 2.3;
+    const bed = ctx.createRadialGradient(0, 0, 0, 0, 0, reachBed);
+    bed.addColorStop(0, 'rgba(255, 160, 60, 0.95)');
+    bed.addColorStop(0.4, `rgba(${200 + 40 * power}, 78, 20, 0.75)`);
+    bed.addColorStop(1, `rgba(${200 + 40 * power}, 78, 20, 0)`);
     ctx.fillStyle = bed;
-    ctx.beginPath();
-    ctx.ellipse(x, foot - u * 1.2, u * 1.75, u * 2.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(-reachBed, -reachBed, reachBed * 2, reachBed * 2);
+    ctx.restore();
 
-    // The flames: dark red at the edges first, then orange, then the bright heart.
+    // The flames: dark red at the edges first, then orange, then the bright heart. A flame has no
+    // outline, so where the fire is large enough to be seen closely (behind an Advent door) the
+    // tongues are painted small on a canvas of their own and drawn up to size, which softens every
+    // edge in proportion to the fire; the night scene's small fire is painted directly.
+    const soft = u > 9 && typeof document !== 'undefined' ? Math.max(0.25, 9 / u) : 1;
+    const left = x - u * 4.5, top = foot - u * 7, wide = u * 9, high = u * 8.2;
+    let pen = ctx, sheet = null;
+    if (soft < 1) {
+        sheet = paintFire.sheet || (paintFire.sheet = document.createElement('canvas'));
+        const sw = Math.ceil(wide * soft), sh = Math.ceil(high * soft);
+        if (sheet.width !== sw || sheet.height !== sh) {
+            sheet.width = sw;
+            sheet.height = sh;
+        }
+        pen = sheet.getContext('2d');
+        if (!pen) { pen = ctx; sheet = null; }
+        else {
+            pen.setTransform(1, 0, 0, 1, 0, 0);
+            pen.clearRect(0, 0, sw, sh);
+            pen.setTransform(soft, 0, 0, soft, -left * soft, -top * soft);
+        }
+    }
+    const scale = sheet ? soft : 1;                // (shadows are measured in the canvas's own pixels)
     const tongue = (cx, width, height, lean) => {
-        ctx.beginPath();
-        ctx.moveTo(cx - width, foot);
-        ctx.bezierCurveTo(cx - width * 1.15, foot - height * 0.45, cx - width * 0.25 + lean * 0.5, foot - height * 0.7, cx + lean, foot - height);
-        ctx.bezierCurveTo(cx + width * 0.45 + lean * 0.5, foot - height * 0.62, cx + width * 1.15, foot - height * 0.4, cx + width, foot);
-        ctx.closePath();
-        ctx.fill();
+        pen.beginPath();
+        pen.moveTo(cx - width, foot);
+        pen.bezierCurveTo(cx - width * 1.15, foot - height * 0.45, cx - width * 0.25 + lean * 0.5, foot - height * 0.7, cx + lean, foot - height);
+        pen.bezierCurveTo(cx + width * 0.45 + lean * 0.5, foot - height * 0.62, cx + width * 1.15, foot - height * 0.4, cx + width, foot);
+        pen.closePath();
+        pen.fill();
     };
     const layers = [
-        { n: 5, spread: 1.15, width: 0.62, height: 4.3, top: 'rgba(190, 40, 8, 0)', mid: 'rgba(235, 90, 20, 0.85)', low: 'rgba(250, 130, 30, 0.95)', mode: 'source-over' },
-        { n: 4, spread: 0.8, width: 0.5, height: 3.4, top: 'rgba(255, 120, 20, 0)', mid: 'rgba(255, 165, 50, 0.9)', low: 'rgba(255, 205, 100, 0.95)', mode: 'source-over' },
-        { n: 3, spread: 0.45, width: 0.34, height: 2.2, top: 'rgba(255, 210, 110, 0)', mid: 'rgba(255, 235, 170, 0.75)', low: 'rgba(255, 250, 225, 0.9)', mode: 'lighter' },
+        { n: 5, spread: 1.15, width: 0.62, height: 4.3, top: 'rgba(190, 40, 8, 0)', mid: 'rgba(235, 90, 20, 0.62)', low: 'rgba(250, 130, 30, 0.8)', base: 'rgba(250, 130, 30, 0)', mode: 'source-over' },
+        { n: 4, spread: 0.8, width: 0.5, height: 3.4, top: 'rgba(255, 120, 20, 0)', mid: 'rgba(255, 165, 50, 0.85)', low: 'rgba(255, 205, 100, 0.95)', base: 'rgba(255, 205, 100, 0)', mode: 'source-over' },
+        { n: 3, spread: 0.45, width: 0.34, height: 2.2, top: 'rgba(255, 210, 110, 0)', mid: 'rgba(255, 235, 170, 0.75)', low: 'rgba(255, 250, 225, 0.9)', base: 'rgba(255, 250, 225, 0)', mode: 'lighter' },
     ];
-    // (A soft edge: flame has no outline.)
-    ctx.shadowColor = 'rgba(255, 120, 30, 0.9)';
-    ctx.shadowBlur = u * 0.9;
+    pen.save();
+    pen.shadowColor = 'rgba(255, 120, 30, 0.9)';
+    pen.shadowBlur = u * (sheet ? 0.5 : 0.9) * scale;
     layers.forEach((layer, k) => {
-        ctx.globalCompositeOperation = layer.mode;
-        ctx.globalAlpha = 0.92;
+        pen.globalCompositeOperation = layer.mode;
+        pen.globalAlpha = 0.92;
         for (let i = 0; i < layer.n; i++) {
             const seed = k * 7.3 + i * 2.9;
             const place = layer.n === 1 ? 0 : (i / (layer.n - 1)) * 2 - 1;
@@ -452,14 +478,22 @@ function paintFire(ctx, x, foot, u, live, warm, sparks) {
             const height = u * layer.height * (0.5 + 0.38 * leap + 0.3 * power) * (1 - 0.3 * Math.abs(place));
             const lean = u * (0.35 * Math.sin(live * 0.9 + 1) + 0.3 * Math.sin(live * (2.3 + i * 0.5) + seed)) + u * 0.25;
             const cx = x + place * u * layer.spread + u * 0.12 * Math.sin(live * 2.1 + seed);
-            const fill = ctx.createLinearGradient(0, foot, 0, foot - height);
-            fill.addColorStop(0, layer.low);
+            const fill = pen.createLinearGradient(0, foot, 0, foot - height);
+            fill.addColorStop(0, layer.base);      // rising out of the embers, not standing on a line
+            fill.addColorStop(0.18, layer.low);
             fill.addColorStop(0.5, layer.mid);
             fill.addColorStop(1, layer.top);
-            ctx.fillStyle = fill;
+            pen.fillStyle = fill;
             tongue(cx, u * layer.width, height, lean);
         }
     });
+    pen.restore();
+    if (sheet) {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(sheet, left, top, wide, high);
+    }
 
     // Sparks: each climbs on the heat, wanders, and goes out.
     ctx.shadowBlur = 0;
