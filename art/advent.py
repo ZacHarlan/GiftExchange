@@ -1638,7 +1638,7 @@ def shoot(c):
                     extra_light=("area", "Moon", (-3.0, 3.0, 7.0), (-9.0, 9.0, 1.0), 1500, 5.0, (0.72, 0.8, 1.0)), stir_named=("RoadLampLight", 1.4))
 
     def day20():      # They found Mary, and Joseph, and the babe lying in a manger
-        return dict(cam=((-5.3, -5.9, 1.5), (0.25, 0.5, 1.05), 55), who=stage("shepherds-manger"), exposure=0.2, stir_named=("MangerLight", 1.4))
+        return dict(cam=((-0.7, -6.6, 1.45), (0.25, 0.45, 1.0), 40), who=stage("shepherds-manger"), exposure=0.2, stir_named=("MangerLight", 1.4))
 
     def day21():      # They made known abroad the saying
         d = st["door"]
@@ -1813,7 +1813,7 @@ def shoot(c):
                     sky=dict(dawn=True, bright=True, rise=0.3, glory=(wild_at(cx + 80.0, cy + 320.0, 10.0), 0.34)))
 
     def wise_men():   # Matthew 2:9-11: they fell down and worshiped him, and opened their treasures
-        return dict(cam=((-5.3, -5.9, 1.5), (0.25, 0.5, 1.05), 55), who=stage("magi-manger"), exposure=0.2, stir_named=("MangerLight", 1.4),
+        return dict(cam=((-0.7, -6.6, 1.45), (0.25, 0.45, 1.0), 40), who=stage("magi-manger"), exposure=0.2, stir_named=("MangerLight", 1.4),
                     sky=dict(star=((0.0, 0.6, 7.5), 0.7)))
 
     def journey():    # Luke 2:1-5: Joseph went up from Galilee to Bethlehem, with Mary

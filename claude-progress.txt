@@ -572,5 +572,15 @@ DONE on feat/advent-second-pass:
 - ADVENT_FLAMES rebuilt from art/build/advent.json for every re-rendered day (17, 20-24 now have lamps
   drawn alive). advent.json kept a stale "04" entry from an earlier picture: not copied.
 - Lesson: the walking figures do not hold up close (stiff, feet floating); keep them small and far.
-Known weaknesses: on 20 and 21 Mary is mostly hidden behind the kneeling figure in front; the fire's
+Known weaknesses (Mary hidden on 20/21: fixed 2026-12-04, below): the fire's
   ember bed has a firm edge when seen this close; the doors' sounds and carols have not been listened to.
+
+=== 2026-12-04 — Advent days 20 and 21: Mary in view ===
+PR #45 merged and live (second pass). Owner asked to fix Mary being hidden on days 20 and 21.
+DONE on fix/advent-mary-visible: the front kneeler of the shepherds-manger / magi-manger stage (-1.5, -0.42)
+stood on the line from the old camera (-5.3, -5.9) to Mary (-0.82, 0.78). The stages are shared with the
+night scene, so the people stay put and the camera moves to the front: ((-0.7, -6.6, 1.45), (0.25, 0.45, 1.0),
+40). Mary, the child, Joseph and all three visitors are in view; ADVENT_FLAMES for 20 and 21 now have the floor
+lamp and the left wall-niche lamp.
+- Note: the floor lamp's spout is lost in the glare of its own light, so its flame looks a little off the
+  lamp body; the point is the wick (the earlier rendered flame stood in the same place).
