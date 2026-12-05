@@ -233,7 +233,11 @@ test.describe('Countdown to Christmas', () => {
         // The whole reading is named and linked, and the ESV is credited; all of it inside the card
         const reading = day.locator('[data-part="reading"] a');
         await expect(reading).toHaveText('Luke 2:8–12');
-        await expect(reading).toHaveAttribute('href', 'https://www.esv.org/Luke+2:8-12/');
+        await expect(reading).toHaveAttribute('href', 'https://faiththroughtime.com/#/read/luke/2?v=8-12&study=10');
+        const deeper = day.locator('[data-part="deeper"] a');
+        await expect(deeper).toHaveCount(1);
+        await expect(deeper).toHaveText('The birth of Jesus, on the timeline');
+        await expect(deeper).toHaveAttribute('href', 'https://faiththroughtime.com/#/event/birth-of-jesus');
         await expect(day.locator('.cd-day-notice')).toContainText('ESV® Bible');
         const notice = await day.locator('.cd-day-notice').boundingBox();
         const card = await page.locator('.cd-day-frame').boundingBox();

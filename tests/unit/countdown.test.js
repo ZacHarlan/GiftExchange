@@ -116,8 +116,36 @@ describe('ChristmasCountdown', () => {
             expect(ChristmasCountdown.quoted('The light shines.')).toBe('“The light shines.”');
             expect(ChristmasCountdown.quoted('And Mary said, “Behold.” And the angel departed.')).toBe('“And Mary said, ‘Behold.’ And the angel departed.”');
             expect(ChristmasCountdown.quoted('A voice cries: “In the wilderness prepare the way.')).toBe('“A voice cries: ‘In the wilderness prepare the way.’”');
-            expect(ChristmasCountdown.readingLink('Luke 1:5–17')).toBe('https://www.esv.org/Luke+1:5-17/');
-            expect(ChristmasCountdown.readingLink('Genesis 3:15')).toBe('https://www.esv.org/Genesis+3:15/');
+        });
+
+        test('a day\u2019s reading opens in its chapter on Faith Through Time, its verses marked and the shown verse ready to study', () => {
+            expect(ChristmasCountdown.readingLink('Luke 1:5–17', 'Luke 1:13')).toBe('https://faiththroughtime.com/#/read/luke/1?v=5-17&study=13');
+            expect(ChristmasCountdown.readingLink('Genesis 3:15', 'Genesis 3:15')).toBe('https://faiththroughtime.com/#/read/genesis/3?v=15&study=15');
+            expect(ChristmasCountdown.readingLink('Luke 1:30–31')).toBe('https://faiththroughtime.com/#/read/luke/1?v=30-31');
+            expect(ChristmasCountdown.readingLink('1 John 1:5–7', 'John 3:16')).toBe('https://faiththroughtime.com/#/read/1-john/1?v=5-7');   // another book's verse: no study
+            expect(ChristmasCountdown.readingLink('nonsense')).toBe('https://faiththroughtime.com/#/read');
+            for (let day = 1; day <= 25; day++) {
+                const info = ADVENT_DAYS[day];
+                // every day's verse is inside its reading, so the study panel opens on it
+                expect(info.readingLink).toMatch(/^https:\/\/faiththroughtime\.com\/#\/read\/[a-z0-9-]+\/\d+\?v=\d+(-\d+)?&study=\d+$/);
+                const [, a, b, c] = /v=(\d+)(?:-(\d+))?&study=(\d+)/.exec(info.readingLink);
+                const [from, to, study] = [Number(a), Number(b || a), Number(c)];
+                expect(study).toBeGreaterThanOrEqual(from);
+                expect(study).toBeLessThanOrEqual(to);
+                // and further: one or two links on, each to a kind of page the site has
+                expect(info.deeper.length).toBeGreaterThanOrEqual(1);
+                expect(info.deeper.length).toBeLessThanOrEqual(2);
+                for (const d of info.deeper) {
+                    expect(d.href).toMatch(/^https:\/\/faiththroughtime\.com\/#\/(prophecy|event|person|family)\/[a-z0-9-]+$/);
+                    expect(d.text.length).toBeGreaterThan(8);
+                }
+            }
+            // A promise and its fulfilment lead to the same page: Isaiah 7:14 on the 3rd, Matthew 1 on the 14th
+            const promise = day => ADVENT_DAYS[day].deeper.find(d => d.kind === 'prophecy').href;
+            expect(promise(3)).toBe('https://faiththroughtime.com/#/prophecy/born-of-a-virgin');
+            expect(promise(14)).toBe(promise(3));
+            expect(promise(7)).toBe(promise(16));                                // Micah 5:2 and the journey to Bethlehem
+            expect(ADVENT_DAYS[6].deeper[0].href).toBe('https://faiththroughtime.com/#/family/jesse');   // the stump of Jesse
         });
 
         test('the shepherds keep watch, go with haste on the morning of the 20th, and are at the manger from that afternoon', () => {
@@ -431,7 +459,7 @@ describe('CountdownUI', () => {
             <div id="countdownClock"></div>
             <div id="countdownDay" hidden>
                 <img data-part="art" hidden><img data-part="alive" hidden>
-                <p data-part="date"></p><h3 data-part="title"></h3><p data-part="verse"></p><p data-part="reading"></p>
+                <p data-part="date"></p><h3 data-part="title"></h3><p data-part="verse"></p><p data-part="reading"></p><p data-part="deeper"></p>
                 <button id="countdownDayClose" type="button"></button>
             </div>
             <p id="countdownBig"></p>
@@ -692,9 +720,17 @@ describe('CountdownUI', () => {
             const reading = panel.querySelector('[data-part="reading"]');
             expect(reading.textContent).toBe('Today\u2019s reading: Luke 2:6\u20137');
             const link = reading.querySelector('a');
-            expect(link.getAttribute('href')).toBe('https://www.esv.org/Luke+2:6-7/');
+            expect(link.getAttribute('href')).toBe('https://faiththroughtime.com/#/read/luke/2?v=6-7&study=7');
             expect(link.target).toBe('_blank');
             expect(link.rel).toBe('noopener');
+            // and on to Faith Through Time: the promise kept, and the birth on the timeline
+            const deeper = panel.querySelector('[data-part="deeper"]');
+            expect(deeper.hidden).toBe(false);
+            expect(deeper.textContent).toBe('Go deeper on Faith Through Time: Promise kept: born in Bethlehem \u00b7 The birth of Jesus, on the timeline');
+            expect([...deeper.querySelectorAll('a')].map(a => [a.getAttribute('href'), a.target, a.rel])).toEqual([
+                ['https://faiththroughtime.com/#/prophecy/born-in-bethlehem', '_blank', 'noopener'],
+                ['https://faiththroughtime.com/#/event/birth-of-jesus', '_blank', 'noopener'],
+            ]);
             doors()[10].click();                                           // the 11th: speech inside the verse
             expect(panel.textContent).toContain('\u201CAnd Mary said, \u2018Behold, I am the servant of the Lord; let it be to me according to your word.\u2019 And the angel departed from her.\u201D');
             // A day whose scene is not made yet shows its words alone (every day has one now: take one away)

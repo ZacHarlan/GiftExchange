@@ -230,9 +230,26 @@ class ChristmasCountdown {
         return `“${inner}”`;
     }
 
-    // Where the whole of a day's reading can be read (esv.org; the page only links to it).
-    static readingLink(reading) {
-        return `https://www.esv.org/${encodeURIComponent(String(reading).replace(/–/g, '-')).replace(/%20/g, '+').replace(/%3A/g, ':')}/`;
+    // Faith Through Time (the owner's own site: the story of Scripture on one timeline). The
+    // page only links to it.
+    static get FAITH_THROUGH_TIME() {
+        return 'https://faiththroughtime.com/';
+    }
+
+    // Where the whole of a day's reading can be read: its chapter in Faith Through Time's reader
+    // (ESV unless the reader has chosen another there), the reading's verses marked, and the study
+    // panel open on the verse this screen shows, with its cross-references and the prophecy it
+    // foretells or fulfils. `shown` is that verse's reference ("Luke 1:30–31").
+    static readingLink(reading, shown) {
+        const parse = ref => /^(.+?) (\d+):(\d+)(?:[–-](\d+))?$/.exec(String(ref || '').trim());
+        const m = parse(reading);
+        if (!m) return `${ChristmasCountdown.FAITH_THROUGH_TIME}#/read`;
+        const [, book, chapter, from, to] = m;
+        const slug = book.toLowerCase().replace(/\s+/g, '-');
+        let link = `${ChristmasCountdown.FAITH_THROUGH_TIME}#/read/${slug}/${chapter}?v=${to ? `${from}-${to}` : from}`;
+        const verse = parse(shown);
+        if (verse && verse[1] === book && verse[2] === chapter) link += `&study=${verse[3]}`;
+        return link;
     }
 
     // What a screen reader hears instead of four flipping numbers.
@@ -273,6 +290,39 @@ const ADVENT_FIRES = {
     18: [[0.3375, 0.8833, 0.013]],
 };
 
+// Further on Faith Through Time, for each day: [kind, slug, the words of the link]. `prophecy`
+// opens the promise and its fulfilment side by side (the Old Testament promise on its own day,
+// and again on the day its fulfilment is read); `event` and `person` open the sheet over the
+// timeline (when it happened and who was there); `family` opens the family tree. The slugs are
+// the site's own (its prophecy list and dataset).
+const ADVENT_DEEPER = {
+    1: [['event', 'the-fall', 'The Fall, on the timeline']],
+    2: [['prophecy', 'seed-of-abraham', 'Promise kept: in thy seed shall all nations be blessed'], ['event', 'call-of-abraham', 'The call of Abraham, on the timeline']],
+    3: [['prophecy', 'born-of-a-virgin', 'Promise kept: born of a virgin'], ['event', 'syro-ephraimite-war', 'King Ahaz besieged, when the sign was given']],
+    4: [['prophecy', 'galilee-of-the-gentiles', 'Promise kept: a light in Galilee of the nations'], ['event', 'tiglath-pileser-takes-damascus-and-galilee', 'Galilee falls to Assyria: the darkness Isaiah spoke into']],
+    5: [['prophecy', 'a-son-for-david', 'Promise kept: a son for David and his throne'], ['person', 'isaiah', 'Isaiah, on the timeline']],
+    6: [['family', 'jesse', 'Jesse\u2019s family, on the line from Adam to Jesus'], ['person', 'isaiah', 'Isaiah, on the timeline']],
+    7: [['prophecy', 'born-in-bethlehem', 'Promise kept: born in Bethlehem'], ['person', 'micah', 'Micah, on the timeline']],
+    8: [['prophecy', 'voice-in-the-wilderness', 'Promise kept: the voice in the wilderness'], ['person', 'john-the-baptist', 'John the Baptist, on the timeline']],
+    9: [['prophecy', 'elijah-to-come', 'Promise kept: Elijah before the day of the Lord'], ['event', 'birth-of-john-the-baptist', 'The birth of John the Baptist, on the timeline']],
+    10: [['prophecy', 'a-son-for-david', 'Promise kept: a son for David and his throne'], ['event', 'annunciation-to-mary', 'The annunciation, on the timeline']],
+    11: [['prophecy', 'born-of-a-virgin', 'Promise kept: born of a virgin'], ['person', 'mary-mother-of-jesus', 'Mary, on the timeline']],
+    12: [['person', 'elizabeth', 'Elizabeth, on the timeline'], ['person', 'mary-mother-of-jesus', 'Mary, on the timeline']],
+    13: [['person', 'mary-mother-of-jesus', 'Mary, on the timeline'], ['event', 'annunciation-to-mary', 'The annunciation, on the timeline']],
+    14: [['prophecy', 'born-of-a-virgin', 'Promise kept: born of a virgin'], ['person', 'joseph-of-nazareth', 'Joseph, on the timeline']],
+    15: [['event', 'birth-of-john-the-baptist', 'The birth of John the Baptist, on the timeline']],
+    16: [['prophecy', 'born-in-bethlehem', 'Promise kept: born in Bethlehem'], ['event', 'birth-of-jesus', 'The birth of Jesus, on the timeline']],
+    17: [['prophecy', 'born-in-bethlehem', 'Promise kept: born in Bethlehem'], ['event', 'birth-of-jesus', 'The birth of Jesus, on the timeline']],
+    18: [['event', 'birth-of-jesus', 'The birth of Jesus, on the timeline']],
+    19: [['event', 'birth-of-jesus', 'The birth of Jesus, on the timeline']],
+    20: [['event', 'birth-of-jesus', 'The birth of Jesus, on the timeline']],
+    21: [['prophecy', 'born-in-bethlehem', 'Promise kept: born in Bethlehem'], ['event', 'visit-of-the-magi-and-flight-into-egypt', 'The Magi and the flight into Egypt, on the timeline']],
+    22: [['event', 'john-written', 'When John wrote his Gospel, on the timeline']],
+    23: [['person', 'jesus', 'Jesus, on the timeline']],
+    24: [['event', 'galatians-written', 'When Paul wrote to the Galatians, on the timeline']],
+    25: [['event', 'birth-of-jesus', 'The birth of Jesus, on the timeline'], ['person', 'jesus', 'Jesus, on the timeline']],
+};
+
 // What is behind each door, 1-25 (index 0 is unused): the day's reading and theme (see
 // ChristmasCountdown.READINGS), its picture (assets/advent-NN.webp, rendered by
 // art/advent.py; `alive` is the same picture a moment later, which fades slowly in and out
@@ -290,6 +340,8 @@ const ADVENT_DAYS = [null,
     day,
     title: ChristmasCountdown.READINGS[day].theme,
     reading: ChristmasCountdown.READINGS[day].reading,
+    readingLink: ChristmasCountdown.readingLink(ChristmasCountdown.READINGS[day].reading, ChristmasCountdown.READINGS[day].ref),
+    deeper: (ADVENT_DEEPER[day] || []).map(([kind, slug, text]) => ({ kind, text, href: `${ChristmasCountdown.FAITH_THROUGH_TIME}#/${kind}/${slug}` })),
     sound: entry[0],
     carol: entry[1] || null,
     art: NO_PICTURE_YET.includes(day) ? null : `assets/advent-${String(day).padStart(2, '0')}.webp`,
@@ -522,6 +574,7 @@ class AdventDoor {
         this.title = find('title');
         this.verse = find('verse');
         this.reading = find('reading');
+        this.deeper = find('deeper');              // links on to Faith Through Time
         this.flames = find('flames');              // a canvas over the picture: its lamps, alight
         for (const img of [this.art, this.alive]) {
             if (!img) continue;
@@ -563,14 +616,26 @@ class AdventDoor {
             ref.textContent = `\u2014 ${verse.ref}, ESV`;
             this.verse.replaceChildren(...parts, ref);
         }
-        if (this.reading) {
-            // The whole reading is a step away, at esv.org.
+        const away = (href, text, title) => {
             const link = document.createElement('a');
-            link.href = ChristmasCountdown.readingLink(info.reading);
+            link.href = href;
             link.target = '_blank';
             link.rel = 'noopener';
-            link.textContent = info.reading;
-            this.reading.replaceChildren('Today\u2019s reading: ', link);
+            link.textContent = text;
+            if (title) link.title = title;
+            return link;
+        };
+        if (this.reading) {
+            // The whole reading is a step away, in its chapter on Faith Through Time.
+            this.reading.replaceChildren('Today\u2019s reading: ', away(info.readingLink, info.reading,
+                `Read ${info.reading} on Faith Through Time, with cross-references`));
+        }
+        if (this.deeper) {
+            // And further: the promise and its fulfilment, when it happened, who was there.
+            const links = info.deeper.map(d => away(d.href, d.text));
+            const parts = links.flatMap((link, i) => (i ? [' \u00b7 ', link] : [link]));
+            this.deeper.replaceChildren(...(links.length ? ['Go deeper on Faith Through Time: ', ...parts] : []));
+            this.deeper.hidden = !links.length;
         }
         for (const [img, src] of [[this.art, info.art], [this.alive, info.alive]]) {
             if (!img) continue;
