@@ -623,3 +623,12 @@ night 1 Numbers 7:11 (each prince on his day, for the dedication of the altar); 
 36, 42, 48 (the verse opening that day's prince: "On the second day Nethanel ..."; each ends on a colon before
 the list of offerings, shown with an ellipsis); night 8 Numbers 8:2 (the eighth day's reading ends with the
 lighting of the lamps); waiting Exodus 27:20 (the oil). JPS 1917 text fetched from Sefaria.
+
+=== 2026-12-05 — Hanukkah verses link to Faith Through Time ===
+PR #50 merged and live (traditional readings). Owner asked for the Hanukkah verses to link to faiththroughtime.com
+too. DONE on feat/hanukkah-faith-through-time: each verse's reference opens its passage in the chapter with those
+verses marked and the study panel on the verse (waiting Exodus 27:20-21; night 1 Numbers 7:1-17, which holds
+Nahshon's offering; nights 2-7 the day's prince, 7:18-23 ... 7:48-53; night 8 Numbers 8:1-4). Under it,
+#hanukkahDeeper: the day's prince (person page; Nahshon and the tabernacle on night 1, Aaron on night 8) and the
+rededication of the Temple, 25 Kislev (event page), Judas Maccabeus while waiting. All 20 links opened on the live
+site: each lands on its page and every reading marks exactly its verses.

@@ -2,9 +2,10 @@
  * @jest-environment jsdom
  */
 
-const { FlipClock, paintFlame } = require('../../countdown.js');
+const { FlipClock, paintFlame, ChristmasCountdown } = require('../../countdown.js');
 global.FlipClock = FlipClock;
 global.paintFlame = paintFlame;                       // in the page, countdown.js is loaded first
+global.ChristmasCountdown = ChristmasCountdown;
 const { HanukkahCalendar, HanukkahScene, HanukkahUI, HANUKKAH_ART, HANUKKAH_VERSES } = require('../../hanukkah.js');
 
 const at = (...args) => HanukkahCalendar.at(new Date(...args));
@@ -94,6 +95,34 @@ describe('HanukkahCalendar', () => {
         });
         expect(HanukkahCalendar.verse(at(2026, 11, 11, 18)).ref).toBe('Numbers 8:2');               // the eighth night: when thou lightest the lamps
     });
+
+    test('each night\u2019s verse leads to its passage on Faith Through Time, and to the people and the feast behind it', () => {
+        const base = 'https://faiththroughtime.com/';
+        const night = n => HanukkahCalendar.links({ night: n });
+        // the passage the verse stands in, marked in its chapter, the study panel on the verse shown
+        expect(night(0).reading.href).toBe(`${base}#/read/exodus/27?v=20-21&study=20`);
+        expect(night(1).reading.href).toBe(`${base}#/read/numbers/7?v=1-17&study=11`);
+        expect(night(3).reading.href).toBe(`${base}#/read/numbers/7?v=24-29&study=24`);
+        expect(night(8).reading.href).toBe(`${base}#/read/numbers/8?v=1-4&study=2`);
+        HANUKKAH_VERSES.forEach((v, n) => {
+            const [, from, to, study] = night(n).reading.href.match(/\?v=(\d+)-(\d+)&study=(\d+)$/).map(Number);
+            expect(study).toBeGreaterThanOrEqual(from);
+            expect(study).toBeLessThanOrEqual(to);
+            expect(night(n).deeper.length).toBeGreaterThanOrEqual(1);
+            expect(night(n).deeper.length).toBeLessThanOrEqual(2);
+            night(n).deeper.forEach(d => expect(d.href).toMatch(/^https:\/\/faiththroughtime\.com\/#\/(event|person)\/[a-z-]+$/));
+        });
+        // nights two to seven: that day's prince, the one the verse names
+        ['nethaneel-son-of-zuar', 'eliab-son-of-helon', 'elizur-son-of-shedeur', 'shelumiel-son-of-zurishaddai',
+            'eliasaph-son-of-deuel', 'elishama-son-of-ammihud'].forEach((slug, i) => {
+            const prince = night(i + 2).deeper[0];
+            expect(prince.href).toBe(`${base}#/person/${slug}`);
+            expect(HANUKKAH_VERSES[i + 2].text).toContain(prince.text.split(',')[0]);
+        });
+        expect(night(1).deeper.map(d => d.href)).toContain(`${base}#/person/nahshon`);   // who gave first
+        expect(night(8).deeper[0].href).toBe(`${base}#/person/aaron`);                     // who lit the lamps
+        expect(night(0).deeper[0].href).toBe(`${base}#/event/rededication-of-the-temple`); // what the feast remembers
+    });
 });
 
 describe('HanukkahScene', () => {
@@ -173,7 +202,7 @@ describe('HanukkahUI', () => {
         <section id="hanukkahScreen" class="countdown hanukkah-countdown hidden" tabindex="-1">
             <canvas id="hanukkahSky"></canvas>
             <span id="hanukkahEyebrow"></span><h2 id="hanukkahTitle"></h2><p id="hanukkahCaption"></p>
-            <div id="hanukkahClock"></div><p id="hanukkahLine"></p><p id="hanukkahDetail"></p><p id="hanukkahVerse"></p>
+            <div id="hanukkahClock"></div><p id="hanukkahLine"></p><p id="hanukkahDetail"></p><p id="hanukkahVerse"></p><p id="hanukkahDeeper" hidden></p>
             <button id="hanukkahMusic"></button><button id="hanukkahShare"></button>
             <button id="hanukkahFullscreen"></button><button id="hanukkahClose"></button>
         </section>`;
@@ -240,6 +269,16 @@ describe('HanukkahUI', () => {
         expect(text('hanukkahDetail')).toBe('One candle and the shamash');
         expect(text('hanukkahCaption')).toBe('The second candle is lit in');
         expect(text('hanukkahVerse')).toMatch(/each prince on his day.*Numbers 7:11$/);
+        // its reference opens the passage on Faith Through Time; the line under it goes further
+        const ref = document.querySelector('#hanukkahVerse a');
+        expect(ref.textContent).toBe('Numbers 7:11');
+        expect(ref.href).toBe('https://faiththroughtime.com/#/read/numbers/7?v=1-17&study=11');
+        expect(ref.target).toBe('_blank');
+        expect(ref.rel).toBe('noopener');
+        expect(document.getElementById('hanukkahDeeper').hidden).toBe(false);
+        expect(text('hanukkahDeeper')).toBe('Go deeper on Faith Through Time: The tabernacle and its altar, on the timeline · Nahshon, the prince who gave first');
+        expect([...document.querySelectorAll('#hanukkahDeeper a')].map(a => a.getAttribute('href')))
+            .toEqual(['https://faiththroughtime.com/#/event/tabernacle-completed', 'https://faiththroughtime.com/#/person/nahshon']);
         expect(ui.scene.night).toBe(1);
         // A whole day to the next candle. The days are hidden now, so the hours say all of it.
         expect([shown('hours'), shown('minutes'), shown('seconds')]).toEqual(['24', '00', '00']);

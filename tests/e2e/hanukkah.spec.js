@@ -33,6 +33,13 @@ test.describe('Countdown to Hanukkah', () => {
         await expect(page.locator('#hanukkahLine')).toHaveText('The third night of Hanukkah');
         await expect(page.locator('#hanukkahDetail')).toHaveText('Three candles and the shamash');
         await expect(page.locator('#hanukkahCaption')).toHaveText('The fourth candle is lit in');
+        // The verse's reference opens its passage on Faith Through Time; the line under it, the day's prince.
+        const ref = page.locator('#hanukkahVerse a');
+        await expect(ref).toHaveText('Numbers 7:24');
+        await expect(ref).toHaveAttribute('href', 'https://faiththroughtime.com/#/read/numbers/7?v=24-29&study=24');
+        await expect(page.locator('#hanukkahDeeper')).toBeVisible();
+        await expect(page.locator('#hanukkahDeeper a').first()).toHaveText('Eliab, prince of Zebulun');
+        await expect(page.locator('#hanukkahDeeper a').first()).toHaveAttribute('href', 'https://faiththroughtime.com/#/person/eliab-son-of-helon');
         await expect(page.locator('#hanukkahClock [data-unit="days"]')).toBeHidden();
         await expect(page.locator('#hanukkahClock [data-unit="hours"] .cd-digits')).toHaveAttribute('data-value', '22');
         await expect.poll(() => pictures(page)).toEqual(['hanukkah-3.webp']);

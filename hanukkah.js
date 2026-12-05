@@ -22,16 +22,30 @@ const HANUKKAH_NUMBERS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Sev
 // day, nights two to seven the verse that opens that day's offering (it runs on into the list of
 // what he gave, hence the ellipsis), and the eighth night the lighting of the lamps with which the
 // eighth day's reading closes (8:2). While we wait: the pure olive oil, a lamp to burn continually.
+// Each also links to Faith Through Time (the owner's Bible site, as the Advent doors do): `reading`
+// is the passage the verse stands in, opened in its chapter with those verses marked and the study
+// panel on the verse shown; `deeper` is [kind, slug, words] of up to two pages there (the day's
+// prince, Aaron, the tabernacle, the Maccabees' rededication of the Temple on 25 Kislev that the
+// festival remembers), slugs from that site's own dataset.
 const HANUKKAH_VERSES = [
-    { text: 'And thou shalt command the children of Israel, that they bring unto thee pure olive oil beaten for the light, to cause a lamp to burn continually.', ref: 'Exodus 27:20' },
-    { text: 'And the LORD said unto Moses: ‘They shall present their offering each prince on his day, for the dedication of the altar.’', ref: 'Numbers 7:11' },
-    { text: 'On the second day Nethanel the son of Zuar, prince of Issachar, did offer …', ref: 'Numbers 7:18' },
-    { text: 'On the third day Eliab the son of Helon, prince of the children of Zebulun …', ref: 'Numbers 7:24' },
-    { text: 'On the fourth day Elizur the son of Shedeur, prince of the children of Reuben …', ref: 'Numbers 7:30' },
-    { text: 'On the fifth day Shelumiel the son of Zurishaddai, prince of the children of Simeon …', ref: 'Numbers 7:36' },
-    { text: 'On the sixth day Eliasaph the son of Deuel, prince of the children of Gad …', ref: 'Numbers 7:42' },
-    { text: 'On the seventh day Elishama the son of Ammihud, prince of the children of Ephraim …', ref: 'Numbers 7:48' },
-    { text: 'Speak unto Aaron, and say unto him: When thou lightest the lamps, the seven lamps shall give light in front of the candlestick.', ref: 'Numbers 8:2' },
+    { text: 'And thou shalt command the children of Israel, that they bring unto thee pure olive oil beaten for the light, to cause a lamp to burn continually.', ref: 'Exodus 27:20',
+      reading: 'Exodus 27:20–21', deeper: [['event', 'rededication-of-the-temple', 'The rededication of the Temple, on the timeline'], ['person', 'judas-maccabeus', 'Judas Maccabeus']] },
+    { text: 'And the LORD said unto Moses: ‘They shall present their offering each prince on his day, for the dedication of the altar.’', ref: 'Numbers 7:11',
+      reading: 'Numbers 7:1–17', deeper: [['event', 'tabernacle-completed', 'The tabernacle and its altar, on the timeline'], ['person', 'nahshon', 'Nahshon, the prince who gave first']] },
+    { text: 'On the second day Nethanel the son of Zuar, prince of Issachar, did offer …', ref: 'Numbers 7:18',
+      reading: 'Numbers 7:18–23', deeper: [['person', 'nethaneel-son-of-zuar', 'Nethanel, prince of Issachar'], ['event', 'rededication-of-the-temple', 'The rededication of the Temple, on the timeline']] },
+    { text: 'On the third day Eliab the son of Helon, prince of the children of Zebulun …', ref: 'Numbers 7:24',
+      reading: 'Numbers 7:24–29', deeper: [['person', 'eliab-son-of-helon', 'Eliab, prince of Zebulun'], ['event', 'rededication-of-the-temple', 'The rededication of the Temple, on the timeline']] },
+    { text: 'On the fourth day Elizur the son of Shedeur, prince of the children of Reuben …', ref: 'Numbers 7:30',
+      reading: 'Numbers 7:30–35', deeper: [['person', 'elizur-son-of-shedeur', 'Elizur, prince of Reuben'], ['event', 'rededication-of-the-temple', 'The rededication of the Temple, on the timeline']] },
+    { text: 'On the fifth day Shelumiel the son of Zurishaddai, prince of the children of Simeon …', ref: 'Numbers 7:36',
+      reading: 'Numbers 7:36–41', deeper: [['person', 'shelumiel-son-of-zurishaddai', 'Shelumiel, prince of Simeon'], ['event', 'rededication-of-the-temple', 'The rededication of the Temple, on the timeline']] },
+    { text: 'On the sixth day Eliasaph the son of Deuel, prince of the children of Gad …', ref: 'Numbers 7:42',
+      reading: 'Numbers 7:42–47', deeper: [['person', 'eliasaph-son-of-deuel', 'Eliasaph, prince of Gad'], ['event', 'rededication-of-the-temple', 'The rededication of the Temple, on the timeline']] },
+    { text: 'On the seventh day Elishama the son of Ammihud, prince of the children of Ephraim …', ref: 'Numbers 7:48',
+      reading: 'Numbers 7:48–53', deeper: [['person', 'elishama-son-of-ammihud', 'Elishama, prince of Ephraim'], ['event', 'rededication-of-the-temple', 'The rededication of the Temple, on the timeline']] },
+    { text: 'Speak unto Aaron, and say unto him: When thou lightest the lamps, the seven lamps shall give light in front of the candlestick.', ref: 'Numbers 8:2',
+      reading: 'Numbers 8:1–4', deeper: [['person', 'aaron', 'Aaron, who lit the lamps'], ['event', 'rededication-of-the-temple', 'The rededication of the Temple, on the timeline']] },
 ];
 
 class HanukkahCalendar {
@@ -109,6 +123,17 @@ class HanukkahCalendar {
 
     static verse(state) {
         return HANUKKAH_VERSES[state.night];
+    }
+
+    // Where the night's verse leads on Faith Through Time: its passage, opened in the chapter
+    // (the same reader links as the Advent doors, from countdown.js), and the pages further.
+    static links(state) {
+        const verse = HanukkahCalendar.verse(state);
+        const base = ChristmasCountdown.FAITH_THROUGH_TIME;
+        return {
+            reading: { href: ChristmasCountdown.readingLink(verse.reading, verse.ref), text: verse.reading },
+            deeper: verse.deeper.map(([kind, slug, text]) => ({ kind, text, href: `${base}#/${kind}/${slug}` })),
+        };
     }
 
     // "5 nights until the first candle" / "The third night of Hanukkah"
@@ -329,6 +354,8 @@ class HanukkahUI {
         this.line = find('hanukkahLine');
         this.detail = find('hanukkahDetail');
         this.verse = find('hanukkahVerse');
+        this.deeper = find('hanukkahDeeper');
+        this.shownVerse = null;
         this.closeBtn = find('hanukkahClose');
         this.fullBtn = find('hanukkahFullscreen');
         this.musicBtn = find('hanukkahMusic');
@@ -568,8 +595,7 @@ class HanukkahUI {
         set(this.caption, HanukkahCalendar.caption(state));
         set(this.line, HanukkahCalendar.line(state));
         set(this.detail, HanukkahCalendar.detail(state));
-        const verse = HanukkahCalendar.verse(state);
-        set(this.verse, `“${verse.text}” — ${verse.ref}`);
+        this.showVerse(state);
         if (this.clockEl) this.clockEl.setAttribute('aria-label', HanukkahCalendar.spoken(state));
         if (!state.target) return;
 
@@ -581,6 +607,36 @@ class HanukkahUI {
         this.clock.set('hours', two(hours), hours === 1 ? 'hour' : 'hours');
         this.clock.set('minutes', two(state.minutes), state.minutes === 1 ? 'minute' : 'minutes');
         this.clock.set('seconds', two(state.seconds), state.seconds === 1 ? 'second' : 'seconds');
+    }
+
+    // The night's verse, its reference a link to the passage on Faith Through Time, and under it
+    // the pages there that go further. Built only when the night changes.
+    showVerse(state) {
+        const verse = HanukkahCalendar.verse(state);
+        if (!this.verse || this.shownVerse === verse) return;
+        this.shownVerse = verse;
+        const doc = this.verse.ownerDocument;
+        const links = HanukkahCalendar.links(state);
+        const away = (href, text, title) => {
+            const a = doc.createElement('a');
+            a.href = href;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            a.textContent = text;
+            if (title) a.title = title;
+            return a;
+        };
+        this.verse.replaceChildren(`“${verse.text}” — `,
+            away(links.reading.href, verse.ref, `Read ${links.reading.text} on Faith Through Time, with cross-references`));
+        if (!this.deeper) return;
+        this.deeper.replaceChildren();
+        this.deeper.hidden = links.deeper.length === 0;
+        if (this.deeper.hidden) return;
+        this.deeper.append('Go deeper on Faith Through Time: ');
+        links.deeper.forEach((link, i) => {
+            if (i) this.deeper.append(' · ');
+            this.deeper.append(away(link.href, link.text));
+        });
     }
 
     // The words on the button that opens the screen, once a second.
