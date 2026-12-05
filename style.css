@@ -2832,6 +2832,8 @@ body.countdown-open {
     line-height: 1.3;
     color: rgba(244, 234, 208, 0.45);
 }
+.cd-day-deeper { margin-top: 0.3em; font-size: max(11px, calc(var(--u) * 0.72)); line-height: 1.45; }
+.cd-day-deeper[hidden] { display: none; }
 .cd-day.open .cd-day-reading, .cd-day.open .cd-day-notice { animation: cdDayIn 2.4s ease 9s both; }
 .cd-day.open .cd-day-date, .cd-day.open .cd-day-title { animation: cdDayIn 2.4s ease 5s both; }
 .cd-day.open .cd-day-phrase { animation: cdDayIn 2s ease calc(7s + var(--n, 0) * 1.7s) both; }
