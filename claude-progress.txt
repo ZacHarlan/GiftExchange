@@ -632,3 +632,14 @@ Nahshon's offering; nights 2-7 the day's prince, 7:18-23 ... 7:48-53; night 8 Nu
 #hanukkahDeeper: the day's prince (person page; Nahshon and the tabernacle on night 1, Aaron on night 8) and the
 rededication of the Temple, 25 Kislev (event page), Judas Maccabeus while waiting. All 20 links opened on the live
 site: each lands on its page and every reading marks exactly its verses.
+
+=== 2026-12-05 (later) — Joseph holds his staff ===
+PR #51 merged and live (Hanukkah links). Owner: Joseph's staff was on the outside of his hand, not held.
+Cause: art/figures.py placed the staff at a fixed offset from the wrist, before the fingers were curled, with
+the palm turned down. DONE on fix/joseph-holds-staff: the staff hand's palm is turned in (palm_to), and after
+the curl the staff is set through grip_point (the centre of the arc the middle and ring fingers make round
+it), then close_grip bends any finger left short (the index and little finger stuck out as if pointing) until
+its tip comes round to the staff. Applies to Joseph, JosephWalk and ShepherdWalk (grip "R").
+Re-rendered at owner's request: Advent 16-18 and 20-25 (19 kept as published: its host of lights came out in
+new places and Joseph is too small to see there), the night scene (patch boxes unchanged), the living films
+(all 180 frames looked at: sheep and child steady; stray check 0.034, as before) and share-countdown.jpg.

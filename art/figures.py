@@ -209,6 +209,51 @@ def curl(rig, side, amount=1.0):
         turn(rig, name, along.cross(palm_normal(rig, side)), math.radians(12 * amount))
 
 
+def grip_point(rig, side):
+    """Where a staff held upright in a curled hand runs: the centre of the arc each finger makes
+    round it (through its knuckle, its last joint and its tip), taken over the four fingers.
+    Measured after the fingers are curled, so the staff goes through the hand, not beside it."""
+    centres = []
+    for f in (2, 3, 4, 5):
+        a = joint(rig, f"finger{f}-1.{side}")
+        b = joint(rig, f"finger{f}-3.{side}")
+        c = rig.matrix_world @ rig.pose.bones[f"finger{f}-3.{side}"].tail
+        ab, ac = b - a, c - a
+        n = ab.cross(ac)
+        if n.length_squared < 1e-12:
+            continue                                # a straight finger has no centre
+        centre = a + (n.cross(ab) * ac.length_squared + ac.cross(n) * ab.length_squared) / (2 * n.length_squared)
+        if (centre - a).length < 0.06:              # a finger that hardly bends (the index, often) would put it far off
+            centres.append(centre)
+    return sum(centres, Vector()) / len(centres) if centres else None
+
+
+def close_grip(rig, side, centre, reach=0.032):
+    """Closes the fingers of a hand round a staff standing upright at `centre`: each finger the
+    resting curl left short of it (the index and little finger, often, which then stick out as
+    if pointing) is bent further, a little at a time, until its tip comes round to the staff
+    (within `reach` of its middle, across), or bending it no longer brings it nearer."""
+    def gap(f):
+        tip = rig.matrix_world @ rig.pose.bones[f"finger{f}-3.{side}"].tail
+        return math.hypot(tip.x - centre.x, tip.y - centre.y)
+    for f in (2, 3, 4, 5):
+        for _ in range(10):
+            before = gap(f)
+            if before < reach:
+                break
+            saved = {p: rig.pose.bones[f"finger{f}-{p}.{side}"].matrix.copy() for p in (1, 2, 3)}
+            for part, share in ((1, 0.9), (2, 1.1), (3, 0.7)):
+                name = f"finger{f}-{part}.{side}"
+                along = ((rig.matrix_world @ rig.pose.bones[name].tail) - joint(rig, name)).normalized()
+                turn(rig, name, along.cross(palm_normal(rig, side)), math.radians(6 * share))
+            bpy.context.view_layer.update()
+            if gap(f) >= before:                   # past the staff, or turning away: undo the last step
+                for p, m in saved.items():
+                    rig.pose.bones[f"finger{f}-{p}.{side}"].matrix = m
+                    bpy.context.view_layer.update()
+                break
+
+
 def mark_beard(body, eyes):
     """Marks where a beard grows, while the head is upright and easy to measure, going by
     MakeHuman's own markings of the face (lips, jaw, neck) rather than by proportion. Two
@@ -821,7 +866,8 @@ def pose_joseph(rig):
     s = shoulder(rig, "R")
     w = reach(rig, "R", (s.x - 0.07, s.y - 0.27, s.z - 0.27), (-0.4, 0.5, -1.0))
     aim(rig, "hand.R", w + Vector((0.05, -0.1, -0.02)))
-    staff = w + Vector((0.02, -0.075, 0.0))
+    palm_to(rig, "R", (1.0, 0.0, 0.0))                     # turned in, to close round the staff
+    staff = w + Vector((0.02, -0.075, 0.0))                # (moved into the closed hand once the fingers are curled)
     s = shoulder(rig, "L")
     w = reach(rig, "L", (0.07, s.y - 0.15, s.z - 0.2), (0.6, 0.3, -1.0))
     aim(rig, "hand.L", w + Vector((-0.16, -0.01, 0.05)))
@@ -911,6 +957,7 @@ def pose_walking(staff):
         if staff:
             w = reach(rig, "R", (s.x - 0.05, s.y - 0.3, s.z - 0.3), (-0.4, 0.5, -1.0))
             aim(rig, "hand.R", w + Vector((0.05, -0.1, -0.02)))
+            palm_to(rig, "R", (1.0, 0.0, 0.0))
             info.update(staff=w + Vector((0.02, -0.075, 0.0)), staff_top=1.8, grip="R")
         else:
             w = reach(rig, "R", (s.x - 0.05, s.y + 0.12, s.z - 0.52), (-0.5, 0.8, 0.0))
@@ -944,6 +991,12 @@ def figure(name, pose, look, mats, seed=1):
     for side in ("L", "R"):
         curl(rig, side, 2.3 if side in info.get("grip", "") else look.get("fingers", 1.0))
     bpy.context.view_layer.update()
+    if info.get("staff") is not None and info.get("grip") == "R":
+        held = grip_point(rig, "R")                   # the staff stands in the closed hand, not beside it
+        if held is not None:
+            close_grip(rig, "R", held)
+            print(f"[art] {name}: staff moved {(held - info['staff']).length * 100:.1f} cm into the hand")
+            info["staff"] = held
     waist, spine = along_spine(rig, waist_above)
     # Keep everyone as they stand: bake the pose into the meshes and let the skeleton go.
     made = [body] + parts
