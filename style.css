@@ -2969,6 +2969,20 @@ body.countdown-open {
     transform: translateX(-50%);
     text-align: center;
 }
+/* The verse's reference and the line under it lead to Faith Through Time. */
+.hanukkah-verse { margin: 0; }
+.hanukkah-verse a { white-space: nowrap; color: inherit; text-decoration-color: rgba(245, 196, 90, 0.7); text-underline-offset: 0.2em; }
+.hanukkah-deeper {
+    margin: calc(var(--u) * 0.5) 0 0;
+    font-family: var(--font-body);
+    font-style: normal;
+    font-size: max(11px, calc(var(--u) * 0.85));
+    line-height: 1.5;
+    color: rgba(239, 228, 200, 0.85);
+}
+.hanukkah-deeper[hidden] { display: none; }
+.hanukkah-deeper a { color: rgba(245, 196, 90, 0.95); text-underline-offset: 0.2em; }
+.hanukkah-words a:hover, .hanukkah-words a:focus-visible { color: #fff3cf; }
 /* During the festival the next candle is never a day away: no days, and a smaller clock. */
 .hanukkah-countdown.is-festival .cd-unit[data-unit="days"] { display: none; }
 .hanukkah-countdown.is-festival .cd-digits { font-size: calc(var(--u) * 3.6); }
