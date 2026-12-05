@@ -584,3 +584,13 @@ night scene, so the people stay put and the camera moves to the front: ((-0.7, -
 lamp and the left wall-niche lamp.
 - Note: the floor lamp's spout is lost in the glare of its own light, so its flame looks a little off the
   lamp body; the point is the wick (the earlier rendered flame stood in the same place).
+
+=== 2026-12-04 (later) — Day 18's fire without a hard edge ===
+PR #46 merged and live (Mary in view on 20 and 21). Owner asked to fix the hard edge on day 18's fire.
+DONE on fix/advent-fire-edge, in paintFire (countdown.js):
+- The ember bed is an oval glow that fades to nothing (no clipped ellipse, no darker rim where it ends).
+- The tongues fade in from transparent at their foot (rising out of the logs, not standing on a line); the
+  outer red layer is thinner.
+- Where the fire is large (u > 9 px: behind a door) the tongues are painted on a small canvas at 9 px per u
+  and drawn up to size, softening every edge in proportion; the night scene's fire (u about 3 px) is still
+  painted directly. 7 px per u with the full glow was too soft: a fuzzy ball.
