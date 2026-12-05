@@ -615,3 +615,11 @@ DONE on feat/advent-faith-through-time:
   7, 16, 17, 21), #/event/<slug> or #/person/<slug> (the sheet over the timeline), #/family/jesse on day 6.
 - Every one of the 67 links opened on the live site: each lands on its page (a bad slug shows "Not found"), and
   every reading marks exactly its verses.
+
+=== 2026-12-04 (later) — Hanukkah: each night's verse from that day's Torah reading ===
+PR #49 merged and live (Advent doors link to Faith Through Time). Owner asked whether the Hanukkah verses were
+traditional; they were mostly themes, so owner chose the traditional set. DONE on feat/hanukkah-traditional-readings:
+night 1 Numbers 7:11 (each prince on his day, for the dedication of the altar); nights 2-7 Numbers 7:18, 24, 30,
+36, 42, 48 (the verse opening that day's prince: "On the second day Nethanel ..."; each ends on a colon before
+the list of offerings, shown with an ellipsis); night 8 Numbers 8:2 (the eighth day's reading ends with the
+lighting of the lamps); waiting Exodus 27:20 (the oil). JPS 1917 text fetched from Sefaria.

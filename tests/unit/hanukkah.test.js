@@ -74,7 +74,7 @@ describe('HanukkahCalendar', () => {
         expect(at(2025, 0, 1, 20)).toMatchObject({ year: 2024, night: 8 });
     });
 
-    test('a verse of the Torah for the waiting and for each night: the oil, the lamps, the dedication', () => {
+    test('each night has a verse of that day\u2019s Torah reading: the princes\u2019 offerings for the dedication of the altar', () => {
         expect(HANUKKAH_VERSES).toHaveLength(9);
         // Every one from the five books of Moses
         HANUKKAH_VERSES.forEach(v => {
@@ -85,8 +85,13 @@ describe('HanukkahCalendar', () => {
         });
         expect(HanukkahCalendar.verse(at(2026, 10, 29, 10))).toEqual(expect.objectContaining({ ref: 'Exodus 27:20' }));   // waiting: the oil for the lamp
         expect(HanukkahCalendar.verse(at(2026, 10, 29, 10)).text).toMatch(/pure olive oil beaten for the light/);
-        expect(HanukkahCalendar.verse(at(2026, 11, 4, 18)).ref).toBe('Genesis 1:3');                // the first night: let there be light
-        expect(HANUKKAH_VERSES[6].text).toMatch(/dedication of the altar/);                          // from the festival's Torah reading
+        expect(HanukkahCalendar.verse(at(2026, 11, 4, 18)).ref).toBe('Numbers 7:11');               // the first night: each prince on his day
+        expect(HANUKKAH_VERSES[1].text).toMatch(/each prince on his day, for the dedication of the altar/);
+        // nights two to seven: the verse that opens that day's offering, the day named as the night is
+        ['second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'].forEach((nth, i) => {
+            expect(HANUKKAH_VERSES[i + 2].ref).toBe(`Numbers 7:${18 + i * 6}`);
+            expect(HANUKKAH_VERSES[i + 2].text).toMatch(new RegExp(`^On the ${nth} day .+, prince of .+ …$`));
+        });
         expect(HanukkahCalendar.verse(at(2026, 11, 11, 18)).ref).toBe('Numbers 8:2');               // the eighth night: when thou lightest the lamps
     });
 });
@@ -234,7 +239,7 @@ describe('HanukkahUI', () => {
         expect(text('hanukkahLine')).toBe('The first night of Hanukkah');
         expect(text('hanukkahDetail')).toBe('One candle and the shamash');
         expect(text('hanukkahCaption')).toBe('The second candle is lit in');
-        expect(text('hanukkahVerse')).toMatch(/Let there be light.*Genesis 1:3$/);
+        expect(text('hanukkahVerse')).toMatch(/each prince on his day.*Numbers 7:11$/);
         expect(ui.scene.night).toBe(1);
         // A whole day to the next candle. The days are hidden now, so the hours say all of it.
         expect([shown('hours'), shown('minutes'), shown('seconds')]).toEqual(['24', '00', '00']);
