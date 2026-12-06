@@ -713,9 +713,32 @@ class MusicService {
         };
     }
 
-    constructor(createAudio, tracks) {
+    // The music people can pick from (UIManager remembers the pick). `gain` evens out how loud
+    // the recordings are: each was measured (average level, second by second) and brought
+    // to that of the calm track, so changing the music never jumps in volume.
+    static get CHOICES() {
+        return [
+            { id: 'calm', title: 'Calm Christmas music', note: 'Guitar, piano and bells', src: 'assets/music-christmas.mp3', gain: 1 },
+            { id: 'silent-night', title: 'Silent Night', note: 'MarloweMusic', src: 'assets/music-silent-night.mp3', gain: 0.91 },
+            { id: 'silent-night-2', title: 'Silent Night', note: 'MatthewMikeMusic', src: 'assets/music-silent-night-2.mp3', gain: 1.3 },
+            { id: 'o-holy-night', title: 'O Holy Night', note: 'Music for Videos', src: 'assets/music-o-holy-night.mp3', gain: 0.67 },
+            { id: 'o-holy-night-violin', title: 'O Holy Night', note: 'Violin and piano · Art Roseman', src: 'assets/music-o-holy-night-violin.mp3', gain: 1.15 },
+            { id: 'god-rest-ye', title: 'God Rest Ye Merry Gentlemen', note: 'MatthewMikeMusic', src: 'assets/music-god-rest-ye.mp3', gain: 1.1 },
+            { id: 'en-attendant-noel', title: 'En attendant Noël', note: 'Jean-Paul V', src: 'assets/music-en-attendant-noel.mp3', gain: 1.1 },
+        ];
+    }
+
+    // 'auto' (the theme's music, and the countdown's own there), 'all' (every choice in turn,
+    // everywhere), or one choice's id (that piece, everywhere).
+    static get AUTO() { return 'auto'; }
+    static get ALL() { return 'all'; }
+
+    constructor(createAudio, tracks, choices) {
         this.createAudio = createAudio || MusicService.browserAudio;
         this.tracks = tracks || MusicService.TRACKS;
+        this.list = choices || MusicService.CHOICES;
+        this.choice = MusicService.AUTO;
+        this.turn = 0;
         this.enabled = true;
         this.started = false;
         this.theme = 'christmas';
@@ -723,6 +746,26 @@ class MusicService {
         this.audio = null;
         this.src = null;
         this.fades = new Map();
+    }
+
+    choices() {
+        return this.list.slice();
+    }
+
+    getChoice() {
+        return this.choice;
+    }
+
+    // Picks the music. Anything unknown means 'auto'. Choosing 'all' carries on from the piece
+    // already playing, if it is one of them, rather than starting over.
+    setChoice(id) {
+        const known = id === MusicService.ALL || this.list.some(c => c.id === id);
+        this.choice = known ? id : MusicService.AUTO;
+        if (this.choice === MusicService.ALL) {
+            const at = this.list.findIndex(c => c.src === this.src);
+            this.turn = at >= 0 ? at : 0;
+        }
+        this.retune();
     }
 
     static browserAudio(src) {
@@ -755,14 +798,28 @@ class MusicService {
         this.retune();
     }
 
-    // The track that should be playing: the place's own if it has one, else the theme's.
+    // The track that should be playing: the one picked; else the place's own if it has one,
+    // else the theme's.
     track() {
+        if (this.choice === MusicService.ALL && this.list.length) return this.list[this.turn % this.list.length].src;
+        const picked = this.list.find(c => c.id === this.choice);
+        if (picked) return picked.src;
         return (this.place && this.tracks[this.place]) || this.tracks[this.theme];
+    }
+
+    // How loud this track plays (see CHOICES' gain).
+    level(src) {
+        const known = this.list.find(c => c.src === src);
+        return MusicService.VOLUME * (known ? known.gain : 1);
     }
 
     // Fades over to the right track if a different one is playing.
     retune() {
-        if (!this.audio || this.src === this.track()) return;
+        if (!this.audio) return;
+        if (this.src === this.track()) {
+            this.audio.loop = this.choice !== MusicService.ALL;
+            return;
+        }
         this.fadeOut(this.audio);
         this.audio = null;
         if (this.started && this.enabled) this.play();
@@ -778,25 +835,37 @@ class MusicService {
             }
             if (!this.audio) return;
             this.src = src;
-            this.audio.loop = true;
             this.audio.preload = 'auto';
             this.audio.volume = 0.01;
+            const audio = this.audio;
+            if (typeof audio.addEventListener === 'function') audio.addEventListener('ended', () => this.next(audio));
         }
+        this.audio.loop = this.choice !== MusicService.ALL;
         try {
             const p = this.audio.play();
             if (p && typeof p.catch === 'function') p.catch(() => { });
         } catch (_) { }
-        this.fade(this.audio, MusicService.VOLUME, 3000);
+        this.fade(this.audio, this.level(this.src), 3000);
+    }
+
+    // Playing them all in turn: when one piece ends, the next begins.
+    next(audio) {
+        if (audio !== this.audio || this.choice !== MusicService.ALL) return;
+        clearInterval(this.fades.get(audio));
+        this.fades.delete(audio);
+        this.turn = (this.turn + 1) % Math.max(1, this.list.length);
+        this.audio = null;
+        if (this.started && this.enabled) this.play();
     }
 
     // Steps the music back for `ms` (a carol is being played over it), then lets it return.
     duck(ms) {
         const audio = this.audio;
         if (!audio || !this.enabled) return;
-        this.fade(audio, MusicService.VOLUME * 0.15, 1500);
+        this.fade(audio, this.level(this.src) * 0.15, 1500);
         clearTimeout(this.ducked);
         this.ducked = setTimeout(() => {
-            if (this.enabled && this.audio === audio) this.fade(audio, MusicService.VOLUME, 4000);
+            if (this.enabled && this.audio === audio) this.fade(audio, this.level(this.src), 4000);
         }, ms);
     }
 
@@ -819,6 +888,117 @@ class MusicService {
             }
         }, 100);
         this.fades.set(audio, id);
+    }
+}
+
+// --- Music menu ---
+
+// The list of music to pick from, opened by a button beside a music switch (on the page and on
+// each countdown). source: { choices(), getChoice() } (a MusicService); onPick(id) is called
+// with the piece chosen. Built with createElement only. Stores nothing: whoever handles onPick
+// remembers the choice.
+class MusicMenu {
+    static get AUTO_TEXT() {
+        return { title: 'Our pick for each screen', note: 'Calm music, and Silent Night on the Christmas countdown' };
+    }
+
+    constructor({ button, panel, source, onPick, doc }) {
+        this.button = button || null;
+        this.panel = panel || null;
+        this.source = source || null;
+        this.onPick = typeof onPick === 'function' ? onPick : () => { };
+        this.doc = doc || (typeof document !== 'undefined' ? document : null);
+        if (!this.button || !this.panel || !this.source || !this.doc) return;
+        this.panel.hidden = true;
+        this.panel.setAttribute('role', 'menu');
+        this.panel.setAttribute('aria-label', 'Choose the music');
+        this.button.setAttribute('aria-haspopup', 'menu');
+        this.button.setAttribute('aria-expanded', 'false');
+        if (this.panel.id) this.button.setAttribute('aria-controls', this.panel.id);
+        this.button.addEventListener('click', () => (this.isOpen() ? this.close(true) : this.open()));
+        this.onOutside = e => {
+            if (!this.panel.contains(e.target) && !this.button.contains(e.target)) this.close(false);
+        };
+        // Captured, so Escape shuts this menu and not the countdown screen behind it.
+        this.onKey = e => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                this.close(true);
+            } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && this.panel.contains(e.target)) {
+                e.preventDefault();
+                this.step(e.key === 'ArrowDown' ? 1 : -1);
+            }
+        };
+    }
+
+    isOpen() {
+        return Boolean(this.panel && !this.panel.hidden);
+    }
+
+    // Every way to pick: our pick, each piece, all of them in turn.
+    entries() {
+        const pieces = this.source.choices();
+        return [
+            { id: MusicService.AUTO, ...MusicMenu.AUTO_TEXT },
+            ...pieces.map(c => ({ id: c.id, title: c.title, note: c.note })),
+            { id: MusicService.ALL, title: 'All of them, one after another', note: `All ${pieces.length} pieces in turn` },
+        ];
+    }
+
+    render() {
+        const current = this.source.getChoice();
+        this.panel.replaceChildren();
+        const heading = this.doc.createElement('p');
+        heading.className = 'music-menu-title';
+        heading.textContent = 'Music';
+        this.panel.appendChild(heading);
+        this.entries().forEach(entry => {
+            const item = this.doc.createElement('button');
+            item.type = 'button';
+            item.className = 'music-menu-item';
+            item.dataset.choice = entry.id;
+            item.setAttribute('role', 'menuitemradio');
+            item.setAttribute('aria-checked', String(entry.id === current));
+            const title = this.doc.createElement('span');
+            title.className = 'music-menu-name';
+            title.textContent = entry.title;
+            const note = this.doc.createElement('span');
+            note.className = 'music-menu-note';
+            note.textContent = entry.note;
+            item.append(title, note);
+            item.addEventListener('click', () => {
+                this.onPick(entry.id);
+                this.close(true);
+            });
+            this.panel.appendChild(item);
+        });
+    }
+
+    open() {
+        this.render();
+        this.panel.hidden = false;
+        this.button.setAttribute('aria-expanded', 'true');
+        this.doc.addEventListener('pointerdown', this.onOutside, true);
+        this.doc.addEventListener('keydown', this.onKey, true);
+        const checked = this.panel.querySelector('[aria-checked="true"]') || this.panel.querySelector('button');
+        if (checked) checked.focus();
+    }
+
+    close(refocus) {
+        if (!this.isOpen()) return;
+        this.panel.hidden = true;
+        this.button.setAttribute('aria-expanded', 'false');
+        this.doc.removeEventListener('pointerdown', this.onOutside, true);
+        this.doc.removeEventListener('keydown', this.onKey, true);
+        if (refocus) this.button.focus();
+    }
+
+    step(by) {
+        const items = Array.from(this.panel.querySelectorAll('button'));
+        const at = items.indexOf(this.doc.activeElement);
+        const next = items[(at + by + items.length) % items.length];
+        if (next) next.focus();
     }
 }
 
@@ -1734,6 +1914,7 @@ class UIManager {
         this.STORAGE_KEY_TOUR_SEEN = 'giftExchange.tourSeen';
         this.STORAGE_KEY_SHOW_BAD_SANTA = 'giftExchange.showBadSanta';
         this.STORAGE_KEY_MUSIC = 'giftExchange.music';
+        this.STORAGE_KEY_MUSIC_TRACK = 'giftExchange.musicTrack';
         this.STORAGE_KEY_GUARANTEED = 'giftExchange.guaranteedMatches';
         this.now = () => new Date();
 
@@ -1779,6 +1960,8 @@ class UIManager {
         this.guaranteedInput = document.getElementById('guaranteedInput');
         this.soundToggle = document.getElementById('soundToggle');
         this.musicToggle = document.getElementById('musicToggle');
+        this.musicPick = document.getElementById('musicPick');
+        this.musicMenu = document.getElementById('musicMenu');
         this.partyBtn = document.getElementById('partyBtn');
         this.printBtn = document.getElementById('printBtn');
         this.printSheet = document.getElementById('printSheet');
@@ -2167,12 +2350,24 @@ class UIManager {
         let saved = null;
         try { saved = localStorage.getItem(this.STORAGE_KEY_MUSIC); } catch (_) { }
         this.music.setEnabled(saved !== 'off');
+        if (typeof this.music.setChoice === 'function') {
+            let track = null;
+            try { track = localStorage.getItem(this.STORAGE_KEY_MUSIC_TRACK); } catch (_) { }
+            if (track) this.music.setChoice(track);
+            if (this.musicPick && this.musicMenu) {
+                this.musicPickMenu = new MusicMenu({ button: this.musicPick, panel: this.musicMenu, source: this.music, onPick: id => this.pickMusic(id) });
+            }
+        } else if (this.musicPick) {
+            this.musicPick.hidden = true;
+        }
         this.music.setTheme(document.body.dataset.theme === 'hanukkah' ? 'hanukkah' : 'christmas');
         this.renderMusicToggle();
 
+        // The music switch and its menu are not a first interaction: the switch's first click
+        // turns music off, and picking a piece starts that piece.
         const events = ['pointerdown', 'keydown'];
         const firstInteraction = (e) => {
-            if (this.musicToggle && e.target && typeof e.target.closest === 'function' && e.target.closest('#musicToggle')) return;
+            if (e.target && typeof e.target.closest === 'function' && e.target.closest('#musicToggle, #musicPick, #musicMenu')) return;
             events.forEach(name => document.removeEventListener(name, firstInteraction, true));
             this.music.start();
         };
@@ -2193,6 +2388,24 @@ class UIManager {
         } catch (_) { }
         this.renderMusicToggle();
         return on;
+    }
+
+    // Picks the music (see MusicService.CHOICES), remembers it, and plays it: choosing a piece
+    // turns the music on if it was off. (The countdowns' music menus call this too.)
+    pickMusic(id) {
+        if (!this.music || typeof this.music.setChoice !== 'function') return;
+        this.music.setChoice(id);
+        try {
+            localStorage.setItem(this.STORAGE_KEY_MUSIC_TRACK, this.music.getChoice());
+        } catch (_) { }
+        if (!this.music.isEnabled()) {
+            this.music.setEnabled(true);
+            try {
+                localStorage.setItem(this.STORAGE_KEY_MUSIC, 'on');
+            } catch (_) { }
+        }
+        this.music.start();
+        this.renderMusicToggle();
     }
 
     renderMusicToggle() {
@@ -2596,8 +2809,14 @@ if (typeof document !== 'undefined') {
 
         // Countdown to Christmas (countdown.js, loaded after this file) shares the sound service.
         const countdownRoot = document.getElementById('countdownScreen');
+        // Each countdown has its own music menu beside its ♪ switch; the pick is the page's.
+        const musicMenu = (button, panel, screen) => {
+            if (!ui.music || typeof ui.music.setChoice !== 'function' || !button || !panel) return;
+            new MusicMenu({ button, panel, source: ui.music, onPick: id => { ui.pickMusic(id); screen.renderMusic(); } });
+        };
+
         if (countdownRoot && typeof CountdownUI !== 'undefined') {
-            new CountdownUI({
+            const countdown = new CountdownUI({
                 root: countdownRoot,
                 openers: [document.getElementById('countdownBtn')].filter(Boolean),
                 sound,
@@ -2612,12 +2831,13 @@ if (typeof document !== 'undefined') {
                 } : null,
                 onSnowLevel: level => pageSnow.setLevel(level),
             });
+            musicMenu(document.getElementById('countdownMusicPick'), document.getElementById('countdownMusicMenu'), countdown);
         }
 
         // Countdown to Hanukkah (hanukkah.js): the Hanukkah theme's own, with the page's music.
         const hanukkahRoot = document.getElementById('hanukkahScreen');
         if (hanukkahRoot && typeof HanukkahUI !== 'undefined') {
-            new HanukkahUI({
+            const hanukkah = new HanukkahUI({
                 root: hanukkahRoot,
                 openers: [document.getElementById('hanukkahBtn')].filter(Boolean),
                 sound,
@@ -2629,6 +2849,7 @@ if (typeof document !== 'undefined') {
                     toggle: () => ui.toggleMusic(),
                 } : null,
             });
+            musicMenu(document.getElementById('hanukkahMusicPick'), document.getElementById('hanukkahMusicMenu'), hanukkah);
         }
 
         // Offline: sw.js keeps a copy of the page so it opens without a connection once it has
@@ -2648,6 +2869,7 @@ if (typeof module !== 'undefined' && module.exports) {
         GiftExchangeService,
         PartyReveal,
         MusicService,
+        MusicMenu,
         AnalyticsService,
         SnowField,
         GuidedTour,

@@ -2,14 +2,19 @@
  * @jest-environment jsdom
  */
 
-const { SoundService, MusicService, AnimationService, GiftExchangeService, UIManager } = require('../../script.js');
+const fs = require('fs');
+const path = require('path');
+const { SoundService, MusicService, MusicMenu, AnimationService, GiftExchangeService, UIManager } = require('../../script.js');
 
 // Fake <audio> element factory that records what the player asked for.
 function fakeAudio({ rejectPlay = false } = {}) {
     const made = [];
     const factory = jest.fn(src => {
+        const listeners = {};
         const el = {
             src, loop: false, volume: 1, paused: true, preload: '',
+            addEventListener: jest.fn((type, fn) => { (listeners[type] = listeners[type] || []).push(fn); }),
+            end: () => { el.paused = true; (listeners.ended || []).forEach(fn => fn()); },
             play: jest.fn(() => { el.paused = false; return rejectPlay ? Promise.reject(new Error('blocked')) : Promise.resolve(); }),
             pause: jest.fn(() => { el.paused = true; }),
         };
@@ -133,6 +138,181 @@ describe('MusicService', () => {
     });
 });
 
+describe('MusicService: picking the music', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    test('there are seven pieces to pick from, each a file that is in assets and evened out in loudness', () => {
+        const choices = MusicService.CHOICES;
+        expect(choices).toHaveLength(7);
+        expect(new Set(choices.map(c => c.id)).size).toBe(7);
+        expect(new Set(choices.map(c => c.src)).size).toBe(7);
+        choices.forEach(c => {
+            expect(c.src).toMatch(/^assets\/music-[a-z0-9-]+\.mp3$/);
+            expect(fs.existsSync(path.join(__dirname, '../..', c.src))).toBe(true);
+            expect(c.title.length).toBeGreaterThan(3);
+            expect(c.note.length).toBeGreaterThan(3);
+            expect(c.gain).toBeGreaterThan(0.5);
+            expect(MusicService.VOLUME * c.gain).toBeLessThanOrEqual(0.3);     // still background
+        });
+        expect(choices.map(c => c.title)).toEqual(expect.arrayContaining(['Silent Night', 'O Holy Night', 'God Rest Ye Merry Gentlemen', 'En attendant Noël']));
+        expect(choices.find(c => c.id === 'o-holy-night').gain).toBeLessThan(1);  // the loud recording is turned down
+    });
+
+    test('by default the theme and the countdown each have their own music, as before', () => {
+        const music = new MusicService(fakeAudio().factory);
+        expect(music.getChoice()).toBe('auto');
+        expect(music.track()).toBe('assets/music-christmas.mp3');
+        music.setPlace('countdown');
+        expect(music.track()).toBe('assets/music-silent-night.mp3');
+    });
+
+    test('a piece picked plays everywhere, the countdown included, at its own evened-out level', () => {
+        const { factory, made } = fakeAudio();
+        const music = new MusicService(factory);
+        music.start();
+        music.setChoice('god-rest-ye');
+        jest.advanceTimersByTime(5000);
+        expect(made[0].paused).toBe(true);                   // the calm music faded out
+        expect(made[1].src).toBe('assets/music-god-rest-ye.mp3');
+        expect(made[1].loop).toBe(true);
+        expect(made[1].volume).toBeCloseTo(MusicService.VOLUME * 1.1, 5);
+        music.setPlace('countdown');                         // no Silent Night over it
+        music.setTheme('hanukkah');
+        expect(factory).toHaveBeenCalledTimes(2);
+        music.setChoice('god-rest-ye');                      // picking it again does not restart it
+        expect(factory).toHaveBeenCalledTimes(2);
+        music.setChoice('auto');                             // back to our pick: the countdown's own
+        expect(made[2].src).toBe('assets/music-silent-night.mp3');
+    });
+
+    test('anything unknown is our pick', () => {
+        const music = new MusicService(fakeAudio().factory);
+        music.setChoice('no-such-piece');
+        expect(music.getChoice()).toBe('auto');
+        music.setChoice(null);
+        expect(music.getChoice()).toBe('auto');
+    });
+
+    test('all of them in turn: each piece plays once, then the next, round again after the last', () => {
+        const { factory, made } = fakeAudio();
+        const music = new MusicService(factory);
+        music.setChoice('all');
+        music.start();
+        const order = MusicService.CHOICES.map(c => c.src);
+        expect(made[0].src).toBe(order[0]);
+        expect(made[0].loop).toBe(false);
+        for (let i = 1; i <= order.length; i++) {
+            made[i - 1].end();
+            expect(made[i].src).toBe(order[i % order.length]);
+            expect(made[i].play).toHaveBeenCalled();
+        }
+        music.setPlace('countdown');                         // the countdown keeps the turn going
+        expect(factory).toHaveBeenCalledTimes(order.length + 1);
+    });
+
+    test('choosing all of them carries on from the piece already playing', () => {
+        const { factory, made } = fakeAudio();
+        const music = new MusicService(factory);
+        music.setChoice('o-holy-night');
+        music.start();
+        music.setChoice('all');
+        expect(factory).toHaveBeenCalledTimes(1);            // not restarted
+        expect(made[0].loop).toBe(false);                    // but it now ends and moves on
+        made[0].end();
+        expect(made[1].src).toBe('assets/music-o-holy-night-violin.mp3');
+    });
+
+    test('a piece ending while music is off, or after another was picked, starts nothing', () => {
+        const { factory, made } = fakeAudio();
+        const music = new MusicService(factory);
+        music.setChoice('all');
+        music.start();
+        music.setChoice('god-rest-ye');
+        made[0].end();                                       // the old piece, fading out, ends
+        expect(factory).toHaveBeenCalledTimes(2);
+        expect(made[1].src).toBe('assets/music-god-rest-ye.mp3');
+
+        music.setChoice('all');
+        music.setEnabled(false);
+        made[1].end();
+        expect(factory).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('MusicMenu', () => {
+    let picked;
+    const source = () => new MusicService(fakeAudio().factory);
+    beforeEach(() => {
+        picked = [];
+        document.body.innerHTML = `<div id="screen"><button id="pick"></button><div id="menu" hidden></div></div><button id="elsewhere"></button>`;
+    });
+    const make = (music = source()) => new MusicMenu({
+        button: document.getElementById('pick'), panel: document.getElementById('menu'), source: music, onPick: id => picked.push(id),
+    });
+
+    test('lists our pick, every piece and all of them in turn, with the current one marked', () => {
+        const music = source();
+        music.setChoice('en-attendant-noel');
+        const menu = make(music);
+        const btn = document.getElementById('pick');
+        expect(btn.getAttribute('aria-haspopup')).toBe('menu');
+        expect(btn.getAttribute('aria-controls')).toBe('menu');
+        btn.click();
+        expect(menu.isOpen()).toBe(true);
+        expect(btn.getAttribute('aria-expanded')).toBe('true');
+        const items = [...document.querySelectorAll('#menu [role="menuitemradio"]')];
+        expect(items).toHaveLength(9);
+        expect(items[0].dataset.choice).toBe('auto');
+        expect(items[8].dataset.choice).toBe('all');
+        expect(items[8].textContent).toContain('All 7 pieces');
+        expect(items.map(i => i.dataset.choice).slice(1, 8)).toEqual(MusicService.CHOICES.map(c => c.id));
+        const checked = items.filter(i => i.getAttribute('aria-checked') === 'true');
+        expect(checked.map(i => i.dataset.choice)).toEqual(['en-attendant-noel']);
+        expect(document.activeElement).toBe(checked[0]);
+        expect(checked[0].textContent).toContain('Jean-Paul V');
+    });
+
+    test('picking calls back and closes; the button closes it too', () => {
+        make();
+        const btn = document.getElementById('pick');
+        btn.click();
+        document.querySelector('[data-choice="o-holy-night-violin"]').click();
+        expect(picked).toEqual(['o-holy-night-violin']);
+        expect(document.getElementById('menu').hidden).toBe(true);
+        expect(btn.getAttribute('aria-expanded')).toBe('false');
+        expect(document.activeElement).toBe(btn);
+        btn.click();
+        btn.click();
+        expect(document.getElementById('menu').hidden).toBe(true);
+    });
+
+    test('Escape shuts the menu and nothing behind it hears the key', () => {
+        make();
+        const behind = jest.fn();
+        document.getElementById('screen').addEventListener('keydown', behind);
+        document.getElementById('pick').click();
+        document.querySelector('[data-choice="calm"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(document.getElementById('menu').hidden).toBe(true);
+        expect(behind).not.toHaveBeenCalled();
+        document.getElementById('screen').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(behind).toHaveBeenCalledTimes(1);           // closed: Escape is the screen's again
+    });
+
+    test('a click elsewhere closes it; the arrow keys move through it', () => {
+        make();
+        document.getElementById('pick').click();
+        const first = document.activeElement;
+        first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        expect(document.activeElement.dataset.choice).toBe('calm');
+        document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+        document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+        expect(document.activeElement.dataset.choice).toBe('all');
+        document.getElementById('elsewhere').dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        expect(document.getElementById('menu').hidden).toBe(true);
+    });
+});
+
 describe('SoundService mixing', () => {
     function fakeCtx({ convolver = true } = {}) {
         const toDestination = [];
@@ -175,6 +355,7 @@ describe('UIManager music toggle', () => {
         document.body.innerHTML = `
             <div id="loadingOverlay" class="hidden"><div id="giftIcon"></div><p id="loadingText"></p></div>
             <button id="soundToggle"></button><button id="musicToggle" aria-pressed="true"></button>
+            <button id="musicPick"></button><div id="musicMenu" hidden></div>
             <select id="themeSelect"><option value="christmas">c</option><option value="hanukkah">h</option></select>
             <input id="firstNameInput" /><input id="lastNameInput" /><input id="groupInput" /><input id="wishlistInput" />
             <button id="addBtn"></button><ul id="nameList"></ul>
@@ -244,5 +425,47 @@ describe('UIManager music toggle', () => {
         const music2 = new MusicService(fakeAudio().factory);
         make(music2);
         expect(music2.isEnabled()).toBe(false);
+    });
+
+    test('the piece picked is played, remembered, and picked again next time', () => {
+        const { factory, made } = fakeAudio();
+        const music = new MusicService(factory);
+        make(music);
+        document.getElementById('musicPick').click();
+        document.querySelector('#musicMenu [data-choice="silent-night-2"]').click();
+        expect(made[made.length - 1].src).toBe('assets/music-silent-night-2.mp3');
+        expect(localStorage.getItem('giftExchange.musicTrack')).toBe('silent-night-2');
+
+        const music2 = new MusicService(fakeAudio().factory);
+        make(music2);
+        expect(music2.getChoice()).toBe('silent-night-2');
+    });
+
+    test('picking a piece while the music is off turns it on', () => {
+        localStorage.setItem('giftExchange.music', 'off');
+        const music = new MusicService(fakeAudio().factory);
+        make(music);
+        document.getElementById('musicPick').click();
+        document.querySelector('#musicMenu [data-choice="all"]').click();
+        expect(music.isEnabled()).toBe(true);
+        expect(localStorage.getItem('giftExchange.music')).toBe('on');
+        expect(document.getElementById('musicToggle').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    test('opening the music menu is not the first interaction that starts the calm music', () => {
+        const music = new MusicService(fakeAudio().factory);
+        const start = jest.spyOn(music, 'start');
+        make(music);
+        const btn = document.getElementById('musicPick');
+        btn.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        btn.click();
+        expect(start).not.toHaveBeenCalled();
+    });
+
+    test('a saved pick that is no longer offered falls back to our pick', () => {
+        localStorage.setItem('giftExchange.musicTrack', 'a-piece-since-removed');
+        const music = new MusicService(fakeAudio().factory);
+        make(music);
+        expect(music.getChoice()).toBe('auto');
     });
 });
