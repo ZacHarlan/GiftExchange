@@ -9,7 +9,8 @@
     "test:e2e": "playwright test",
     "test:all": "jest && playwright test",
     "test:coverage": "jest --coverage",
-    "coverage:script": "jest --coverage --coverageProvider=v8 --collectCoverageFrom=script.js --coverageReporters=text-summary"
+    "coverage:script": "jest --coverage --coverageProvider=v8 --collectCoverageFrom=script.js --coverageReporters=text-summary",
+    "stamp": "node scripts/release.js"
   },
   "keywords": [],
   "author": "",

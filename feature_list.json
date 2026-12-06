@@ -373,5 +373,16 @@
     "priority": 50,
     "depends_on": [],
     "passes": true
+  },
+  {
+    "id": "update-banner",
+    "category": "functional",
+    "description": "A page left open across a release (a countdown left running on a television) shows a quiet “A new version is ready · Reload” banner. Every release changes sw.js (its RELEASE hash of the served files, scripts/release.js, kept current by a test); the page asks the browser to look at sw.js hourly and when looked at again, and shows the banner once a new worker has installed (even while it waits to take over behind the countdown's streaming film and music). A first visit and the opening of a page onto a release it already has show nothing; the banner waits until the page has been open 10 minutes (GitHub Pages' cache time). Reload reloads; ✕ puts it away. Bottom centre on the page, low on the right over a countdown, clear of the clock, words and calendar.",
+    "verification": "npx jest tests/unit/release.test.js tests/unit/update-banner.test.js tests/architecture && npx playwright test tests/e2e/update-banner.spec.js",
+    "priority": 51,
+    "depends_on": [
+      "music-picker"
+    ],
+    "passes": true
   }
 ]
