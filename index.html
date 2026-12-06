@@ -378,6 +378,13 @@
         </div>
     </section>
 
+    <!-- Shown when a new version is published while the page is open (UpdateWatch in script.js) -->
+    <div id="updateBanner" class="update-banner" role="status" hidden>
+        <span class="update-text">A new version is ready</span>
+        <button id="updateReload" class="update-reload" type="button">Reload</button>
+        <button id="updateDismiss" class="update-dismiss" type="button" aria-label="Not now" title="Not now">✕</button>
+    </div>
+
     <script src="script.js"></script>
     <script src="bad-santa.js"></script>
     <script src="countdown.js"></script>

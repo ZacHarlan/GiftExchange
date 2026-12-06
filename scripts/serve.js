@@ -89,4 +89,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { createServer, resolveRequest };
+module.exports = { createServer, resolveRequest, SERVABLE, ASSET };

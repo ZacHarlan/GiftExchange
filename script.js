@@ -1002,6 +1002,101 @@ class MusicMenu {
     }
 }
 
+// --- New version banner ---
+
+// Tells someone with the page open that a new version has been published, and offers to
+// reload. Opening the page always gets the latest version (sw.js is network first), so this is
+// for a page left open across a release, such as a countdown left running on a television.
+//
+// How it knows: every release changes sw.js (its RELEASE line, scripts/release.js). The browser
+// is asked to look at sw.js again now and then (`registration.update()`: the site's own file,
+// nothing sent); when it has changed, a new worker is installed and the page hears it
+// (`updatefound`, then the new worker's state reaching `installed`). That is enough: the new
+// worker may well have to wait before it takes over (it does while the countdown's film or
+// music is still streaming through the old one), but reloading gets the new files regardless.
+// Two new workers are not a new release:
+//  - the first one ever, on a first visit (there was no worker before it);
+//  - the one this page's own registration finds as it opens, for a release the page has just
+//    loaded.
+// GitHub Pages lets a browser reuse a file for 10 minutes, so the banner waits until the page
+// has been open that long: a reload sooner could be handed the old files again.
+class UpdateWatch {
+    static get CHECK_EVERY() { return 60 * 60 * 1000; }   // an hour, while the page stays open
+    static get MIN_GAP() { return 5 * 60 * 1000; }        // no closer together than this
+    static get OPENING() { return 30 * 1000; }            // a new worker this soon is the page's own
+    static get SETTLE() { return 10 * 60 * 1000; }        // GitHub Pages' cache time
+
+    // banner: { root, reload, dismiss } elements; reload(): reloads the page; now(): the time
+    // in ms; doc: the document.
+    constructor({ banner, reload, now, doc } = {}) {
+        this.banner = banner || {};
+        this.reload = typeof reload === 'function' ? reload : () => { };
+        this.now = typeof now === 'function' ? now : () => Date.now();
+        this.doc = doc || (typeof document !== 'undefined' ? document : null);
+        this.openedAt = this.now();
+        this.registration = null;
+        this.own = null;
+        this.lastCheck = this.openedAt;
+        this.showing = null;
+        if (this.banner.reload) this.banner.reload.addEventListener('click', () => this.reload());
+        if (this.banner.dismiss) this.banner.dismiss.addEventListener('click', () => this.hide());
+    }
+
+    // Called with the registration once sw.js is registered.
+    watch(registration) {
+        if (!registration || typeof registration.addEventListener !== 'function' || this.registration) return;
+        this.registration = registration;
+        this.own = registration.installing || registration.waiting || null;   // found as the page opened
+        registration.addEventListener('updatefound', () => this.found(registration.installing, Boolean(registration.active)));
+        setInterval(() => this.check(), UpdateWatch.CHECK_EVERY);
+        if (this.doc) this.doc.addEventListener('visibilitychange', () => { if (!this.doc.hidden) this.check(); });
+    }
+
+    // Asks the browser to look at sw.js again (not more often than MIN_GAP).
+    check() {
+        if (!this.registration || this.now() - this.lastCheck < UpdateWatch.MIN_GAP) return;
+        this.lastCheck = this.now();
+        try {
+            const p = this.registration.update();
+            if (p && typeof p.catch === 'function') p.catch(() => { });
+        } catch (_) { }
+    }
+
+    // A new worker is being installed. `replacing`: there was one before it.
+    found(worker, replacing) {
+        if (!worker || worker === this.own || !replacing) return;
+        if (this.now() - this.openedAt < UpdateWatch.OPENING) return;
+        const settled = () => ['installed', 'activating', 'activated'].includes(worker.state);
+        if (settled()) {
+            this.ready();
+            return;
+        }
+        const onState = () => {
+            if (settled()) {
+                worker.removeEventListener('statechange', onState);
+                this.ready();
+            } else if (worker.state === 'redundant') {
+                worker.removeEventListener('statechange', onState);   // it failed to install: nothing new
+            }
+        };
+        worker.addEventListener('statechange', onState);
+    }
+
+    ready() {
+        clearTimeout(this.showing);
+        const wait = Math.max(0, this.openedAt + UpdateWatch.SETTLE - this.now());
+        this.showing = setTimeout(() => this.show(), wait);
+    }
+
+    show() {
+        if (this.banner.root) this.banner.root.hidden = false;
+    }
+
+    hide() {
+        if (this.banner.root) this.banner.root.hidden = true;
+    }
+}
+
 // --- Snow ---
 
 // Falling snow behind the gift picker, drawn on a canvas: three depths of soft flakes drifting
@@ -2857,7 +2952,15 @@ if (typeof document !== 'undefined') {
         // where a kept copy would hide fresh edits — unless the address asks for it with ?sw=1.
         const local = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
         if ('serviceWorker' in navigator && (!local || /[?&]sw=1\b/.test(window.location.search))) {
-            navigator.serviceWorker.register('sw.js').catch(() => { });
+            const updates = new UpdateWatch({
+                banner: {
+                    root: document.getElementById('updateBanner'),
+                    reload: document.getElementById('updateReload'),
+                    dismiss: document.getElementById('updateDismiss'),
+                },
+                reload: () => window.location.reload(),
+            });
+            navigator.serviceWorker.register('sw.js').then(registration => updates.watch(registration)).catch(() => { });
         }
     });
 }
@@ -2870,6 +2973,7 @@ if (typeof module !== 'undefined' && module.exports) {
         PartyReveal,
         MusicService,
         MusicMenu,
+        UpdateWatch,
         AnalyticsService,
         SnowField,
         GuidedTour,

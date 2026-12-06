@@ -656,3 +656,17 @@ from the piece playing). MusicMenu: the list, opened by #musicPick beside the mu
 #countdownMusicPick / #hanukkahMusicPick on the countdowns; Escape shuts it, not the screen. UIManager.pickMusic
 remembers it in giftExchange.musicTrack and turns music on. Checked in a browser: all seven pieces play one
 after another and round again; menus on page, both countdowns, desktop and phone.
+
+=== 2026-12-05 (night) — New version banner ===
+PR #53 merged and live (music picker). Owner asked whether installed copies update on a deploy (yes: sw.js is
+network first; caveats: GitHub Pages' 10-minute cache, an app left open, offline, icons/names), then asked for an
+update banner. DONE on feat/update-banner: sw.js carries RELEASE, a hash of every other served file
+(scripts/release.js, npm run stamp; tests/unit/release.test.js fails while stale, so CI blocks an unstamped
+release; docs/notes are not served and do not count). UpdateWatch (script.js) calls registration.update() hourly
+and on visibilitychange (min 5 min apart) and shows #updateBanner when a new worker reaches `installed`.
+Found while testing: with the countdown open its film/music stream through the old worker, so the new one stays
+waiting and controllerchange never comes; hence `installed`, not the takeover. Ignored: a first visit's worker
+(no active worker before), the worker found as the page opens (registration.installing at register, or within 30
+s). Waits until the page has been open 10 min (Pages' max-age=600) so a reload cannot get cached old files.
+e2e (tests/e2e/update-banner.spec.js) serves a copy of the site per test worker, changes its sw.js, and watches
+a real service worker, including over the countdown.
