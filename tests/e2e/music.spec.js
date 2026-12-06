@@ -32,4 +32,77 @@ test.describe('Background music', () => {
         await page.click('#countdownClose');
         await expect.poll(() => page.evaluate(() => window.madeAudio.at(-1))).toBe('assets/music-christmas.mp3');
     });
+
+    // Notes every player the page makes, and keeps it, to see what is playing.
+    const notePlayers = page => page.addInitScript(() => {
+        const Real = window.Audio;
+        window.madeAudio = [];
+        window.players = [];
+        window.Audio = function (src) { window.madeAudio.push(src); const a = new Real(src); window.players.push(a); return a; };
+    });
+
+    test('every piece to pick from is served as music', async ({ request }) => {
+        for (const name of ['christmas', 'silent-night', 'silent-night-2', 'o-holy-night', 'o-holy-night-violin', 'god-rest-ye', 'en-attendant-noel']) {
+            const reply = await request.get(`/assets/music-${name}.mp3`);
+            expect(reply.status(), name).toBe(200);
+            expect(reply.headers()['content-type'], name).toBe('audio/mpeg');
+        }
+    });
+
+    test('a piece picked from the menu plays, and is remembered', async ({ page }) => {
+        await notePlayers(page);
+        await page.goto('/');
+        await page.click('#musicPick');
+        const menu = page.locator('#musicMenu');
+        await expect(menu).toBeVisible();
+        await expect(menu.locator('[role="menuitemradio"]')).toHaveCount(9);
+        await expect(menu.locator('[aria-checked="true"]')).toContainText('Our pick for each screen');
+        await menu.getByText('God Rest Ye Merry Gentlemen').click();
+        await expect(menu).toBeHidden();
+        await expect.poll(() => page.evaluate(() => window.madeAudio.at(-1))).toBe('assets/music-god-rest-ye.mp3');
+        // It really plays: the time moves on.
+        await expect.poll(() => page.evaluate(() => window.players.at(-1).currentTime), { timeout: 10000 }).toBeGreaterThan(0.5);
+        expect(await page.evaluate(() => window.players.at(-1).paused)).toBe(false);
+
+        await page.reload();
+        await page.click('#musicPick');
+        await expect(page.locator('#musicMenu [aria-checked="true"]')).toContainText('God Rest Ye Merry Gentlemen');
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#musicMenu')).toBeHidden();
+    });
+
+    test('on the countdown a picked piece plays instead of Silent Night, and its own menu changes it', async ({ page }) => {
+        await notePlayers(page);
+        await page.addInitScript(() => localStorage.setItem('giftExchange.musicTrack', 'o-holy-night-violin'));
+        await page.goto('/');
+        await page.click('#countdownBtn');
+        await expect.poll(() => page.evaluate(() => window.madeAudio.at(-1))).toBe('assets/music-o-holy-night-violin.mp3');
+        expect(await page.evaluate(() => window.madeAudio)).not.toContain('assets/music-silent-night.mp3');
+
+        await page.click('#countdownMusicPick');
+        const menu = page.locator('#countdownMusicMenu');
+        await expect(menu).toBeVisible();
+        await page.keyboard.press('Escape');                 // shuts the menu, not the countdown
+        await expect(menu).toBeHidden();
+        await expect(page.locator('#countdownScreen')).toBeVisible();
+
+        await page.click('#countdownMusicPick');
+        await menu.getByText('Our pick for each screen').click();
+        await expect.poll(() => page.evaluate(() => window.madeAudio.at(-1))).toBe('assets/music-silent-night.mp3');
+        await page.click('#countdownClose');
+        await expect.poll(() => page.evaluate(() => window.madeAudio.at(-1))).toBe('assets/music-christmas.mp3');
+    });
+
+    test('the Hanukkah countdown has the menu too, and picking there turns the music back on', async ({ page }) => {
+        await notePlayers(page);
+        await page.addInitScript(() => localStorage.setItem('giftExchange.music', 'off'));
+        await page.goto('/#hanukkah=night3');
+        await expect(page.locator('#hanukkahScreen')).toBeVisible();
+        await expect(page.locator('#hanukkahMusic')).toHaveAttribute('aria-pressed', 'false');
+        await page.click('#hanukkahMusicPick');
+        await page.locator('#hanukkahMusicMenu').getByText('All of them, one after another').click();
+        await expect(page.locator('#hanukkahMusic')).toHaveAttribute('aria-pressed', 'true');
+        await expect.poll(() => page.evaluate(() => window.madeAudio.at(-1))).toBe('assets/music-christmas.mp3');
+        expect(await page.evaluate(() => window.players.at(-1).loop)).toBe(false);   // moves on when it ends
+    });
 });

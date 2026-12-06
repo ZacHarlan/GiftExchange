@@ -364,5 +364,14 @@
       "advent-doors"
     ],
     "passes": true
+  },
+  {
+    "id": "music-picker",
+    "category": "functional",
+    "description": "People can pick the music: a list button beside the music switch, on the page and on each countdown, opens a menu of our pick for each screen (the theme's music, Silent Night on the Christmas countdown), seven pieces (the owner's Pixabay downloads, evened out in loudness) or all of them in turn. A piece picked plays everywhere, the countdowns included; the pick is remembered (giftExchange.musicTrack) and picking turns the music on. Escape shuts the menu, not the screen behind it.",
+    "verification": "npx jest tests/unit/music.test.js && npx playwright test tests/e2e/music.spec.js",
+    "priority": 50,
+    "depends_on": [],
+    "passes": true
   }
 ]
