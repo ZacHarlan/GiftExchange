@@ -2132,7 +2132,7 @@ class CountdownUI {
 
         if (this.eyebrow) this.eyebrow.textContent = after ? 'The twelve days of Christmas' : 'Counting down to Christmas';
         if (this.title) {
-            this.title.textContent = state.christmas ? 'Merry Christmas!' : after ? 'Merry Christmas' : 'Christmas is coming';
+            this.title.textContent = state.christmas ? 'Merry Christmas!' : after ? 'Merry Christmas' : 'Let’s celebrate Jesus’s birthday';
         }
         if (this.sleeps) {
             this.sleeps.textContent = state.christmas ? 'Joy to the world, the Lord is come'
