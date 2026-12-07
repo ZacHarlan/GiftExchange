@@ -130,6 +130,27 @@ test.describe('Background music', () => {
         expect(near(notes, 783.99)).toBe(true);
     });
 
+    test('a sheep’s door plays the recording of a real sheep, after the creak', async ({ page }) => {
+        await notePlayers(page);
+        await page.clock.install({ time: new Date(2026, 11, 7, 20, 0, 0) });
+        await page.goto('/');
+        await page.click('#countdownBtn');
+        const asked = page.waitForResponse(r => /assets\/sound-sheep\.mp3/.test(r.url()));
+        await page.locator('#countdownCalendar .cd-door').nth(6).click();      // 7 December
+        const reply = await asked;                                             // fetched while the door creaks
+        expect(reply.status()).toBeLessThan(400);
+        expect(reply.headers()['content-type']).toBe('audio/mpeg');
+        const sheep = () => page.evaluate(() => {
+            const p = window.players.find(a => /sound-sheep\.mp3$/.test(a.src));
+            return p ? { time: p.currentTime, paused: p.paused, length: p.duration } : null;
+        });
+        expect((await sheep()).time).toBe(0);                                  // not before the creak is done
+        await expect.poll(async () => (await sheep()).time, { timeout: 10000 }).toBeGreaterThan(0.5);
+        const heard = await sheep();
+        expect(heard.length).toBeGreaterThan(3);
+        expect(heard.length).toBeLessThan(4);
+    });
+
     test('the Hanukkah countdown has the menu too, and picking there turns the music back on', async ({ page }) => {
         await notePlayers(page);
         await page.addInitScript(() => localStorage.setItem('giftExchange.music', 'off'));

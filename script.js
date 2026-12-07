@@ -392,8 +392,10 @@ function parseMatchLines(text) {
 // Festive sound effects synthesised with Web Audio (no audio files to download).
 // The AudioContext factory is injected so tests can use a fake; without Web Audio it's silent.
 class SoundService {
-    constructor(createContext) {
+    constructor(createContext, createAudio) {
         this.createContext = createContext || SoundService.browserContext;
+        this.createAudio = createAudio || SoundService.browserAudio;
+        this.samples = {};
         this.enabled = true;
         this.ctx = undefined;
         this.master = null;
@@ -404,6 +406,22 @@ class SoundService {
     static browserContext() {
         const Ctor = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
         return Ctor ? new Ctor() : null;
+    }
+
+    static browserAudio(src) {
+        return typeof Audio === 'function' ? new Audio(src) : null;
+    }
+
+    // Effects that are recordings rather than made here: a real animal sounds like one.
+    // `gain` sets it beside the made effects. Where a recording cannot play (no <audio>, no
+    // Web Audio) the made effect of the same name is heard instead.
+    static get SAMPLES() {
+        return {
+            // A ewe calling, and another answering further off: "Corner of a sheep field in
+            // summer" by earthcalling (public domain, Wikimedia Commons), cut and cleaned by
+            // art/sound_sheep.py.
+            sheep: { src: 'assets/sound-sheep.mp3', gain: 0.16 },
+        };
     }
 
     setEnabled(on) {
@@ -494,8 +512,47 @@ class SoundService {
         return buffer;
     }
 
+    // Gets a recording ready before it is wanted (the Advent door does, while it creaks).
+    prepare(name) {
+        if (this.enabled && SoundService.SAMPLES[name]) this.sample(name);
+    }
+
+    // The player for a recording, made once and sent through the shared bus (so it has the
+    // same room and limiter as everything else); null where that cannot be done.
+    sample(name) {
+        if (name in this.samples) return this.samples[name];
+        const spec = SoundService.SAMPLES[name];
+        let player = null;
+        try {
+            const ctx = this.context();
+            const audio = ctx && ctx.createMediaElementSource ? this.createAudio(spec.src) : null;
+            if (audio) {
+                audio.preload = 'auto';
+                // Not to be had (offline before it was ever kept): the made effect, from then on.
+                if (typeof audio.addEventListener === 'function') audio.addEventListener('error', () => { this.samples[name] = null; });
+                const level = ctx.createGain();
+                level.gain.value = spec.gain;
+                ctx.createMediaElementSource(audio).connect(level).connect(this.bus());
+                player = audio;
+            }
+        } catch (_) {
+            player = null;
+        }
+        this.samples[name] = player;
+        return player;
+    }
+
     play(name) {
         if (!this.enabled) return;
+        const recording = SoundService.SAMPLES[name] ? this.sample(name) : null;
+        if (recording) {
+            try {
+                recording.currentTime = 0;
+                const playing = recording.play();
+                if (playing && typeof playing.catch === 'function') playing.catch(() => { });
+            } catch (_) { }
+            return;
+        }
         const effect = SoundService.EFFECTS[name];
         if (!effect) return;
         const ctx = this.context();
@@ -640,7 +697,8 @@ class SoundService {
                 s.noise(t, { dur: 4.2, gain: 0.035, freq: 360, endFreq: 820, q: 1.3, attack: 1.8 });
                 s.noise(t + 1.6, { dur: 3.4, gain: 0.02, freq: 900, endFreq: 500, q: 2, attack: 1.4 });
             },
-            // A ewe calling, and a lamb answering further off.
+            // A ewe calling, and a lamb answering further off. (Made here only where the
+            // recording in SAMPLES cannot play.)
             sheep: (s, t) => {
                 const bleat = (at, freq, gain) => {
                     for (let i = 0; i < 9; i++) {

@@ -1850,6 +1850,7 @@ class CountdownUI {
         this.door.show(day, ChristmasCountdown.story(date).verse);
         if (!this.sound || !view) return;
         this.sound.play('door');
+        if (this.sound.prepare) this.sound.prepare(info.sound);   // a recording loads while the door creaks
         this.doorTimers.push(view.setTimeout(() => this.sound.play(info.sound), 3000));
         if (info.carol && this.music && this.music.isOn()) {
             this.doorTimers.push(view.setTimeout(() => {
