@@ -697,3 +697,11 @@ byte) -> assets/sound-sheep.mp3 (3.3 s, 96 kbps mono, 40 KB). SoundService.SAMPL
 sample() makes one <audio> and routes it createMediaElementSource -> gain -> bus; prepare() (the Advent door calls
 it while it creaks); falls back to the made effect when Web Audio or the file is unavailable. Measured at the bus
 output in Chromium: door bell peak ~-31 dB RMS, ewe ~-27, answer ~-36 (0.25 was 7 dB over the bell; lowered).
+
+=== 2026-12-07 — Countdown title celebrates Jesus's birthday ===
+PR #56 merged and live (real sheep). Owner: instead of "Christmas is coming" say something about celebrating
+Jesus's birthday. The countdown's title (index.html #countdownTitle, CountdownUI.render) is now "Let’s celebrate
+Jesus’s birthday" (the eyebrow above it already says "Counting down to Christmas", so not "Counting down to…").
+"Merry Christmas!" on the day and in the twelve days is unchanged. .countdown-title gets text-wrap: balance so the
+longer line breaks "Let’s celebrate / Jesus’s birthday" instead of leaving "birthday" alone. Checked at 1920x1080,
+1280x720, 390x844 (two even lines) and 844x390 (one line); clear of the clock at every size.

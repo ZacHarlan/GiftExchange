@@ -14,7 +14,7 @@ test.describe('Countdown to Christmas', () => {
         await page.click('#countdownBtn');
         const screen = page.locator('#countdownScreen');
         await expect(screen).toBeVisible();
-        await expect(page.locator('#countdownTitle')).toHaveText('Christmas is coming');
+        await expect(page.locator('#countdownTitle')).toHaveText('Let’s celebrate Jesus’s birthday');
         await expect(page.locator('#countdownScreen [data-unit="days"] .cd-digits')).toHaveAttribute('data-value', '26');
         await expect(page.locator('#countdownScreen [data-unit="hours"] .cd-digits')).toHaveAttribute('data-value', '15');
         await expect(page.locator('#countdownSleeps')).toHaveText('27 sleeps to go');

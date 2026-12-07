@@ -531,7 +531,7 @@ describe('CountdownUI', () => {
         expect(document.body.classList.contains('countdown-open')).toBe(true);
         expect([shown('days'), shown('hours'), shown('minutes'), shown('seconds')]).toEqual(['26', '15', '42', '30']);
         expect(cardText('days')).toBe('26');
-        expect(document.getElementById('countdownTitle').textContent).toBe('Christmas is coming');
+        expect(document.getElementById('countdownTitle').textContent).toBe('Let’s celebrate Jesus’s birthday');
         expect(document.getElementById('countdownSleeps').textContent).toBe('27 sleeps to go');
         expect(document.getElementById('countdownDate').textContent).toMatch(/2026/);
         expect(document.getElementById('countdownClock').getAttribute('aria-label')).toBe('26 days, 15 hours and 42 minutes until Christmas');
@@ -1043,7 +1043,7 @@ describe('CountdownUI', () => {
             ui.tick(false);
             expect(root.classList.contains('is-after')).toBe(false);
             expect(document.getElementById('countdownEyebrow').textContent).toBe('Counting down to Christmas');
-            expect(document.getElementById('countdownTitle').textContent).toBe('Christmas is coming');
+            expect(document.getElementById('countdownTitle').textContent).toBe('Let’s celebrate Jesus’s birthday');
             expect(document.getElementById('countdownSleeps').textContent).toBe('352 sleeps to go');
             expect(shown('days')).toBe('351');
         });
