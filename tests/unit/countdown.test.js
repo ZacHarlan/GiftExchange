@@ -698,6 +698,22 @@ describe('CountdownUI', () => {
             expect(ui.viewDay).toBeNull();
         });
 
+        test('opening a door gets its day’s recording ready while the door creaks, then plays it', () => {
+            jest.useFakeTimers();
+            try {
+                const sound = { play: jest.fn(), prepare: jest.fn() };
+                const { btn } = make([2026, 11, 7, 20, 0, 0], { sound });
+                btn.click();
+                doors()[1].click();                                        // 2 December: the sheep
+                expect(sound.play).toHaveBeenLastCalledWith('door');
+                expect(sound.prepare).toHaveBeenCalledWith('sheep');
+                jest.advanceTimersByTime(3000);
+                expect(sound.play).toHaveBeenLastCalledWith('sheep');
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
         test('a door opens on its own picture, name and verse, read a phrase at a time', () => {
             const { btn } = make([2026, 11, 22, 20, 0, 0]);
             btn.click();

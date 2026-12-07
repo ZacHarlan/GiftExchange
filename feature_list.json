@@ -395,5 +395,16 @@
       "music-picker"
     ],
     "passes": true
+  },
+  {
+    "id": "real-sheep-sound",
+    "category": "functional",
+    "description": "The Advent doors' sheep (2 and 7 December) is a recording of a real ewe calling and another answering further off (assets/sound-sheep.mp3, cut from earthcalling's public-domain \"Corner of a sheep field in summer\" by art/sound_sheep.py), not sawtooth buzzes. It is fetched while the door creaks and played through the same mix as the other effects, a little above the door's bell; where it cannot play (no Web Audio, file unavailable offline) the made bleat is heard.",
+    "verification": "npx jest tests/unit/sound.test.js tests/unit/countdown.test.js && npx playwright test tests/e2e/music.spec.js -g \"real sheep\"",
+    "priority": 53,
+    "depends_on": [
+      "sounds-in-key"
+    ],
+    "passes": true
   }
 ]

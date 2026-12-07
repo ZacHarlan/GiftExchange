@@ -685,3 +685,15 @@ oscillator's frequency in tone(). Noise is untouched. Wired once in DOMContentLo
 play as written. e2e listens to every oscillator the page starts: over Silent Night the door's bell is F (not G)
 and the harp's E is D; with the music off the lullaby is as written. Not judged by ear: if something else about the
 door sounds is still off (e.g. the synthesized sheep), that is a separate change.
+
+=== 2026-12-07 — A real sheep behind the Advent doors ===
+PR #55 merged and live (effects follow the music's key). Owner: "make the sheep sound more real". The made
+bleat was nine sawtooth buzzes. Searched Wikimedia Commons: best was earthcalling's public-domain "Corner of a
+sheep field in summer" (one ewe, ~220 Hz, five calls over low rumble; one faint high event at 15 s, away from the
+calls used). A CC BY-SA lamb-and-mother recording was passed over to avoid a credit line on the screen.
+DONE on feat/real-sheep-sound: art/sound_sheep.py (source, rebuild steps; 140 Hz 4th-order high-pass, fades, the
+10.05 s call as the ewe and the 4.98 s call duller and 1.75 s later as the answer; reproduces the clip byte for
+byte) -> assets/sound-sheep.mp3 (3.3 s, 96 kbps mono, 40 KB). SoundService.SAMPLES { sheep: gain 0.16 },
+sample() makes one <audio> and routes it createMediaElementSource -> gain -> bus; prepare() (the Advent door calls
+it while it creaks); falls back to the made effect when Web Audio or the file is unavailable. Measured at the bus
+output in Chromium: door bell peak ~-31 dB RMS, ewe ~-27, answer ~-36 (0.25 was 7 dB over the bell; lowered).

@@ -117,6 +117,82 @@ describe('SoundService', () => {
         expect(heard.some(f => Math.abs(f - 783.99) < 0.1)).toBe(true);
     });
 
+    // The made sheep (sawtooth buzzes) sounded electronic; a recording of a real one is played.
+    describe('recordings', () => {
+        const withMedia = () => {
+            const kit = fakeAudio();
+            const routed = [];
+            kit.ctx.createMediaElementSource = el => ({ connect(dest) { routed.push({ el, dest }); return dest; } });
+            const gains = [];
+            const makeGain = kit.ctx.createGain;
+            kit.ctx.createGain = () => { const g = makeGain(); gains.push(g); return g; };
+            const made = [];
+            const createAudio = jest.fn(src => {
+                const listeners = {};
+                const el = {
+                    src, preload: '', currentTime: 9,
+                    play: jest.fn(() => Promise.resolve()),
+                    addEventListener: (type, fn) => { listeners[type] = fn; },
+                    fail: () => listeners.error(),
+                };
+                made.push(el);
+                return el;
+            });
+            return { ...kit, routed, gains, made, createAudio };
+        };
+
+        test('the sheep is a recording, served from assets, played from the start through the shared bus', () => {
+            const { factory, log, routed, gains, made, createAudio } = withMedia();
+            const sound = new SoundService(factory, createAudio);
+            sound.play('sheep');
+            expect(createAudio).toHaveBeenCalledWith('assets/sound-sheep.mp3');
+            expect(made[0].play).toHaveBeenCalledTimes(1);
+            expect(made[0].currentTime).toBe(0);
+            expect(routed).toHaveLength(1);
+            expect(gains.some(g => g.gain.value === SoundService.SAMPLES.sheep.gain)).toBe(true);
+            expect(log.oscillators).toBe(0);                     // nothing made up
+            sound.play('sheep');
+            expect(createAudio).toHaveBeenCalledTimes(1);        // one player, reused
+            expect(made[0].play).toHaveBeenCalledTimes(2);
+        });
+
+        test('prepare() loads it ahead without playing it; only recordings are prepared', () => {
+            const { factory, made, createAudio } = withMedia();
+            const sound = new SoundService(factory, createAudio);
+            sound.prepare('chime');
+            expect(createAudio).not.toHaveBeenCalled();
+            sound.prepare('sheep');
+            expect(made).toHaveLength(1);
+            expect(made[0].preload).toBe('auto');
+            expect(made[0].play).not.toHaveBeenCalled();
+        });
+
+        test('where a recording cannot play, the made sheep is heard instead', () => {
+            const { factory, log } = fakeAudio();                // no createMediaElementSource
+            const createAudio = jest.fn();
+            new SoundService(factory, createAudio).play('sheep');
+            expect(createAudio).not.toHaveBeenCalled();
+            expect(log.oscillators).toBeGreaterThan(0);
+
+            const kit = withMedia();                              // the file cannot be had
+            const sound = new SoundService(kit.factory, kit.createAudio);
+            sound.prepare('sheep');
+            kit.made[0].fail();
+            sound.play('sheep');
+            expect(kit.made[0].play).not.toHaveBeenCalled();
+            expect(kit.log.oscillators).toBeGreaterThan(0);
+        });
+
+        test('with sounds off, no recording is loaded or played', () => {
+            const { factory, createAudio } = withMedia();
+            const sound = new SoundService(factory, createAudio);
+            sound.setEnabled(false);
+            sound.prepare('sheep');
+            sound.play('sheep');
+            expect(createAudio).not.toHaveBeenCalled();
+        });
+    });
+
     test('when disabled it does nothing (and never creates an AudioContext)', () => {
         const { factory } = fakeAudio();
         const sound = new SoundService(factory);

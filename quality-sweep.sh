@@ -105,7 +105,8 @@ DEAD_ALLOW=()
 dead=""
 for m in $(grep -oE '^    (async )?_?[a-zA-Z]+\(' script.js | sed -E 's/^ +(async )?//; s/\($//' | sort -u \
            | grep -vE '^(constructor|if|for|while|switch|catch)$'); do
-  n=$(cat script.js index.html | grep -ow "$m" | wc -l | tr -d ' ')
+  # Counted across every page script: the countdowns and Bad Santa call into script.js too.
+  n=$(cat script.js index.html countdown.js hanukkah.js bad-santa.js | grep -ow "$m" | wc -l | tr -d ' ')
   if (( n <= 1 )) && [[ ! " ${DEAD_ALLOW[*]-} " =~ " $m " ]]; then dead+=" $m"; fi
 done
 [[ -n "$dead" ]] && fail "Unreferenced methods in script.js:$dead  → delete them (and their tests)" || ok "No unreferenced methods"
