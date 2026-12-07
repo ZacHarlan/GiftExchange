@@ -384,5 +384,16 @@
       "music-picker"
     ],
     "passes": true
+  },
+  {
+    "id": "sounds-in-key",
+    "category": "functional",
+    "description": "The sound effects (the Advent doors' bells, harp, lullaby and carols, and the page's own) play in the key of the music playing. They are written in C major and used to sound sour over the countdown's Silent Night (B flat) and the calm track (G). Each piece in MusicService.CHOICES says its key, measured from the recording; with the music off they play as written.",
+    "verification": "npx jest tests/unit/sound.test.js tests/unit/music.test.js && npx playwright test tests/e2e/music.spec.js -g \"Advent door\"",
+    "priority": 52,
+    "depends_on": [
+      "music-picker"
+    ],
+    "passes": true
   }
 ]

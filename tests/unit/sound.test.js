@@ -76,6 +76,47 @@ describe('SoundService', () => {
         expect(seen.filter(dest => dest === out)).toHaveLength(4);   // without `out`: the shared bus
     });
 
+    // The effects are written in C major. Over music in another key (the countdown's Silent
+    // Night is in B flat) their bells sounded sour, so they move into the key of the music.
+    test('shift() is the nearest move from C to a key, in semitones; no key means no move', () => {
+        expect(SoundService.shift('C')).toBe(0);
+        expect(SoundService.shift('Bb')).toBe(-2);
+        expect(SoundService.shift('A#')).toBe(-2);
+        expect(SoundService.shift('D')).toBe(2);
+        expect(SoundService.shift('F')).toBe(5);
+        expect(SoundService.shift('G')).toBe(-5);
+        expect(SoundService.shift('F#')).toBe(-6);
+        expect(SoundService.shift(null)).toBe(0);
+        expect(SoundService.shift('H')).toBe(0);
+    });
+
+    test('effects are played in the key of the music that is playing, and in C without music', () => {
+        const { factory, ctx } = fakeAudio();
+        const heard = [];
+        const real = ctx.createOscillator;
+        ctx.createOscillator = () => {
+            const osc = real();
+            osc.frequency = { ...osc.frequency, setValueAtTime(v) { heard.push(v); } };
+            return osc;
+        };
+        let key = 'Bb';
+        const sound = new SoundService(factory);
+        sound.follow(() => key);
+        sound.play('door');                        // its bell is a G
+        expect(heard.some(f => Math.abs(f - 698.46) < 0.1)).toBe(true);     // F, a tone lower
+        expect(heard.some(f => Math.abs(f - 783.99) < 0.1)).toBe(false);
+
+        heard.length = 0;
+        key = null;                                // the music is off
+        sound.play('door');
+        expect(heard.some(f => Math.abs(f - 783.99) < 0.1)).toBe(true);
+
+        heard.length = 0;
+        sound.follow(() => { throw new Error('no music'); });
+        sound.play('door');
+        expect(heard.some(f => Math.abs(f - 783.99) < 0.1)).toBe(true);
+    });
+
     test('when disabled it does nothing (and never creates an AudioContext)', () => {
         const { factory } = fakeAudio();
         const sound = new SoundService(factory);

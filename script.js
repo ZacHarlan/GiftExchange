@@ -397,6 +397,8 @@ class SoundService {
         this.enabled = true;
         this.ctx = undefined;
         this.master = null;
+        this.keyOf = null;
+        this.ratio = 1;
     }
 
     static browserContext() {
@@ -410,6 +412,21 @@ class SoundService {
 
     isEnabled() {
         return this.enabled;
+    }
+
+    // The effects are written in C major. `keyOf()` names the key of the music playing (a
+    // note such as 'Bb', or null when none is), and each effect is moved into it, so its bells
+    // never sound sour over the music.
+    follow(keyOf) {
+        this.keyOf = typeof keyOf === 'function' ? keyOf : null;
+    }
+
+    // The nearest move from C to a key, in semitones (-6 to +5); 0 for no key or an unknown one.
+    static shift(key) {
+        const m = /^([A-G])([#b]?)$/.exec(key || '');
+        if (!m) return 0;
+        const n = ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
+        return n >= 6 ? n - 12 : n;
     }
 
     context() {
@@ -483,6 +500,9 @@ class SoundService {
         if (!effect) return;
         const ctx = this.context();
         if (!ctx) return;
+        let key = null;
+        try { key = this.keyOf ? this.keyOf() : null; } catch (_) { }
+        this.ratio = Math.pow(2, SoundService.shift(key) / 12);
         try {
             this.bus();
             effect(this, ctx.currentTime);
@@ -496,8 +516,8 @@ class SoundService {
         const osc = ctx.createOscillator();
         const amp = ctx.createGain();
         osc.type = type;
-        osc.frequency.setValueAtTime(freq, t);
-        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+        osc.frequency.setValueAtTime(freq * this.ratio, t);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq * this.ratio, t + dur);
         amp.gain.setValueAtTime(0.0001, t);
         amp.gain.linearRampToValueAtTime(gain, t + attack);
         amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -565,7 +585,8 @@ class SoundService {
     }
 
     static get EFFECTS() {
-        // Notes (Hz) from C major, so every effect sits nicely over the background music.
+        // Notes (Hz) from C major. SoundService moves them into the key of the music playing
+        // (follow, MusicService.key), so every effect sits nicely over it.
         const C5 = 523.25, E5 = 659.25, G5 = 783.99, C6 = 1046.5, D6 = 1174.66, E6 = 1318.51, G6 = 1567.98, C7 = 2093;
         return {
             // Sleigh bells: a light shimmer under a rising glockenspiel arpeggio.
@@ -715,16 +736,18 @@ class MusicService {
 
     // The music people can pick from (UIManager remembers the pick). `gain` evens out how loud
     // the recordings are: each was measured (average level, second by second) and brought
-    // to that of the calm track, so changing the music never jumps in volume.
+    // to that of the calm track, so changing the music never jumps in volume. `key` is the major
+    // key the sound effects play in over it (SoundService.follow), measured from the recording
+    // (its notes, and the chord it ends on): God Rest Ye is in D minor, and F major has its notes.
     static get CHOICES() {
         return [
-            { id: 'calm', title: 'Calm Christmas music', note: 'Guitar, piano and bells', src: 'assets/music-christmas.mp3', gain: 1 },
-            { id: 'silent-night', title: 'Silent Night', note: 'MarloweMusic', src: 'assets/music-silent-night.mp3', gain: 0.91 },
-            { id: 'silent-night-2', title: 'Silent Night', note: 'MatthewMikeMusic', src: 'assets/music-silent-night-2.mp3', gain: 1.3 },
-            { id: 'o-holy-night', title: 'O Holy Night', note: 'Music for Videos', src: 'assets/music-o-holy-night.mp3', gain: 0.67 },
-            { id: 'o-holy-night-violin', title: 'O Holy Night', note: 'Violin and piano · Art Roseman', src: 'assets/music-o-holy-night-violin.mp3', gain: 1.15 },
-            { id: 'god-rest-ye', title: 'God Rest Ye Merry Gentlemen', note: 'MatthewMikeMusic', src: 'assets/music-god-rest-ye.mp3', gain: 1.1 },
-            { id: 'en-attendant-noel', title: 'En attendant Noël', note: 'Jean-Paul V', src: 'assets/music-en-attendant-noel.mp3', gain: 1.1 },
+            { id: 'calm', title: 'Calm Christmas music', note: 'Guitar, piano and bells', src: 'assets/music-christmas.mp3', gain: 1, key: 'G' },
+            { id: 'silent-night', title: 'Silent Night', note: 'MarloweMusic', src: 'assets/music-silent-night.mp3', gain: 0.91, key: 'Bb' },
+            { id: 'silent-night-2', title: 'Silent Night', note: 'MatthewMikeMusic', src: 'assets/music-silent-night-2.mp3', gain: 1.3, key: 'C' },
+            { id: 'o-holy-night', title: 'O Holy Night', note: 'Music for Videos', src: 'assets/music-o-holy-night.mp3', gain: 0.67, key: 'C' },
+            { id: 'o-holy-night-violin', title: 'O Holy Night', note: 'Violin and piano · Art Roseman', src: 'assets/music-o-holy-night-violin.mp3', gain: 1.15, key: 'C' },
+            { id: 'god-rest-ye', title: 'God Rest Ye Merry Gentlemen', note: 'MatthewMikeMusic', src: 'assets/music-god-rest-ye.mp3', gain: 1.1, key: 'F' },
+            { id: 'en-attendant-noel', title: 'En attendant Noël', note: 'Jean-Paul V', src: 'assets/music-en-attendant-noel.mp3', gain: 1.1, key: 'D' },
         ];
     }
 
@@ -805,6 +828,13 @@ class MusicService {
         const picked = this.list.find(c => c.id === this.choice);
         if (picked) return picked.src;
         return (this.place && this.tracks[this.place]) || this.tracks[this.theme];
+    }
+
+    // The key of the music playing now (CHOICES' key), or null when none is.
+    key() {
+        if (!this.enabled || !this.audio) return null;
+        const known = this.list.find(c => c.src === this.src);
+        return (known && known.key) || null;
     }
 
     // How loud this track plays (see CHOICES' gain).
@@ -2895,8 +2925,10 @@ if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', () => {
         const exchangeService = new GiftExchangeService();
         const sound = new SoundService();
+        const music = new MusicService();
+        sound.follow(() => music.key());          // the effects play in the music's key
         const animationService = new AnimationService(sound);
-        const ui = new UIManager(exchangeService, animationService, undefined, undefined, sound, undefined, undefined, new MusicService(), new AnalyticsService());
+        const ui = new UIManager(exchangeService, animationService, undefined, undefined, sound, undefined, undefined, music, new AnalyticsService());
 
         // Snow falls behind this page (not on the Christmas countdown, which shows Bethlehem).
         const pageSnow = new SnowField(document.getElementById('snowCanvas'));

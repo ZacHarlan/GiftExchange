@@ -670,3 +670,18 @@ waiting and controllerchange never comes; hence `installed`, not the takeover. I
 s). Waits until the page has been open 10 min (Pages' max-age=600) so a reload cannot get cached old files.
 e2e (tests/e2e/update-banner.spec.js) serves a copy of the site per test worker, changes its sw.js, and watches
 a real service worker, including over the countdown.
+
+=== 2026-12-07 — Advent door sounds in the music's key ===
+PR #54 merged and live (update banner). Old merged branches cleaned up (local, the three worktrees, and on GitHub
+by the owner). Owner: "the audio is weird when i open the advent doors". Cause: SoundService's effects are all
+written in C major, but the countdown's Silent Night (MarloweMusic) is in B flat, so the harp run (4 Dec), the
+lullaby (5 Dec), the sheep and the carols sounded sour against it; the calm track is in G (its notes are G major's,
+no C sharp) and clashed too. Keys measured from the recordings (pitch-class energy, bass, and the final chord, with
+Blender's Python + numpy since system Python has no numpy): calm G, silent-night Bb, silent-night-2 C, both O Holy
+Nights C, god-rest-ye D minor (ends on A major; effects in F, its notes), en-attendant-noel D.
+DONE on fix/sounds-in-key: MusicService.CHOICES carry `key`; MusicService.key() is the key of what is playing
+(null when off); SoundService.follow(keyOf) and SoundService.shift(key) (nearest move from C, -6..+5) scale every
+oscillator's frequency in tone(). Noise is untouched. Wired once in DOMContentLoaded. With music off the effects
+play as written. e2e listens to every oscillator the page starts: over Silent Night the door's bell is F (not G)
+and the harp's E is D; with the music off the lullaby is as written. Not judged by ear: if something else about the
+door sounds is still off (e.g. the synthesized sheep), that is a separate change.
