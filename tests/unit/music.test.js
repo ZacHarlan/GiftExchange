@@ -238,6 +238,29 @@ describe('MusicService: picking the music', () => {
         made[1].end();
         expect(factory).toHaveBeenCalledTimes(2);
     });
+
+    // The sound effects follow the music's key (SoundService.follow), so each piece says its own.
+    test('every piece says its key, as measured from the recording', () => {
+        const keys = Object.fromEntries(MusicService.CHOICES.map(c => [c.id, c.key]));
+        expect(keys).toEqual({
+            calm: 'G', 'silent-night': 'Bb', 'silent-night-2': 'C', 'o-holy-night': 'C',
+            'o-holy-night-violin': 'C', 'god-rest-ye': 'F', 'en-attendant-noel': 'D',
+        });
+    });
+
+    test('key() is the key of the music playing now, and null when there is none', () => {
+        const { factory } = fakeAudio();
+        const music = new MusicService(factory);
+        expect(music.key()).toBeNull();                      // not started yet
+        music.start();
+        expect(music.key()).toBe('G');                       // the calm track
+        music.setPlace('countdown');
+        expect(music.key()).toBe('Bb');                      // Silent Night
+        music.setChoice('god-rest-ye');
+        expect(music.key()).toBe('F');
+        music.setEnabled(false);
+        expect(music.key()).toBeNull();
+    });
 });
 
 describe('MusicMenu', () => {

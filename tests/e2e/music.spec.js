@@ -93,6 +93,43 @@ test.describe('Background music', () => {
         await expect.poll(() => page.evaluate(() => window.madeAudio.at(-1))).toBe('assets/music-christmas.mp3');
     });
 
+    // The Advent doors' bells were written in C major and sounded sour over Silent Night,
+    // which is in B flat. Every note the page plays is listened for.
+    test('an Advent door’s sounds are in the key of the music, and in C with the music off', async ({ page }) => {
+        await page.addInitScript(() => {
+            window.notes = [];
+            const make = BaseAudioContext.prototype.createOscillator;
+            BaseAudioContext.prototype.createOscillator = function () {
+                const osc = make.call(this);
+                const set = osc.frequency.setValueAtTime.bind(osc.frequency);
+                osc.frequency.setValueAtTime = (v, t) => { window.notes.push(v); return set(v, t); };
+                return osc;
+            };
+        });
+        await page.clock.install({ time: new Date(2026, 11, 7, 20, 0, 0) });
+        await page.goto('/');
+        await page.click('#countdownBtn');                   // the countdown's Silent Night, in B flat
+        await expect(page.locator('#countdownMusic')).toHaveAttribute('aria-pressed', 'true');
+        const near = (list, f) => list.some(v => Math.abs(v - f) < 0.5);
+        const heard = () => page.evaluate(() => window.notes.splice(0));
+
+        await heard();
+        await page.locator('#countdownCalendar .cd-door').nth(3).click();      // 4 December: the harp
+        await expect.poll(async () => near(await page.evaluate(() => window.notes), 587.33), { timeout: 8000 }).toBe(true);
+        let notes = await heard();
+        expect(near(notes, 698.46)).toBe(true);              // the door's bell: F, not G
+        expect(near(notes, 783.99)).toBe(false);
+        expect(near(notes, 659.25)).toBe(false);             // the harp's E is a D
+        await page.click('#countdownDayClose');
+
+        await page.click('#countdownMusic');                 // music off: the bells as written
+        await expect(page.locator('#countdownMusic')).toHaveAttribute('aria-pressed', 'false');
+        await page.locator('#countdownCalendar .cd-door').nth(4).click();      // 5 December: the lullaby
+        await expect.poll(async () => near(await page.evaluate(() => window.notes), 1318.51), { timeout: 8000 }).toBe(true);
+        notes = await heard();
+        expect(near(notes, 783.99)).toBe(true);
+    });
+
     test('the Hanukkah countdown has the menu too, and picking there turns the music back on', async ({ page }) => {
         await notePlayers(page);
         await page.addInitScript(() => localStorage.setItem('giftExchange.music', 'off'));
