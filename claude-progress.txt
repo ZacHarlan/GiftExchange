@@ -719,3 +719,13 @@ over the fire). Re-ran `python3 art/post.py countdown` on the 5 Dec renders: onl
 WebP noise in dark foliage) and countdown-shepherds-field.webp changed; patch boxes unchanged. New e2e test reads
 both pictures round COUNTDOWN_LAND.fire for white-hot pixels: 32 in the old, 0 now. Looked at close-ups on dec1,
 dec7, dec24: the drawn flames sit on the stones, nothing under them.
+
+=== 2026-12-07 — The title's letters whole ===
+PR #58 merged (Happy birthday, Jesus; fire). Owner: "the J in jesus is cut off on the bottom by the count down".
+Cause: .countdown-title paints its gold with background-clip: text, which reaches only to the box; Great Vibes'
+J tail goes 0.38em below the baseline and the line (line-height 1.15) ends 0.35em below it, so the tail was cut
+flat (2.3 px at 1440x900). Fix: padding 0.05em 0.12em 0.14em on .countdown-title (the box holds every stroke and
+stands a little further from the clock). On Christmas Day "Happy birthday, Jesus!" so two lines break after
+the comma, not "Happy / birthday, Jesus!". New e2e test measures each line's ink (canvas, the title's font) against
+the box at five day/size pairs; fails without the padding. Checked dec7, dec25, dec28 at 1920x1080, 1440x900,
+390x844, 844x390, 360x640: no overflow, title clear of the clock / line below.

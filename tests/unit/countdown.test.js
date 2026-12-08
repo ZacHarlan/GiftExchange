@@ -597,7 +597,7 @@ describe('CountdownUI', () => {
         advance(ui, 1);
         expect(root.classList.contains('is-christmas')).toBe(true);
         expect(root.classList.contains('final-ten')).toBe(false);
-        expect(document.getElementById('countdownTitle').textContent).toBe('Happy birthday, Jesus!');
+        expect(document.getElementById('countdownTitle').textContent).toBe('Happy\u00a0birthday, Jesus!');   // breaks after the comma, never after "Happy"
         expect(document.getElementById('countdownBig').textContent).toBe('');
         expect(document.getElementById('countdownSleeps').textContent).toBe('Joy to the world, the Lord is come');
         expect(document.getElementById('countdownVerse').textContent).toMatch(/For God so loved the world.*John 3:16, ESV$/);
@@ -1026,7 +1026,7 @@ describe('CountdownUI', () => {
             expect(root.classList.contains('is-after')).toBe(true);
             expect(root.classList.contains('is-christmas')).toBe(false);
             expect(document.getElementById('countdownEyebrow').textContent).toBe('The twelve days of Christmas');
-            expect(document.getElementById('countdownTitle').textContent).toBe('Happy birthday, Jesus');
+            expect(document.getElementById('countdownTitle').textContent).toBe('Happy\u00a0birthday, Jesus');
             expect(document.getElementById('countdownSleeps').textContent).toBe('The third day of Christmas');
             expect(document.getElementById('countdownDate').textContent).toBe('The wise men are 10 days away');
             expect(document.getElementById('countdownVerse').textContent).toMatch(/Matthew 2:1, ESV$/);

@@ -424,5 +424,16 @@
     "priority": 55,
     "depends_on": [],
     "passes": true
+  },
+  {
+    "id": "title-letters-whole",
+    "category": "functional",
+    "description": "The countdown's script title is never cut off: its box is padded so the gold (background-clip: text) holds every stroke, the J of Jesus's tail included, clear of the clock below; on Christmas Day \"Happy birthday\" is held together so two lines break \"Happy birthday, / Jesus!\".",
+    "verification": "npx playwright test tests/e2e/countdown.spec.js -g \"letters are whole\" && npx jest tests/unit/countdown.test.js",
+    "priority": 56,
+    "depends_on": [
+      "happy-birthday-jesus"
+    ],
+    "passes": true
   }
 ]
