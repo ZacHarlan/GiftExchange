@@ -1016,7 +1016,7 @@ def sheep_stir(rigid, u, k):
     rigid.apply(head, neck, Matrix.Rotation(math.radians(look), 4, "Z") @ Matrix.Rotation(math.radians(lift), 4, "Y"))
     for i, ear in enumerate(sorted(rigid.named("Ear"), key=lambda o: o.name)):
         flick = glance(u, k["flick"][i], width=0.07)            # an ear turns, slowly, once in the loop
-        rigid.apply([ear], rigid.now[ear].translation.copy(), Matrix.Rotation(math.radians(12 * flick * (1 if i else -1)), 4, "X"))
+        rigid.apply([ear], rigid.now[ear].translation.copy(), Matrix.Rotation(math.radians(20 * flick * (1 if i else -1)), 4, "X"))
     body = rigid.named("SheepBody")
     breath = 1 + 0.03 * wave(u, k["breaths"], k["shift"])
     rigid.apply(body, rigid.middle(body), Matrix.Diagonal((1, breath, 1 + (breath - 1) * 0.5, 1)))
@@ -1042,9 +1042,10 @@ def alive(scene, cam, cast, crib, fold, actors, stages, states):
     mary, joseph = Soft(cast["Mary"]), Soft(cast["Joseph"])
     child = Rigid(crib)
     sheep = [Rigid(r) for r in fold]
-    ways = [dict(lift=7, look=11, shift=0.0, flick=(0.22, 0.61), breaths=4),     # the lamb, looking about
-            dict(lift=8, look=5, shift=0.35, flick=(0.48, 0.9), breaths=3),      # the ewe standing
-            dict(lift=4, look=9, shift=0.6, flick=(0.1, 0.74), breaths=3)]       # the ewe at rest
+    # (Owner, 2026-12-08: "make the sheep move a bit more": about twice what they first were.)
+    ways = [dict(lift=12, look=22, shift=0.0, flick=(0.22, 0.61), breaths=4),    # the lamb, looking about
+            dict(lift=13, look=14, shift=0.35, flick=(0.48, 0.9), breaths=3),    # the ewe standing
+            dict(lift=8, look=18, shift=0.6, flick=(0.1, 0.74), breaths=3)]      # the ewe at rest
 
     def stir(u):
         # Mary bends over the child and back, her hand moving towards him; Joseph looks from the
@@ -1145,7 +1146,7 @@ def alive_field(scene, cam, cast, actors, stages, flock_insts, fire_root, states
     ways = []
     for i in range(len(sheep)):
         grazing = i % 2 == 0 and i % 7 != 6          # the even ones stand (and graze); odd ones lie
-        ways.append(dict(lift=rng.uniform(5, 8), look=rng.uniform(12, 22), shift=rng.random(),
+        ways.append(dict(lift=rng.uniform(8, 12), look=rng.uniform(20, 32), shift=rng.random(),
                          flick=(rng.random(), rng.random()), breaths=rng.choice((3, 4)),
                          graze=rng.uniform(32, 40) if grazing else 0.0))
 
@@ -1168,8 +1169,10 @@ def alive_field(scene, cam, cast, actors, stages, flock_insts, fire_root, states
                 head = one.named("SheepHead", "Ear", "SheepEye")
                 skull = one.middle(one.named("SheepHead"))
                 neck = skull + Vector((-0.13, 0, -0.1))
-                down = way["graze"] * (0.5 - 0.5 * math.cos(2 * math.pi * (u + way["shift"])))
-                one.apply(head, neck, Matrix.Rotation(math.radians(down), 4, "Y"))
+                low = 0.5 - 0.5 * math.cos(2 * math.pi * (u + way["shift"]))
+                # ... and while the head is down it crops the grass: small, unhurried tugs.
+                tug = 5 * max(0.0, low - 0.6) / 0.4 * (0.5 + 0.5 * wave(u, 6, way["shift"]))
+                one.apply(head, neck, Matrix.Rotation(math.radians(way["graze"] * low + tug), 4, "Y"))
         bpy.context.view_layer.update()
 
     reach = []
