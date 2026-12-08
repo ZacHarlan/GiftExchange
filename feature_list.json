@@ -461,7 +461,7 @@
   {
     "id": "trees-sway",
     "category": "functional",
-    "description": "The countdown's trees sway a little in the wind: the large ones are cut out of the picture (art/countdown.py ART_TREES outlines, art/post.py tree_sprites -> assets/countdown-trees.webp) and drawn leaning slowly from their foot, each its own way, a 200-pixel tree moving at most 2 pixels; upright with reduced motion; the picture waits for them so it is never shown without its trees.",
+    "description": "The countdown's trees sway a little in the wind: the large ones are cut out of the picture (art/countdown.py ART_TREES outlines, art/post.py tree_sprites -> assets/countdown-trees.webp) and drawn leaning slowly from their foot, each its own way, a 200-pixel tree moving at most about 3 pixels (doubled at the owner's request, 2026-12-08); upright with reduced motion; the picture waits for them so it is never shown without its trees.",
     "verification": "npx jest tests/unit/countdown.test.js -t \"trees sway\" && npx playwright test tests/e2e/countdown.spec.js -g \"trees are in the picture\"",
     "priority": 59,
     "depends_on": [],
