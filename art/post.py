@@ -12,7 +12,7 @@ import math
 import os
 import sys
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageMath
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageMath, ImageStat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = os.path.join(ROOT, "art", "build")
@@ -164,6 +164,99 @@ def flames_out(im, fx, fy):
     return fill_behind(im, hole.filter(ImageFilter.MaxFilter(7)))
 
 
+def tree_sprites(whole, far, near, near_a, size):
+    """The trees cut out of the finished picture so countdown.js can sway them in the wind. Uses
+    art/build/countdown-trees.png (art/countdown.py, ART_TREES): every tree painted a colour that
+    says where it stands. Pixels whose colours are within a few metres of each other are one tree;
+    a tree large enough to be seen moving becomes a sprite, from its top down to its foot, or to
+    the top of anything drawn over it in a box (the figures that come and go, the living films),
+    whichever is higher: below that it stays still in the picture. The sprite's place is painted
+    out of its layer (far or near) so that, leaning, it uncovers more of what is behind it. Returns
+    far, near and the sprites [(image, box in pixels, hinge row, near?)]."""
+    W, H = size
+    ids = load("countdown-trees.png").resize((W, H), Image.NEAREST)
+    r, g, b, a = ids.split()
+    tree = ImageChops.multiply(a.point(lambda v: 255 if v > 128 else 0), b.point(lambda v: 255 if v > 128 else 0))
+    # The colours present, and which are one tree (union of colours within 6 steps: about 5 m).
+    codes = {}
+    rp, gp, tp = r.load(), g.load(), tree.load()
+    step = 2                                                    # (every other pixel is enough to find them)
+    for y in range(0, H, step):
+        for x in range(0, W, step):
+            if tp[x, y]:
+                c = (rp[x, y], gp[x, y])
+                codes[c] = codes.get(c, 0) + 1
+    keys = sorted(codes)
+    parent = {c: c for c in keys}
+
+    def root(c):
+        while parent[c] != c:
+            parent[c] = parent[parent[c]]
+            c = parent[c]
+        return c
+    for i, c in enumerate(keys):
+        for d in keys[i + 1:]:
+            if d[0] - c[0] > 6:
+                break
+            if abs(d[1] - c[1]) <= 6:
+                parent[root(d)] = root(c)
+    groups = {}
+    for c in keys:
+        groups.setdefault(root(c), []).append(c)
+    # The boxes drawn over the picture: the stages' patches and the living films (fractions).
+    boxes = []
+    stages_file = os.path.join(BUILD, "countdown-stages.json")
+    if os.path.exists(stages_file):
+        boxes += list(json.load(open(stages_file)).values())
+    for name in ("countdown-alive.json", "countdown-alive-field.json"):
+        if exists(name):
+            boxes.append(json.load(open(os.path.join(BUILD, name)))["box"])
+    # Each tree large enough to be seen moving gets a number; one pass labels every pixel with it.
+    big = [m for m in groups.values() if sum(codes[c] for c in m) * step * step >= 900][:254]
+    number = {c: i + 1 for i, m in enumerate(big) for c in m}
+    label = Image.new("L", (W, H), 0)
+    lp = label.load()
+    for y in range(H):
+        for x in range(W):
+            if tp[x, y]:
+                n = number.get((rp[x, y], gp[x, y]))
+                if n:
+                    lp[x, y] = n
+    sprites = []
+    for i in range(1, len(big) + 1):
+        mask = label.point(lambda v, i=i: 255 if v == i else 0)
+        bbox = mask.getbbox()
+        if not bbox:
+            continue
+        x0, y0, x1, y1 = bbox
+        hinge = y1
+        for fx0, fy0, fx1, fy1 in boxes:
+            bx0, by0, bx1, by1 = fx0 * W, fy0 * H, fx1 * W, fy1 * H
+            if bx0 < x1 and bx1 > x0 and by0 < hinge and by1 > y0:
+                hinge = min(hinge, int(by0))
+        if hinge - y0 < 60:
+            continue                                            # nothing left above the still part worth swaying
+        is_near = sum(ImageStat.Stat(near_a, mask).mean) > 128
+        edge = mask.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
+        cut = Image.new("L", (W, H), 0)
+        cut.paste(edge.crop((0, 0, W, hinge)), (0, 0))
+        pad = 3
+        box = (max(0, x0 - pad), max(0, y0 - pad), min(W, x1 + pad), hinge)
+        src = near if is_near else whole
+        sprite = src.crop(box)
+        sprite.putalpha(ImageChops.multiply(sprite.getchannel("A"), cut.crop(box)))
+        sprites.append((sprite, box, hinge, is_near))
+        # Painted out of its layer above the hinge: the far layer is filled from round about; the
+        # near layer simply lets the far one show (which is filled behind everything near).
+        hole = cut.point(lambda v: 255 if v > 8 else 0).filter(ImageFilter.MaxFilter(5))
+        if is_near:
+            near.putalpha(ImageChops.multiply(near.getchannel("A"), ImageChops.invert(hole)))
+        else:
+            far = fill_behind(far, hole)
+        print(f"[post] tree {'near' if is_near else 'far'} box {box} hinge {hinge}")
+    return far, near, sprites
+
+
 def star_icon(size):
     """The countdown's app icon: the Star of Bethlehem over the dark hills."""
     big = size * 4
@@ -226,15 +319,22 @@ def sprite(frames, name, size):
     print(f"[post] {name}  {len(frames)} frames of {size}px  {os.path.getsize(path) // 1024} KB")
 
 
-def alive_frames():
-    """The living loop of the shelter (art/countdown.py, ART_ALIVE): each rendered frame is set
-    into the still picture, finished exactly like it and cut out again; in-between frames are
-    blended so the loop runs at 20 a second; art/film.py then makes each state's film from
-    art/build/alive-film/<state>/. Also writes the film's soft-edged mask and prints its box
-    for COUNTDOWN_LAND.alive in countdown.js."""
+def alive_frames(place="alive"):
+    """A living loop: the shelter's (place "alive": art/countdown.py, ART_ALIVE) or the
+    shepherds' field's ("watch": ART_ALIVE_FIELD). Each rendered frame is set into the still
+    picture, finished exactly like it and cut out again; in-between frames are blended so the loop
+    runs at 20 a second; art/film.py then makes each state's film from
+    art/build/alive-film/<prefix><state>/. Also writes the film's soft-edged mask and prints its
+    box for COUNTDOWN_LAND.<place> in countdown.js."""
+    shelter = place == "alive"
+    meta_name = "countdown-alive.json" if shelter else "countdown-alive-field.json"
+    if not exists(meta_name):
+        return
     raw = load("countdown-land.png")
+    if not shelter:
+        raw = flames_out(raw, 0.2133, 0.6610)             # (the frames have none; nor may their margins)
     depth = load("countdown-depth.png").resize(raw.size, Image.BILINEAR)
-    meta = json.load(open(os.path.join(BUILD, "countdown-alive.json")))
+    meta = json.load(open(os.path.join(BUILD, meta_name)))
     W, H = 2560, 1440
     k = W / raw.width
     fx0, fy0, fx1, fy1 = meta["box"]
@@ -242,12 +342,14 @@ def alive_frames():
     bx, by = round(fx0 * raw.width), round(fy0 * raw.height)
     pad = 48
     steps = 4                                               # 5 rendered frames a second -> 20 shown
+    states = ("base", "shepherds-manger", "magi-manger") if shelter else ("shepherds", "flock")
+    prefix = "" if shelter else "watch-"
     made = {}
-    for state in ("base", "shepherds-manger", "magi-manger"):
-        names = [f"alive/{state}-{i:03d}.png" for i in range(meta["frames"])]
+    for state in states:
+        names = [f"alive/{prefix}{state}-{i:03d}.png" for i in range(meta["frames"])]
         if not exists(*names):
             continue
-        out_dir = os.path.join(BUILD, "alive-film", state)
+        out_dir = os.path.join(BUILD, "alive-film", prefix + state)
         os.makedirs(out_dir, exist_ok=True)
         done = []
         for name in names:
@@ -268,22 +370,26 @@ def alive_frames():
                 (a if j == 0 else Image.blend(a, b, j / steps)).save(os.path.join(out_dir, f"{n:04d}.png"))
                 n += 1
         made[state] = (n, done[0].size)
-        print(f"[post] alive {state}: {n} frames {done[0].size[0]}x{done[0].size[1]} in {out_dir}")
+        print(f"[post] {place} {state}: {n} frames {done[0].size[0]}x{done[0].size[1]} in {out_dir}")
     if not made:
         return
     w, h = next(iter(made.values()))[1]
     x0, y0 = round(bx * k), round(by * k)
-    # The mask: soft at the edges, and only what stands in the near layer (the film rides on it).
-    near_a = near_mask(load("countdown-depth.png").resize(raw.size, Image.BILINEAR), (W, H)).filter(ImageFilter.MaxFilter(9))
     feather = 22
     edge = Image.new("L", (w, h), 0)
     edge.paste(255, (feather, feather, w - (0 if x0 + w >= W - 2 else feather), h - feather))
     edge = edge.filter(ImageFilter.GaussianBlur(feather / 2.2))
     mask = Image.new("RGBA", (w, h), (255, 255, 255, 0))
-    mask.putalpha(ImageChops.multiply(edge, near_a.crop((x0, y0, x0 + w, y0 + h))))
-    path = os.path.join(ASSETS, "countdown-alive-mask.webp")
+    if shelter:
+        # Soft at the edges, and only what stands in the near layer (the film rides on it).
+        near_a = near_mask(load("countdown-depth.png").resize(raw.size, Image.BILINEAR), (W, H)).filter(ImageFilter.MaxFilter(9))
+        mask.putalpha(ImageChops.multiply(edge, near_a.crop((x0, y0, x0 + w, y0 + h))))
+    else:
+        mask.putalpha(edge)                                 # the field lies wholly in the far layer
+    name = "countdown-alive-mask.webp" if shelter else "countdown-watch-mask.webp"
+    path = os.path.join(ASSETS, name)
     mask.save(path, "WEBP", quality=90, method=6)
-    print(f"[post] countdown-alive-mask.webp  {w}x{h}  {os.path.getsize(path) // 1024} KB"
+    print(f"[post] {name}  {w}x{h}  {os.path.getsize(path) // 1024} KB"
           f"  box: [{x0 / W:.4f}, {y0 / H:.4f}, {(x0 + w) / W:.4f}, {(y0 + h) / H:.4f}]")
 
 
@@ -658,8 +764,10 @@ def main():
 
     if "alive" in only and exists("countdown-land.png", "countdown-depth.png", "countdown-alive.json"):
         alive_frames()
+    if "watch" in only and exists("countdown-land.png", "countdown-depth.png", "countdown-alive-field.json"):
+        alive_frames("watch")
 
-    if want("countdown") and exists("countdown-land.png"):
+    if (want("countdown") or "trees" in only) and exists("countdown-land.png"):
         # Bethlehem for the Christmas countdown: the whole 16:9 frame, sky left transparent
         # (countdown.js draws the sky and the star behind it).
         raw = load("countdown-land.png")
@@ -687,6 +795,21 @@ def main():
         # outline of a roof or a tree is left behind in it.
         hole = near_a.point(lambda v: 255 if v >= 250 else 0).filter(ImageFilter.MaxFilter(9))
         far = fill_behind(whole, hole)
+        if exists("countdown-trees.png"):
+            # The trees that sway in the wind: cut out, packed side by side into one picture, and
+            # listed for COUNTDOWN_LAND.trees in countdown.js.
+            far, near, sprites = tree_sprites(whole, far, near, near_a, (W, H))
+            sprites.sort(key=lambda t: (t[3], t[1][3]))         # far ones first, then from the back forwards
+            sheet = Image.new("RGBA", (sum(t[0].width + 2 for t in sprites) or 1, max([t[0].height for t in sprites] or [1])), (0, 0, 0, 0))
+            listed, x = [], 0
+            for img, (bx0, by0, bx1, by1), hinge, is_near in sprites:
+                sheet.paste(img, (x, 0))
+                listed.append(f"{{ at: [{x}, 0, {img.width}, {img.height}], box: [{bx0 / W:.4f}, {by0 / H:.4f}, {bx1 / W:.4f}, {by1 / H:.4f}]{', near: true' if is_near else ''} }}")
+                x += img.width + 2
+            path = os.path.join(ASSETS, "countdown-trees.webp")
+            sheet.save(path, "WEBP", quality=86, method=6)
+            print(f"[post] countdown-trees.webp  {sheet.width}x{sheet.height}  {os.path.getsize(path) // 1024} KB")
+            print("[post] trees: [\n        " + ",\n        ".join(listed) + ",\n    ]")
         for layer, name in ((far, "countdown-land.webp"), (near, "countdown-near.webp")):
             path = os.path.join(ASSETS, name)
             layer.save(path, "WEBP", quality=82, method=6)

@@ -380,6 +380,73 @@ describe('CountdownScene', () => {
         expect(scene.showing).toBeNull();
     });
 
+    test('the living field: the shepherds by their fire until they go to Bethlehem, then the flock alone', () => {
+        expect(CountdownScene.watchState({ shepherds: 'field' })).toBe('shepherds');
+        expect(CountdownScene.watchState({ shepherds: 'road' })).toBe('flock');
+        expect(CountdownScene.watchState({ shepherds: 'manger' })).toBe('flock');
+        const { box, films, mask } = COUNTDOWN_LAND.watch;
+        expect(Object.keys(films).sort()).toEqual(['flock', 'shepherds']);
+        Object.values(films).forEach(src => expect(src).toMatch(/^assets\/countdown-watch[a-z-]*\.mp4$/));
+        expect(mask).toMatch(/\.webp$/);
+        // It covers the fire and the shepherds' place beside it.
+        const [fx, fy] = COUNTDOWN_LAND.fire;
+        expect(box[0]).toBeLessThan(fx);
+        expect(box[2]).toBeGreaterThan(fx);
+        expect(box[1]).toBeLessThan(fy);
+        expect(box[3]).toBeGreaterThan(fy);
+        const [px0, py0, px1, py1] = COUNTDOWN_LAND.patches['shepherds-field'].box;
+        expect(box[0]).toBeLessThan(px0 + 0.02);
+        expect(box[2]).toBeGreaterThan(px1 - 0.02);
+        // With nothing to draw on no film is made, here either.
+        const scene = new CountdownScene(null);
+        scene.wake();
+        expect(scene.living.watch.films).toEqual({});
+        expect(scene.filmPicture('watch')).toBeNull();
+    });
+
+    test('the trees sway a little in the wind: slowly, each its own way, from the foot, and not at all when motion is unwelcome', () => {
+        // Their sprites lie in the sheet side by side and sit inside the picture.
+        expect(COUNTDOWN_LAND.trees.list.length).toBeGreaterThan(0);
+        for (const { at, box } of COUNTDOWN_LAND.trees.list) {
+            expect(at[2]).toBeGreaterThan(0);
+            expect(box[0]).toBeGreaterThanOrEqual(0);
+            expect(box[2]).toBeLessThanOrEqual(1);
+            expect(box[3]).toBeGreaterThan(box[1]);
+        }
+        let most = 0, quickest = 0;
+        for (let t = 0; t < 120; t += 0.05) {
+            const l = CountdownScene.lean(t, 0);
+            most = Math.max(most, Math.abs(l));
+            quickest = Math.max(quickest, Math.abs(CountdownScene.lean(t + 0.05, 0) - l) / 0.05);
+        }
+        expect(most).toBeGreaterThan(0.003);                                // it can be seen
+        expect(most).toBeLessThan(0.0105);                                  // a 200-pixel tree moves 2 pixels at most
+        expect(quickest).toBeLessThan(0.006);                               // and slowly: never a jerk
+        expect(CountdownScene.lean(10, 0)).not.toBeCloseTo(CountdownScene.lean(10, 1), 4);   // each its own way
+        // Drawn leaning from its foot: the slant moves nothing on the line where it meets the picture.
+        const calls = [];
+        const ctx = new Proxy({}, { get: (_, name) => (...args) => { calls.push([name, args]); }, set: () => true });
+        const scene = new CountdownScene(null);
+        scene.treeSheet = {};
+        scene.at = { x: 0, y: 0, dw: 1600, dh: 900 };
+        const draw = drift => {
+            calls.length = 0;
+            scene.drift = drift;
+            scene.drawTrees(ctx, 12.3, false, 0);
+            scene.drawTrees(ctx, 12.3, true, 0);
+            return calls.filter(c => c[0] === 'transform').map(c => c[1]);
+        };
+        const moving = draw(true);
+        expect(moving).toHaveLength(COUNTDOWN_LAND.trees.list.length);
+        COUNTDOWN_LAND.trees.list.forEach((tree, i) => {
+            const [a, b, c, d, e] = moving[i];
+            const foot = tree.box[3] * 900;
+            expect([a, b, d]).toEqual([1, 0, 1]);
+            expect(c * foot + e).toBeCloseTo(0, 6);                         // x' = x + c*y + e is x at the foot
+        });
+        expect(draw(false).every(([, , c]) => c === 0)).toBe(true);        // reduced motion: upright
+    });
+
     test('left alone the view rests on the shelter and visits the fields every so often; a turn by hand holds for a while', () => {
         const scene = new CountdownScene(null);
         const { rest, glide, stay } = CountdownScene.ROUND;

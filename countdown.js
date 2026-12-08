@@ -769,6 +769,34 @@ const COUNTDOWN_LAND = {
             'magi-manger': 'assets/countdown-alive-magi.mp4',
         },
     },
+    // The trees that sway in the wind (art/post.py, tree_sprites): each is cut out of the
+    // picture into one sheet (`at`: x, y, width, height there) and drawn back at `box`, leaning
+    // a little from the box's foot, where it stays still. `near` ones ride on the near layer.
+    trees: {
+        src: 'assets/countdown-trees.webp',
+        list: [
+            { at: [0, 0, 505, 70], box: [0.7570, 0.3493, 0.9543, 0.3979] },
+            { at: [507, 0, 48, 73], box: [0.2941, 0.4056, 0.3129, 0.4562] },
+            { at: [557, 0, 110, 90], box: [0.2426, 0.4000, 0.2855, 0.4625] },
+            { at: [669, 0, 40, 79], box: [0.3574, 0.4146, 0.3730, 0.4694] },
+            { at: [711, 0, 373, 126], box: [0.2129, 0.4458, 0.3586, 0.5333] },
+            { at: [1086, 0, 175, 94], box: [0.2914, 0.4681, 0.3598, 0.5333] },
+            { at: [1263, 0, 635, 116], box: [0.0000, 0.4604, 0.2480, 0.5410] },
+            { at: [1900, 0, 342, 341], box: [0.8664, 0.1521, 1.0000, 0.3889], near: true },
+            { at: [2244, 0, 426, 423], box: [0.0000, 0.2986, 0.1664, 0.5924], near: true },
+        ],
+    },
+    // The shepherds' field alive too (art/countdown.py, ART_ALIVE_FIELD): the shepherds warm
+    // themselves at the fire and look about, the sheep graze. Laid over the far layer, under the
+    // fire (which is drawn live). `shepherds` with them there, `flock` the sheep alone.
+    watch: {
+        box: [0.1207, 0.6153, 0.3480, 0.7139],
+        mask: 'assets/countdown-watch-mask.webp',
+        films: {
+            shepherds: 'assets/countdown-watch.mp4',
+            flock: 'assets/countdown-watch-flock.mp4',
+        },
+    },
 };
 
 class CountdownScene {
@@ -794,15 +822,52 @@ class CountdownScene {
         this.story = { shepherds: 'field', magi: null, host: false, star: 0, doors: null };
         this.patches = {};         // name -> loaded picture
         this.burstAt = null;       // when Christmas arrived while the screen was open (scene seconds)
-        this.films = {};           // state of the shelter -> its film (a <video>, never on the page)
-        this.filmMask = null;
-        this.filmFrame = null;     // a small canvas: the film's current picture, cut to the mask
-        this.filmSince = null;     // scene seconds when the film now showing first appeared
+        // The living films, for each place that has them (the shelter: `alive`; the shepherds'
+        // field: `watch`): films (state -> a <video>, never on the page), the mask, a small
+        // canvas holding the film's current picture cut to the mask, the state showing, and
+        // when (scene seconds) the film now showing first appeared.
+        this.living = {};
+        for (const place of CountdownScene.LIVING) this.living[place] = { films: {}, mask: null, frame: null, showing: null, since: null };
         this.awake = false;        // the screen is open and moving: films may play
         this.load(COUNTDOWN_LAND.src, img => { this.land = img; });
         this.load(COUNTDOWN_LAND.near, img => { this.near = img; });
-        this.load(COUNTDOWN_LAND.alive.mask, img => { this.filmMask = img; });
+        for (const place of CountdownScene.LIVING) this.load(COUNTDOWN_LAND[place].mask, img => { this.living[place].mask = img; });
+        this.treeSheet = null;     // the trees that sway (COUNTDOWN_LAND.trees)
+        if (COUNTDOWN_LAND.trees.list.length) this.load(COUNTDOWN_LAND.trees.src, img => { this.treeSheet = img; });
     }
+
+    // How far tree i leans at scene time t: a slow sway in the wind, its own way, now and then a
+    // little more in a gentle gust. A slant: how far its top moves for each unit of its height
+    // (at most about 1/100: a tree on screen 200 pixels tall sways 2 pixels).
+    static lean(t, i) {
+        const gust = 0.55 + 0.45 * Math.sin((t * 2 * Math.PI) / 37 + i * 0.9);
+        const sway = 0.65 * Math.sin((t * 2 * Math.PI) / 8.3 + i * 1.7) + 0.35 * Math.sin((t * 2 * Math.PI) / 4.9 + i * 2.6);
+        return 0.0045 * gust * (0.6 + sway);
+    }
+
+    // The trees of one layer, each leaning from its foot (where it meets the still picture).
+    drawTrees(ctx, t, near, dx) {
+        if (!this.treeSheet) return;
+        const { at } = this;
+        COUNTDOWN_LAND.trees.list.forEach((tree, i) => {
+            if (!!tree.near !== near) return;
+            const [sx, sy, sw, sh] = tree.at;
+            const [x0, y0, x1, y1] = tree.box;
+            const foot = at.y + y1 * at.dh;
+            const slant = this.drift ? CountdownScene.lean(t, i) : 0;
+            ctx.save();
+            ctx.transform(1, 0, -slant, 1, slant * foot, 0);   // x moves by slant x the height above the foot
+            ctx.drawImage(this.treeSheet, sx, sy, sw, sh, at.x + dx + x0 * at.dw, at.y + y0 * at.dh, (x1 - x0) * at.dw, (y1 - y0) * at.dh);
+            ctx.restore();
+        });
+    }
+
+    // The places in the picture that have living films.
+    static get LIVING() { return ['alive', 'watch']; }
+
+    // The shelter's films and the one showing (kept under their first names).
+    get films() { return this.living.alive.films; }
+    get showing() { return this.living.alive.showing; }
 
     load(src, done) {
         if (!this.b || typeof Image === 'undefined') return;
@@ -840,10 +905,17 @@ class CountdownScene {
         return story.shepherds === 'manger' ? 'shepherds-manger' : 'base';
     }
 
-    // The film for a state, made the first time it is wanted. (Silent, looping, never added to
-    // the page: it is only a source of pictures for the canvas.)
-    film(state) {
-        if (state in this.films) return this.films[state];
+    // Which film of the field goes with the story: the shepherds by their fire, or (once they
+    // have gone to Bethlehem) the sheep alone.
+    static watchState(story) {
+        return story.shepherds === 'field' ? 'shepherds' : 'flock';
+    }
+
+    // The film for a state of a place, made the first time it is wanted. (Silent, looping, never
+    // added to the page: it is only a source of pictures for the canvas.)
+    film(state, place = 'alive') {
+        const films = this.living[place].films;
+        if (state in films) return films[state];
         let video = null;
         try {
             video = document.createElement('video');
@@ -854,11 +926,11 @@ class CountdownScene {
             video.setAttribute('muted', '');
             video.setAttribute('playsinline', '');
             video.preload = 'auto';
-            video.src = COUNTDOWN_LAND.alive.films[state];
+            video.src = COUNTDOWN_LAND[place].films[state];
         } catch (_) {
             video = null;
         }
-        this.films[state] = video;
+        films[state] = video;
         return video;
     }
 
@@ -873,11 +945,17 @@ class CountdownScene {
         this.playFilm();
     }
 
-    // Plays the film that goes with the story and stops the others.
+    // Plays the films that go with the story, in each place, and stops the others.
     playFilm() {
-        const wanted = this.awake && this.drift && this.b ? CountdownScene.aliveState(this.story) : null;
-        if (wanted && !(wanted in this.films)) this.film(wanted);
-        for (const [state, video] of Object.entries(this.films)) {
+        const moving = this.awake && this.drift && this.b;
+        this.playPlace('alive', moving ? CountdownScene.aliveState(this.story) : null);
+        this.playPlace('watch', moving ? CountdownScene.watchState(this.story) : null);
+    }
+
+    playPlace(place, wanted) {
+        const living = this.living[place];
+        if (wanted && !(wanted in living.films)) this.film(wanted, place);
+        for (const [state, video] of Object.entries(living.films)) {
             if (!video) continue;
             try {
                 if (state === wanted) {
@@ -888,16 +966,17 @@ class CountdownScene {
                 }
             } catch (_) { }
         }
-        if (this.showing !== wanted) this.filmSince = null;
-        this.showing = wanted;
+        if (living.showing !== wanted) living.since = null;
+        living.showing = wanted;
     }
 
-    // The film's picture of this moment, cut to its soft-edged mask; null until it is running.
-    filmPicture() {
-        const video = this.showing ? this.films[this.showing] : null;
-        if (!video || !this.filmMask || video.readyState < 2 || video.paused || !video.videoWidth) return null;
-        if (!this.filmFrame) this.filmFrame = document.createElement('canvas');
-        const c = this.filmFrame;
+    // A place's film, as it is at this moment, cut to its soft-edged mask; null until it is running.
+    filmPicture(place = 'alive') {
+        const living = this.living[place];
+        const video = living.showing ? living.films[living.showing] : null;
+        if (!video || !living.mask || video.readyState < 2 || video.paused || !video.videoWidth) return null;
+        if (!living.frame) living.frame = document.createElement('canvas');
+        const c = living.frame;
         if (c.width !== video.videoWidth || c.height !== video.videoHeight) {
             c.width = video.videoWidth;
             c.height = video.videoHeight;
@@ -906,8 +985,20 @@ class CountdownScene {
         g.globalCompositeOperation = 'copy';
         g.drawImage(video, 0, 0, c.width, c.height);
         g.globalCompositeOperation = 'destination-in';
-        g.drawImage(this.filmMask, 0, 0, c.width, c.height);
+        g.drawImage(living.mask, 0, 0, c.width, c.height);
         return c;
+    }
+
+    // Lays a place's film over the picture, coming in gently when it is ready.
+    layFilm(place, t, lay, dx) {
+        const moving = this.filmPicture(place);
+        if (!moving) return;
+        const living = this.living[place];
+        if (living.since === null) living.since = t;
+        const was = this.b.globalAlpha;
+        this.b.globalAlpha = Math.max(0, Math.min(1, (t - living.since) / 1.5));
+        lay(moving, COUNTDOWN_LAND[place].box, dx);
+        this.b.globalAlpha = was;
     }
 
     // Christmas has just arrived: the star flares and the heavenly host fills the sky.
@@ -1209,7 +1300,8 @@ class CountdownScene {
         b.scale(zoom, zoom);
         b.translate(-at.manger.x, -at.manger.y);
         this.drawStar(b, t);
-        if (this.land && this.near) {
+        // (The trees are cut out of the two layers, so the picture waits for them too.)
+        if (this.land && this.near && (this.treeSheet || !COUNTDOWN_LAND.trees.list.length)) {
             const patches = CountdownScene.patchNames(this.story).map(name => ({ ...COUNTDOWN_LAND.patches[name], img: this.patches[name] }));
             const lay = (img, box, dx) => {
                 const [x0, y0, x1, y1] = box;
@@ -1218,6 +1310,8 @@ class CountdownScene {
             const whole = [0, 0, 1, 1];
             lay(this.land, whole, far);
             patches.filter(p => !p.near).forEach(p => lay(p.img, p.box, far));
+            this.layFilm('watch', t, lay, far);         // the shepherds and their sheep, alive, under the fire
+            this.drawTrees(b, t, false, far);
             b.save();
             b.translate(far, 0);
             this.drawWindows(b, t);
@@ -1227,14 +1321,9 @@ class CountdownScene {
             b.restore();
             lay(this.near, whole, sway);
             patches.filter(p => p.near).forEach(p => lay(p.img, p.box, sway));
-            // The living shelter, over the still one; it comes in gently when it is ready.
-            const moving = this.filmPicture();
-            if (moving) {
-                if (this.filmSince === null) this.filmSince = t;
-                b.globalAlpha = Math.max(0, Math.min(1, (t - this.filmSince) / 1.5));
-                lay(moving, COUNTDOWN_LAND.alive.box, sway);
-                b.globalAlpha = 1;
-            }
+            // The living shelter, over the still one.
+            this.layFilm('alive', t, lay, sway);
+            this.drawTrees(b, t, true, sway);
             b.save();
             b.translate(sway, 0);
             this.drawLamplight(b, t);

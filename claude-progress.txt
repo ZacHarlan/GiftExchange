@@ -737,3 +737,24 @@ drawn fire's foot 1.25u below COUNTDOWN_LAND.fire (u = 0.0021 of the picture's w
 above the logs, a gap the white stub of rendered flame had filled until PR #58 painted it out. Foot now 2.9u.
 Unit test: drawFire's tongues start between 2.6u and 3.4u below the mark (fails on 1.25u). Looked at close-ups
 (DSF 2 and 4) on dec7 and dec24: the flames rise from the ring of stones with the ember glow on the ground.
+
+=== 2026-12-07 — The shepherds' field alive; the trees sway ===
+PR #60 merged (fire on its logs). Owner: "add some more movement to this scene" (the shepherds' field, after the fire
+close-ups), then "also make the trees sway a little in the wind".
+Field: art/countdown.py alive_field() (ART_ALIVE_FIELD=shepherds,flock; `bash art/render.sh watch`): the field's 14
+sheep are instances, copied out as real objects (flock_made_real) so each is a Rigid; standing ones graze (head down
+32-40 deg and up), lying ones look about; Shepherd reaches to the fire (24 deg), Elder turns 18 deg and shifts, Youth
+looks up and round; the fire's Flame cones are visible_camera=False (the page draws the fire). 60 frames x 2 states
+at 256 samples (~20 s each; scene build ~9 min). Stray check 0.139. All 60 frames looked at (contact sheets): no
+part leaves its body; loop closes. post.py alive_frames("watch") finishes them (flames_out raw underneath; soft-edged
+mask, no near mask) -> assets/countdown-watch.mp4 / -flock.mp4 (230/208 KB), countdown-watch-mask.webp, box
+[0.1207, 0.6153, 0.3480, 0.7139]. countdown.js: films generalised to places (scene.living.alive / .watch, layFilm,
+playPlace, watchState; scene.films / showing kept for the shelter). Checked in Google Chrome: dec7 plays
+countdown-alive + countdown-watch, dec22 alive-shepherds + watch-flock.
+Trees: ART_TREES render (tree_ids: tree materials emit a colour from Object Info location, everything else Holdout,
+filter 0.01, Raw) -> art/build/countdown-trees.png; post.py tree_sprites groups colours within 6 steps (~5 m) into
+trees, keeps those >= 900 px, hinges each at its foot or the top of any stage/film box over it, paints it out of its
+layer (far: fill_behind; near: alpha 0) and packs assets/countdown-trees.webp (9 trees). drawTrees shears each
+from its foot by CountdownScene.lean(t, i) (<= ~0.0072, periods 8.3 s / 4.9 s, 37 s gusts). The picture waits for
+the tree sheet. Checked with a forced 10x lean: crowns move, feet stay, no ghosting or holes.
+Note: a Blender run started from a background shell once died compiling Metal kernels (NSURL nil); rerun worked.
