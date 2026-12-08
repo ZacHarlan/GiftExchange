@@ -838,11 +838,11 @@ class CountdownScene {
 
     // How far tree i leans at scene time t: a slow sway in the wind, its own way, now and then a
     // little more in a gentle gust. A slant: how far its top moves for each unit of its height
-    // (at most about 1/100: a tree on screen 200 pixels tall sways 2 pixels).
+    // (at most about 1/70: a tree on screen 200 pixels tall sways 3 pixels).
     static lean(t, i) {
         const gust = 0.55 + 0.45 * Math.sin((t * 2 * Math.PI) / 37 + i * 0.9);
         const sway = 0.65 * Math.sin((t * 2 * Math.PI) / 8.3 + i * 1.7) + 0.35 * Math.sin((t * 2 * Math.PI) / 4.9 + i * 2.6);
-        return 0.0045 * gust * (0.6 + sway);
+        return 0.009 * gust * (0.6 + sway);
     }
 
     // The trees of one layer, each leaning from its foot (where it meets the still picture).

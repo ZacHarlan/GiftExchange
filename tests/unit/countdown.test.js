@@ -419,9 +419,9 @@ describe('CountdownScene', () => {
             most = Math.max(most, Math.abs(l));
             quickest = Math.max(quickest, Math.abs(CountdownScene.lean(t + 0.05, 0) - l) / 0.05);
         }
-        expect(most).toBeGreaterThan(0.003);                                // it can be seen
-        expect(most).toBeLessThan(0.0105);                                  // a 200-pixel tree moves 2 pixels at most
-        expect(quickest).toBeLessThan(0.006);                               // and slowly: never a jerk
+        expect(most).toBeGreaterThan(0.012);                                // it can be seen (owner asked for more, 2026-12-08)
+        expect(most).toBeLessThan(0.0165);                                  // a 200-pixel tree moves about 3 pixels at most
+        expect(quickest).toBeLessThan(0.011);                               // and slowly: never a jerk
         expect(CountdownScene.lean(10, 0)).not.toBeCloseTo(CountdownScene.lean(10, 1), 4);   // each its own way
         // Drawn leaning from its foot: the slant moves nothing on the line where it meets the picture.
         const calls = [];

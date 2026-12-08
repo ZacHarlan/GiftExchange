@@ -758,3 +758,9 @@ layer (far: fill_behind; near: alpha 0) and packs assets/countdown-trees.webp (9
 from its foot by CountdownScene.lean(t, i) (<= ~0.0072, periods 8.3 s / 4.9 s, 37 s gusts). The picture waits for
 the tree sheet. Checked with a forced 10x lean: crowns move, feet stay, no ghosting or holes.
 Note: a Blender run started from a background shell once died compiling Metal kernels (NSURL nil); rerun worked.
+
+=== 2026-12-08 — The trees sway a bit more ===
+Owner: "make the trees sway a bit more". CountdownScene.lean doubled (0.0045 -> 0.009: at most ~0.014 of a tree's
+height, a 200-px tree ~3 px), the same slow periods (8.3 s / 4.9 s, 37 s gusts). Unit test bounds moved (most
+0.012-0.0165, quickest < 0.011/s; fails at the old strength). Looked at the crowns at full lean (1920x1080): no
+ghosting or holes; earlier 0.05 check already covers it.
