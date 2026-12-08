@@ -946,6 +946,31 @@ describe('CountdownUI', () => {
             }
         });
 
+        test('the night scene’s watch fire burns on the logs in its ring of stones, not in the air above them', () => {
+            const calls = [];
+            const ctx = new Proxy({}, {
+                get: (_, name) => name === 'createRadialGradient' || name === 'createLinearGradient'
+                    ? () => ({ addColorStop() {} })
+                    : (...args) => { calls.push([name, args]); },
+                set: () => true,
+            });
+            const scene = new CountdownScene(null);
+            scene.at = { fire: { x: 500, y: 400 }, dw: 1600 };
+            scene.warm = document.createElement('canvas');
+            scene.sparks = [];
+            scene.drift = false;
+            scene.drawFire(ctx, 0);
+            const u = 1600 * 0.0021;                                         // half the fire's width
+            const feet = calls.filter(c => c[0] === 'moveTo').map(c => c[1][1]);
+            expect(feet).toHaveLength(12);
+            // In the picture the logs (where the rendered flames stood) lie 2.7 of u below the
+            // fire's mark, the ring's front stones about 4: the flames rise from between them.
+            for (const y of feet) {
+                expect(y - 400).toBeGreaterThan(2.6 * u);
+                expect(y - 400).toBeLessThan(3.4 * u);
+            }
+        });
+
         test('one more window of the village is lit for each open door', () => {
             expect(COUNTDOWN_LAND.windows).toHaveLength(24);
             expect(ChristmasCountdown.story(new Date(2026, 10, 20)).doors).toBeNull();
