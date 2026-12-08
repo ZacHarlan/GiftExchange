@@ -148,6 +148,22 @@ def fill_behind(im, hole):
     return out
 
 
+def flames_out(im, fx, fy):
+    """`im` with the watch fire's rendered flames painted out, every bit of them down to the
+    stones (countdown.js draws the fire there, alive). (fx, fy) is where the fire sits, as
+    fractions of the picture. A flame is the white-hot part of the picture there, and a few
+    pixels round it; the ring of stones and the logs stay. Done before the bloom, so no glow of
+    the old flames is left standing under the new ones either."""
+    w, h = im.size
+    x, y = fx * w, fy * h
+    box = (int(x - 0.008 * w), int(y - 0.012 * w), int(x + 0.009 * w), int(y + 0.0068 * w))
+    r, g, b, _ = im.split()
+    hot = ImageChops.darker(ImageChops.darker(r, g), b).point(lambda v: 255 if v > 200 else 0)
+    hole = Image.new("L", im.size, 0)
+    hole.paste(hot.crop(box), box[:2])
+    return fill_behind(im, hole.filter(ImageFilter.MaxFilter(7)))
+
+
 def star_icon(size):
     """The countdown's app icon: the Star of Bethlehem over the dark hills."""
     big = size * 4
@@ -657,6 +673,11 @@ def main():
             im = bloom(im, threshold=236, radius=max(6, im.width // 260), strength=0.6, tint=(255, 190, 110))
             return im.resize((W, H), Image.LANCZOS)
 
+        # The watch fire's rendered flames are painted out: countdown.js draws the fire, alive
+        # and smaller, where they stood (COUNTDOWN_LAND.fire).
+        fx, fy = 0.2133, 0.6610
+        raw = flames_out(raw, fx, fy)
+
         # Two layers, so countdown.js can move the near things a little against the far ones.
         whole = finish(raw)
         near_a = near_mask(depth, (W, H)) if depth is not None else Image.new("L", (W, H), 0)
@@ -665,10 +686,6 @@ def main():
         # What is wholly near is painted over in the far layer — and a few pixels beyond, so no
         # outline of a roof or a tree is left behind in it.
         hole = near_a.point(lambda v: 255 if v >= 250 else 0).filter(ImageFilter.MaxFilter(9))
-        # The watch fire's rendered flames are painted out too: countdown.js draws the fire,
-        # alive and smaller, where they stood (COUNTDOWN_LAND.fire).
-        fx, fy = 0.2133 * W, 0.6610 * H
-        ImageDraw.Draw(hole).ellipse((fx - 0.0052 * W, fy - 0.0105 * W, fx + 0.0052 * W, fy + 0.0035 * W), fill=255)
         far = fill_behind(whole, hole)
         for layer, name in ((far, "countdown-land.webp"), (near, "countdown-near.webp")):
             path = os.path.join(ASSETS, name)
@@ -690,12 +707,9 @@ def main():
             box = (int(fx0 * raw.width) + inset, int(fy0 * raw.height) + inset, int(fx1 * raw.width) - inset, int(fy1 * raw.height) - inset)
             whole = raw.copy()
             whole.paste(stage.crop(box), box[:2])
+            if box[0] / raw.width < fx < box[2] / raw.width and box[1] / raw.height < fy < box[3] / raw.height:
+                whole = flames_out(whole, fx, fy)       # this patch covers the watch fire: its flames go too
             whole = finish(whole)
-            if box[0] / raw.width < 0.2133 < box[2] / raw.width and box[1] / raw.height < 0.661 < box[3] / raw.height:
-                # This patch covers the watch fire: its rendered flames are painted out here too.
-                fire_hole = Image.new("L", (W, H), 0)
-                ImageDraw.Draw(fire_hole).ellipse((fx - 0.0052 * W, fy - 0.0105 * W, fx + 0.0052 * W, fy + 0.0035 * W), fill=255)
-                whole = fill_behind(whole, fire_hole)
             k = W / raw.width
             x0, y0, x1, y1 = int(box[0] * k) + 1, int(box[1] * k) + 1, int(box[2] * k) - 1, int(box[3] * k) - 1
             patch = whole.crop((x0, y0, x1, y1))
