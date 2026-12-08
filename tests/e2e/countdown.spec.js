@@ -456,6 +456,51 @@ test.describe('Countdown to Christmas', () => {
         expect(seen.size).toBeGreaterThan(2);
     });
 
+    test('the title’s letters are whole: every stroke of the script, the J of Jesus too, lies inside its gold', async ({ browser }) => {
+        // The gold is painted only inside the title's box (background-clip: text), so a stroke
+        // that reaches past it is cut off. The ink of each line is measured with the title's own
+        // font and set against where that line sits in the box.
+        for (const [day, width, height] of [['dec7', 1440, 900], ['dec7', 390, 844], ['dec25', 1920, 1080], ['dec25', 390, 844], ['dec28', 844, 390]]) {
+            const page = await browser.newPage({ viewport: { width, height } });
+            await page.goto(`/#countdown=${day}`);
+            await expect(page.locator('#countdownScreen')).toBeVisible();
+            await page.evaluate(() => document.fonts.ready);
+            await page.waitForTimeout(1900);           // Christmas Day's title has grown in (cdArrive)
+            const lines = await page.evaluate(() => {
+                const title = document.getElementById('countdownTitle');
+                const box = title.getBoundingClientRect();
+                const style = getComputedStyle(title);
+                const pen = document.createElement('canvas').getContext('2d');
+                pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+                // Each line's words and baseline: a word at a time, with a zero-height mark after it.
+                const words = title.textContent.split(' ');
+                title.textContent = '';
+                const spans = words.map((word, i) => {
+                    title.append(i ? ' ' + word : word);
+                    const mark = document.createElement('span');
+                    mark.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+                    title.append(mark);
+                    return [word, mark];
+                });
+                const marks = spans.map(([word, mark]) => ({ word, base: mark.getBoundingClientRect().bottom }));
+                const rows = [];
+                marks.forEach(m => {
+                    const row = rows.find(r => Math.abs(r.base - m.base) < 2);
+                    if (row) row.text += ' ' + m.word; else rows.push({ base: m.base, text: m.word });
+                });
+                return rows.map(r => {
+                    const ink = pen.measureText(r.text.replace(/ /g, ' '));
+                    return { text: r.text, above: r.base - ink.actualBoundingBoxAscent - box.top, below: box.bottom - (r.base + ink.actualBoundingBoxDescent) };
+                });
+            });
+            for (const line of lines) {
+                expect(line.above, `${day} ${width}x${height} “${line.text}” top`).toBeGreaterThanOrEqual(0);
+                expect(line.below, `${day} ${width}x${height} “${line.text}” bottom`).toBeGreaterThanOrEqual(0);
+            }
+            await page.close();
+        }
+    });
+
     test('under the living fire the pictures hold only stones and logs: no white-hot stub of rendered flame', async ({ page }) => {
         await page.goto('/');
         // The far layer and the shepherds' patch round the fire are read as they are, pixel by

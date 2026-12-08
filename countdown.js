@@ -2132,7 +2132,9 @@ class CountdownUI {
 
         if (this.eyebrow) this.eyebrow.textContent = after ? 'The twelve days of Christmas' : 'Counting down to Christmas';
         if (this.title) {
-            this.title.textContent = state.christmas ? 'Happy birthday, Jesus!' : after ? 'Happy birthday, Jesus' : 'Let’s celebrate Jesus’s birthday';
+            // "Happy birthday" is held together (a no-break space), so where the title takes two
+            // lines it breaks after the comma: "Happy birthday, / Jesus!".
+            this.title.textContent = state.christmas ? 'Happy\u00a0birthday, Jesus!' : after ? 'Happy\u00a0birthday, Jesus' : 'Let’s celebrate Jesus’s birthday';
         }
         if (this.sleeps) {
             this.sleeps.textContent = state.christmas ? 'Joy to the world, the Lord is come'
