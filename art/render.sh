@@ -8,6 +8,11 @@
 #                                   # 60 frames of the shelter for each of its three states, then
 #                                   # the films assets/countdown-alive*.mp4. It carries on where it
 #                                   # stopped if run again (delete art/build/alive to start afresh).
+#   bash art/render.sh trees        # the trees' outlines, for their swaying (about 10 minutes); run
+#                                   # it again whenever the countdown picture is re-rendered.
+#   bash art/render.sh watch        # the shepherds' field's living loop (about 1.5 hours; not part
+#                                   # of "every scene"): the shepherds by their fire and the flock,
+#                                   # then the sheep alone -> assets/countdown-watch*.mp4.
 # Needs Blender (set BLENDER=/path/to/blender if not in /Applications) and python3 + Pillow.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -26,6 +31,16 @@ for s in "${scenes[@]}"; do
   echo "[render] $s"
   if [[ "$s" == alive ]]; then
     ART_ALIVE=base,shepherds-manger,magi-manger "$BLENDER" -b --factory-startup -P art/countdown.py -- art/build 2>&1 | grep -E '\[art\] (alive|wrote)|Error|Traceback' || true
+    continue
+  fi
+  if [[ "$s" == trees ]]; then
+    # The trees' outlines (art/countdown.py, ART_TREES), then post.py rebuilds the countdown's
+    # picture with the trees cut out for swaying (assets/countdown-trees.webp).
+    ART_TREES=1 "$BLENDER" -b --factory-startup -P art/countdown.py -- art/build 2>&1 | grep -E '\[art\] wrote|Error|Traceback' || true
+    continue
+  fi
+  if [[ "$s" == watch ]]; then
+    ART_ALIVE_FIELD=shepherds,flock "$BLENDER" -b --factory-startup -P art/countdown.py -- art/build 2>&1 | grep -E '\[art\] (alive|wrote)|Error|Traceback' || true
     continue
   fi
   if [[ "$s" == advent ]]; then
@@ -49,5 +64,13 @@ if [[ " ${scenes[*]} " == *" alive "* ]]; then
     state="${pair%%:*}"; suffix="${pair#*:}"
     [[ -d "art/build/alive-film/$state" ]] || continue
     "$BLENDER" -b --factory-startup -P art/film.py -- "art/build/alive-film/$state" "assets/countdown-alive$suffix.mp4" 20 2>&1 | grep -E '\[art\]|Error|Traceback' || true
+  done
+fi
+if [[ " ${scenes[*]} " == *" watch "* ]]; then
+  # The films of the shepherds' field.
+  for pair in shepherds: flock:-flock; do
+    state="${pair%%:*}"; suffix="${pair#*:}"
+    [[ -d "art/build/alive-film/watch-$state" ]] || continue
+    "$BLENDER" -b --factory-startup -P art/film.py -- "art/build/alive-film/watch-$state" "assets/countdown-watch$suffix.mp4" 20 2>&1 | grep -E '\[art\]|Error|Traceback' || true
   done
 fi

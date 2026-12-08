@@ -533,6 +533,47 @@ test.describe('Countdown to Christmas', () => {
         for (const n of Object.values(hot)) expect(n).toBe(0);
     });
 
+    test('the trees are in the picture, swaying, and still there (upright) when motion is unwelcome', async ({ page, browser }) => {
+        const trees = page.waitForResponse(r => /assets\/countdown-trees\.webp/.test(r.url()));
+        await page.goto('/#countdown=dec10');
+        expect((await trees).status()).toBe(200);
+        // The big olive over the shelter: its crown is dark against the sky beside it.
+        const olive = async p => p.evaluate(() => {
+            const c = document.getElementById('countdownSky');
+            const s = CountdownScene.place(c.clientWidth, c.clientHeight, 0);
+            const [x0, y0, x1, y1] = COUNTDOWN_LAND.trees.list.find(t => t.near && t.box[0] > 0.5).box;
+            const k = c.width / c.clientWidth;
+            const mean = (fx, fy) => {
+                const x = Math.round((s.x + fx * s.dw) * k), y = Math.round((s.y + fy * s.dh) * k);
+                const d = c.getContext('2d').getImageData(x - 10, y - 10, 20, 20).data;
+                let t = 0;
+                for (let i = 0; i < d.length; i += 4) t += d[i] + d[i + 1] + d[i + 2];
+                return t / (d.length / 4);
+            };
+            return mean((x0 + x1) / 2, y0 + (y1 - y0) * 0.4) / mean(x0 - 0.04, y0 + (y1 - y0) * 0.2);
+        });
+        await page.waitForTimeout(1500);
+        expect(await olive(page)).toBeLessThan(0.35);               // (without the trees: about 0.5)
+        const calm = await browser.newContext({ reducedMotion: 'reduce' });
+        const still = await calm.newPage();
+        await still.goto('/#countdown=dec10');
+        await still.waitForTimeout(1500);
+        expect(await olive(still)).toBeLessThan(0.35);
+        await calm.close();
+    });
+
+    test('the living field: the shepherds’ film while they keep watch, the flock’s once they have gone', async ({ page }) => {
+        const asked = [];
+        page.on('request', r => { if (/countdown-watch/.test(r.url())) asked.push(r.url().split('/').pop().split('?')[0]); });
+        await page.goto('/#countdown=dec10');
+        await expect(page.locator('#countdownScreen')).toBeVisible();
+        await expect.poll(() => asked).toEqual(expect.arrayContaining(['countdown-watch-mask.webp', 'countdown-watch.mp4']));
+        expect(asked).not.toContain('countdown-watch-flock.mp4');
+        await page.goto('/#countdown=dec22');
+        await page.reload();
+        await expect.poll(() => asked).toContain('countdown-watch-flock.mp4');
+    });
+
     test('the living shelter: its film is asked for with the story, and never when motion is unwelcome', async ({ page, browser }) => {
         // (The test browser cannot play this kind of film, so this checks what is asked for;
         // the still picture stays underneath whenever the film is not running.)
@@ -546,7 +587,8 @@ test.describe('Countdown to Christmas', () => {
         await page.goto('/#countdown=dec22');
         await page.reload();
         await expect.poll(() => asked).toContain('countdown-alive-shepherds.mp4');
-        for (const name of ['countdown-alive.mp4', 'countdown-alive-shepherds.mp4', 'countdown-alive-magi.mp4', 'countdown-alive-mask.webp']) {
+        for (const name of ['countdown-alive.mp4', 'countdown-alive-shepherds.mp4', 'countdown-alive-magi.mp4', 'countdown-alive-mask.webp',
+            'countdown-watch.mp4', 'countdown-watch-flock.mp4', 'countdown-watch-mask.webp']) {
             const res = await page.request.get(`/assets/${name}`, { headers: { Range: 'bytes=0-99' } });
             expect([name, res.status()]).toEqual([name, 206]);
         }

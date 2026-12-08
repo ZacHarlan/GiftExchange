@@ -446,5 +446,25 @@
       "fire-no-stub"
     ],
     "passes": true
+  },
+  {
+    "id": "field-alive",
+    "category": "functional",
+    "description": "The shepherds' field is alive: a 12-second loop (assets/countdown-watch.mp4, rendered by art/countdown.py ART_ALIVE_FIELD) in which the shepherds warm their hands at the fire, turn and look up, the standing sheep graze and the lying ones look about, laid over the far layer under the live fire; from 20 December, when the shepherds have gone, the flock alone (countdown-watch-flock.mp4). Never with reduced motion.",
+    "verification": "npx jest tests/unit/countdown.test.js -t \"living field\" && npx playwright test tests/e2e/countdown.spec.js -g \"living field|living shelter\"",
+    "priority": 58,
+    "depends_on": [
+      "fire-on-the-ground"
+    ],
+    "passes": true
+  },
+  {
+    "id": "trees-sway",
+    "category": "functional",
+    "description": "The countdown's trees sway a little in the wind: the large ones are cut out of the picture (art/countdown.py ART_TREES outlines, art/post.py tree_sprites -> assets/countdown-trees.webp) and drawn leaning slowly from their foot, each its own way, a 200-pixel tree moving at most 2 pixels; upright with reduced motion; the picture waits for them so it is never shown without its trees.",
+    "verification": "npx jest tests/unit/countdown.test.js -t \"trees sway\" && npx playwright test tests/e2e/countdown.spec.js -g \"trees are in the picture\"",
+    "priority": 59,
+    "depends_on": [],
+    "passes": true
   }
 ]

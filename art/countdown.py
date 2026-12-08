@@ -754,6 +754,49 @@ def depth_picture(scene, path):
     render(path)
 
 
+def tree_ids(scene, path):
+    """A render in which every tree is painted a colour that says where it stands (red: its x,
+    green: its y, from -150 to 50 and -20 to 180 m: under a metre a step; blue 1) and everything else is held out
+    (transparent), sharp-edged and in 16 bits. art/post.py cuts each tree out of the picture with
+    it, so countdown.js can sway them in the wind. Run last: it rewrites every material."""
+    trees = {"OliveBark", "OliveLeaf", "Cypress"}
+    for m in list(bpy.data.materials):
+        m.use_nodes = True
+        nt = m.node_tree
+        nt.nodes.clear()
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        if m.name.split(".")[0] not in trees:
+            nt.links.new(nt.nodes.new("ShaderNodeHoldout").outputs[0], out.inputs["Surface"])
+            continue
+        info = nt.nodes.new("ShaderNodeObjectInfo")
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(info.outputs["Location"], sep.inputs[0])
+        comb = nt.nodes.new("ShaderNodeCombineColor")
+        for axis, lo, hi, into in (("X", -150.0, 50.0, "Red"), ("Y", -20.0, 180.0, "Green")):
+            mr = nt.nodes.new("ShaderNodeMapRange")
+            mr.inputs["From Min"].default_value = lo
+            mr.inputs["From Max"].default_value = hi
+            nt.links.new(sep.outputs[axis], mr.inputs["Value"])
+            nt.links.new(mr.outputs["Result"], comb.inputs[into])
+        comb.inputs["Blue"].default_value = 1.0
+        emit = nt.nodes.new("ShaderNodeEmission")
+        nt.links.new(comb.outputs["Color"], emit.inputs["Color"])
+        nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+    if scene.world and scene.world.use_nodes:
+        for n in scene.world.node_tree.nodes:
+            if n.type == "BACKGROUND":
+                n.inputs["Strength"].default_value = 0.0
+    scene.render.use_border = False
+    scene.cycles.samples = 8
+    scene.cycles.use_denoising = False
+    scene.cycles.filter_width = 0.01                 # no pixel mixes two trees' colours
+    scene.view_settings.view_transform = "Raw"
+    scene.view_settings.look = "None"
+    scene.view_settings.exposure = 0.0
+    scene.render.image_settings.color_depth = "16"
+    render(path)
+
+
 def anchors(scene, cam):
     """Where things land in the picture, as fractions of its width and height. countdown.js
     hangs the Star of Bethlehem over the roof and lets sparks rise from the watch fire, so copy
@@ -1062,6 +1105,111 @@ def alive(scene, cam, cast, crib, fold, actors, stages, states):
             render(path)
 
 
+def flock_made_real(insts):
+    """The field's sheep are instances of two sheep; to move each on its own, every one is
+    copied out as real objects (sharing the meshes, so it looks just the same) and the instance
+    hidden. Returns the copies' roots."""
+    roots = []
+    for inst in insts:
+        coll = inst.instance_collection
+        copies = {o: o.copy() for o in coll.objects}
+        for o, c in copies.items():
+            bpy.context.scene.collection.objects.link(c)
+            c.parent = copies.get(o.parent)
+            if o.parent in copies:
+                c.matrix_parent_inverse = o.matrix_parent_inverse.copy()
+        top = [c for o, c in copies.items() if o.parent not in copies]
+        for o, c in copies.items():
+            if o.parent not in copies:
+                c.matrix_world = inst.matrix_world @ o.matrix_world
+        inst.hide_render = True
+        roots += top
+    bpy.context.view_layer.update()
+    return roots
+
+
+def alive_field(scene, cam, cast, actors, stages, flock_insts, fire_root, states):
+    """The living loop of the shepherds' field (ART_ALIVE_FIELD="shepherds,flock"): the shepherds
+    warm themselves at the fire and look about, and the sheep graze and lift their heads.
+    "shepherds" is with them (to 19 December, and outside the season), "flock" the sheep alone
+    (from the 20th, when the shepherds have gone to Bethlehem). The fire's flames are left out of
+    the frames (countdown.js draws them, alive); their light stays. Frames go to
+    art/build/alive/watch-<state>-NNN.png; art/post.py makes the films (COUNTDOWN_LAND.watch)."""
+    sheep = [Rigid(r) for r in flock_made_real(flock_insts)]
+    for o in family(fire_root):
+        if o.name.startswith("Flame"):
+            o.visible_camera = False
+    people = {n: Soft(cast[n]) for n in ("Elder", "Shepherd", "Youth")}
+    # Each sheep its own way: most graze (head down to the grass and up again), a few look about.
+    rng = random.Random(11)
+    ways = []
+    for i in range(len(sheep)):
+        grazing = i % 2 == 0 and i % 7 != 6          # the even ones stand (and graze); odd ones lie
+        ways.append(dict(lift=rng.uniform(5, 8), look=rng.uniform(12, 22), shift=rng.random(),
+                         flick=(rng.random(), rng.random()), breaths=rng.choice((3, 4)),
+                         graze=rng.uniform(32, 40) if grazing else 0.0))
+
+    def stir(u, with_people):
+        if with_people:
+            # The man on the fire's far side holds his hands out to it, and back; the old man
+            # turns his head from the fire to the boy and shifts on his staff; the boy looks up
+            # at the sky and round. (Larger than in the shelter: they are small in the picture.)
+            people["Shepherd"].pose(person_stir(people["Shepherd"], True, nod=4 * wave(u, 1, 0.1), turn=6 * wave(u, 1, 0.5),
+                                                lean=1.2 * wave(u, 1, 0.3), bow=2.0 * wave(u, 1, 0.05), reach=24 * (0.5 + 0.5 * wave(u, 1, 0.75)),
+                                                breath=wave(u, 3)))
+            people["Elder"].pose(person_stir(people["Elder"], True, nod=5 * wave(u, 2, 0.3), turn=18 * wave(u, 1, 0.2),
+                                             lean=1.6 * wave(u, 1, 0.6), breath=wave(u, 2, 0.4)))
+            people["Youth"].pose(person_stir(people["Youth"], True, nod=-10 * (0.5 + 0.5 * wave(u, 1, 0.9)), turn=16 * wave(u, 1, 0.4),
+                                             lean=1.0 * wave(u, 1, 0.15), breath=wave(u, 3, 0.2)))
+        for one, way in zip(sheep, ways):
+            sheep_stir(one, u, way)
+            if way["graze"]:
+                from mathutils import Matrix
+                head = one.named("SheepHead", "Ear", "SheepEye")
+                skull = one.middle(one.named("SheepHead"))
+                neck = skull + Vector((-0.13, 0, -0.1))
+                down = way["graze"] * (0.5 - 0.5 * math.cos(2 * math.pi * (u + way["shift"])))
+                one.apply(head, neck, Matrix.Rotation(math.radians(down), 4, "Y"))
+        bpy.context.view_layer.update()
+
+    reach = []
+    for lap in range(2):
+        far = 0.0
+        for f in range(ALIVE_FRAMES):
+            stir(f / ALIVE_FRAMES, True)
+            far = max([far] + [r.strayed() for r in sheep])
+        reach.append(far)
+    print(f"[art] alive field check: parts stray at most {reach[0]:.3f} (second lap {reach[1]:.3f})")
+    if reach[0] > 0.25 or abs(reach[0] - reach[1]) > 1e-6:
+        raise SystemExit("[art] alive field: a part wanders from its body; not rendering")
+
+    for a_ in actors:
+        show(a_, False)
+    shepherds = stages["shepherds-field"]()
+    bpy.context.view_layer.update()
+    x0, y0, x1, y1 = frame_of(scene, cam, shepherds + [fire_root] + [r.root for r in sheep], pad=0.012)
+    json.dump({"box": [x0, y0, x1, y1], "frames": ALIVE_FRAMES, "seconds": ALIVE_SECONDS},
+              open(os.path.join(OUT, "countdown-alive-field.json"), "w"))
+    print(f"[art] alive field box {x0:.4f} {y0:.4f} {x1:.4f} {y1:.4f}")
+    scene.render.use_border = True
+    scene.render.use_crop_to_border = True
+    scene.render.border_min_x, scene.render.border_max_x = x0, x1
+    scene.render.border_min_y, scene.render.border_max_y = 1 - y1, 1 - y0
+    scene.cycles.samples = int(os.environ.get("ART_SAMPLES", 256))
+    wanted = os.environ.get("ART_ALIVE_FRAMES")
+    frames = [int(n) for n in wanted.split(",")] if wanted else range(ALIVE_FRAMES)
+    os.makedirs(os.path.join(OUT, "alive"), exist_ok=True)
+    for state in states:
+        for a_ in shepherds:
+            show(a_, state == "shepherds")
+        for f in frames:
+            path = os.path.join(OUT, "alive", f"watch-{state}-{f:03d}.png")
+            if os.path.exists(path) and not wanted:
+                continue                                   # carry on where an earlier run stopped
+            stir(f / ALIVE_FRAMES, state == "shepherds")
+            render(path)
+
+
 # ---------------------------------------------------------------------------
 # The scene
 # ---------------------------------------------------------------------------
@@ -1192,12 +1340,13 @@ def land():
 
     # --- The shepherds' watch fire, out in the fields ------------------------------
     rng = random.Random(6)
-    group(watch_fire(mats, rng), (FIRE.x, FIRE.y, FIRE_LEVEL))
+    fire_root = group(watch_fire(mats, rng), (FIRE.x, FIRE.y, FIRE_LEVEL))
     flock = [into_collection(with_children(animals.sheep(rng, lying=lying)), f"Flock{i}") for i, lying in enumerate((False, True))]
+    flock_insts = []
     for i in range(14):
         a, r = rng.uniform(0, 6.28), rng.uniform(2.2, 7.5)
         x, y = FIRE.x + r * math.cos(a), FIRE.y + r * math.sin(a)
-        instance(flock[i % 2], (x, y, ground_height(x, y)), rng.uniform(0, 6.28), rng.uniform(0.9, 1.1))
+        flock_insts.append(instance(flock[i % 2], (x, y, ground_height(x, y)), rng.uniform(0, 6.28), rng.uniform(0.9, 1.1)))
 
     # --- The travellers: three riders on camels, and a pack animal behind --------------------
     rng = random.Random(8)
@@ -1277,6 +1426,12 @@ def land():
     if os.environ.get("ART_PROBE"):
         probe(s, cam)
         return
+    # ART_TREES=1: only the trees' outlines (tree_ids above), for their swaying in countdown.js.
+    if os.environ.get("ART_TREES"):
+        for a_ in actors:
+            show(a_, False)
+        tree_ids(s, os.path.join(OUT, "countdown-trees.png"))
+        return
     # ART_PREVIEW="shepherds-field+magi-far,shepherds-road+magi-mid": whole-frame look at several
     # stages at once (use with ART_SCALE / ART_SAMPLES), written to countdown-preview-<n>.png.
     for n, combo in enumerate([c for c in os.environ.get("ART_PREVIEW", "").split(",") if c]):
@@ -1297,6 +1452,10 @@ def land():
     # those states of the shelter, instead of the still pictures.
     if os.environ.get("ART_ALIVE"):
         alive(s, cam, cast, crib, fold, actors, stages, os.environ["ART_ALIVE"].split(","))
+        return
+    # ART_ALIVE_FIELD="shepherds,flock": the living loop of the shepherds' field (alive_field above).
+    if os.environ.get("ART_ALIVE_FIELD"):
+        alive_field(s, cam, cast, actors, stages, flock_insts, fire_root, os.environ["ART_ALIVE_FIELD"].split(","))
         return
     only = [n for n in os.environ.get("ART_STAGES", "").split(",") if n]
     boxes_path = os.path.join(OUT, "countdown-stages.json")
