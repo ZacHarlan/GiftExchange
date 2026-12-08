@@ -61,7 +61,7 @@ class ChristmasCountdown {
 
     // "27 sleeps to go" — the line under the clock, and the button on the main page.
     static sleepsLine(state) {
-        if (state.christmas) return 'Merry Christmas!';
+        if (state.christmas) return 'Happy birthday, Jesus!';
         if (state.sleeps <= 0) return 'Christmas is tonight';
         if (state.sleeps === 1) return 'Just 1 sleep to go — it’s Christmas Eve';
         return `${state.sleeps} sleeps to go`;
@@ -2132,7 +2132,7 @@ class CountdownUI {
 
         if (this.eyebrow) this.eyebrow.textContent = after ? 'The twelve days of Christmas' : 'Counting down to Christmas';
         if (this.title) {
-            this.title.textContent = state.christmas ? 'Merry Christmas!' : after ? 'Merry Christmas' : 'Let’s celebrate Jesus’s birthday';
+            this.title.textContent = state.christmas ? 'Happy birthday, Jesus!' : after ? 'Happy birthday, Jesus' : 'Let’s celebrate Jesus’s birthday';
         }
         if (this.sleeps) {
             this.sleeps.textContent = state.christmas ? 'Joy to the world, the Lord is come'
@@ -2173,7 +2173,7 @@ class CountdownUI {
         const state = ChristmasCountdown.at(this.now());
         this.onSnowLevel(ChristmasCountdown.snowLevel(state));
         const season = ChristmasCountdown.season(this.now());
-        let text = 'Merry Christmas!';
+        let text = 'Happy birthday, Jesus!';
         let clock = '';
         if (season.name === 'twelve' || season.name === 'epiphany') {
             text = ChristmasCountdown.seasonLine(season);

@@ -39,7 +39,7 @@ describe('ChristmasCountdown', () => {
     test('the line under the clock', () => {
         expect(ChristmasCountdown.sleepsLine(at(2026, 10, 28, 8, 0, 0))).toBe('27 sleeps to go');
         expect(ChristmasCountdown.sleepsLine(at(2026, 11, 24, 8, 0, 0))).toBe('Just 1 sleep to go — it’s Christmas Eve');
-        expect(ChristmasCountdown.sleepsLine(at(2026, 11, 25, 8, 0, 0))).toBe('Merry Christmas!');
+        expect(ChristmasCountdown.sleepsLine(at(2026, 11, 25, 8, 0, 0))).toBe('Happy birthday, Jesus!');
     });
 
     test('snow gets steadily heavier over the last 30 days', () => {
@@ -519,7 +519,7 @@ describe('CountdownUI', () => {
         expect(onSnowLevel).toHaveBeenLastCalledWith(expect.closeTo(1 - (4 * 86400 + 16 * 3600) / (30 * 86400), 6));
         expect(text(make([2026, 11, 24, 8, 0, 0]).btn)).toBe('1 sleep until Christmas');
         const day = make([2026, 11, 25, 8, 0, 0]).btn;
-        expect(text(day)).toBe('Merry Christmas!');
+        expect(text(day)).toBe('Happy birthday, Jesus!');
         expect(day.querySelector('.countdown-btn-clock').textContent).toBe('');
     });
 
@@ -597,7 +597,7 @@ describe('CountdownUI', () => {
         advance(ui, 1);
         expect(root.classList.contains('is-christmas')).toBe(true);
         expect(root.classList.contains('final-ten')).toBe(false);
-        expect(document.getElementById('countdownTitle').textContent).toBe('Merry Christmas!');
+        expect(document.getElementById('countdownTitle').textContent).toBe('Happy birthday, Jesus!');
         expect(document.getElementById('countdownBig').textContent).toBe('');
         expect(document.getElementById('countdownSleeps').textContent).toBe('Joy to the world, the Lord is come');
         expect(document.getElementById('countdownVerse').textContent).toMatch(/For God so loved the world.*John 3:16, ESV$/);
@@ -1026,7 +1026,7 @@ describe('CountdownUI', () => {
             expect(root.classList.contains('is-after')).toBe(true);
             expect(root.classList.contains('is-christmas')).toBe(false);
             expect(document.getElementById('countdownEyebrow').textContent).toBe('The twelve days of Christmas');
-            expect(document.getElementById('countdownTitle').textContent).toBe('Merry Christmas');
+            expect(document.getElementById('countdownTitle').textContent).toBe('Happy birthday, Jesus');
             expect(document.getElementById('countdownSleeps').textContent).toBe('The third day of Christmas');
             expect(document.getElementById('countdownDate').textContent).toBe('The wise men are 10 days away');
             expect(document.getElementById('countdownVerse').textContent).toMatch(/Matthew 2:1, ESV$/);
