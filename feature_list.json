@@ -466,5 +466,14 @@
     "priority": 59,
     "depends_on": [],
     "passes": true
+  },
+  {
+    "id": "sheep-stir-more",
+    "category": "functional",
+    "description": "The countdown's sheep move a bit more (owner, 2026-12-08): in both living films (shelter and shepherds' field) the heads lift and turn about twice as far and the ears flick further; in the field the grazing sheep crop the grass in small tugs while their heads are down. Same slow 12-second loop; every frame of every sheep looked at; art/countdown.py's stray check passes (field 0.164, shelter 0.061).",
+    "verification": "npx playwright test tests/e2e/countdown.spec.js -g \"living field|living shelter\"",
+    "priority": 60,
+    "depends_on": [],
+    "passes": true
   }
 ]

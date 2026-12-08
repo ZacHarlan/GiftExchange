@@ -764,3 +764,13 @@ Owner: "make the trees sway a bit more". CountdownScene.lean doubled (0.0045 -> 
 height, a 200-px tree ~3 px), the same slow periods (8.3 s / 4.9 s, 37 s gusts). Unit test bounds moved (most
 0.012-0.0165, quickest < 0.011/s; fails at the old strength). Looked at the crowns at full lean (1920x1080): no
 ghosting or holes; earlier 0.05 check already covers it.
+
+=== 2026-12-08 — The sheep move a bit more ===
+Owner: "make the sheep move a bit more too". art/countdown.py: sheep_stir ear flick 12 -> 20 deg; shelter ways about
+doubled (lamb lift 12 / look 22, ewe standing 13 / 14, ewe at rest 8 / 18); field ways lift 8-12, look 20-32, and
+the grazing sheep crop the grass while the head is down (up to 5 deg, 6 tugs a loop). Re-rendered both loops
+(`bash art/render.sh watch alive`; old frames kept in art/build/alive-prev). Stray checks: field 0.164, shelter
+0.061. Every frame of every sheep looked at (contact sheets, all states): nothing comes apart, loops close.
+Old-vs-new side by side: the field's sheep visibly turn further; in the shelter the change is small (the lamb faces
+away, the resting ewe's head is seen end-on), the ewe's ear flick is the clearest. A render run was cut off once
+when the session ended; restarted detached (nohup) and it carried on from the frames on disk.
