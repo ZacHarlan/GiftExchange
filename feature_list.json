@@ -278,7 +278,7 @@
   {
     "id": "christmas-countdown",
     "category": "functional",
-    "description": "Countdown to Christmas (countdown.js): full-screen Nativity scene opened from #countdownBtn (which shows the sleeps left) or a #countdown link. A Blender-rendered picture of first-century Bethlehem at night (assets/countdown-land.webp: a dry-stone and timber animal shelter with a reed roof, lit by clay oil lamps; Mary, Joseph, the child in swaddling bands in a stone manger; Awassi sheep; olive trees, the shepherds' watch fire, the flat-roofed village on its ridge; no snow; shepherds and Magi come and go, see countdown-advent) under a live-drawn starry sky and Star of Bethlehem whose light falls on the shelter. Flip clock for days/hours/minutes/seconds in the viewer's time zone, the day's verse beneath; one big number for the last ten seconds; all of 25 December is Merry Christmas (Isaiah 9:6, the star at its brightest, church bells); from the 26th it counts to next year. F = full screen, Esc = close, controls hide when idle, display kept awake where supported, reduced-motion shows a still scene. #countdown=finale previews the last 20 seconds. Hidden in the Hanukkah theme.",
+    "description": "Countdown to Christmas (countdown.js): full-screen Nativity scene opened from #countdownBtn (which shows the sleeps left) or a #countdown link. A Blender-rendered picture of first-century Bethlehem at night (assets/countdown-land.webp: a dry-stone and timber animal shelter with a reed roof, lit by clay oil lamps; Mary, Joseph, the child in swaddling bands in a stone manger; Awassi sheep; olive trees, the shepherds' watch fire, the flat-roofed village on its ridge; no snow; shepherds and Magi come and go, see countdown-advent) under a live-drawn starry sky and Star of Bethlehem whose light falls on the shelter. Flip clock for days/hours/minutes/seconds in the viewer's time zone, the day's verse beneath; one big number for the last ten seconds; all of 25 December is Happy birthday, Jesus (Isaiah 9:6, the star at its brightest, church bells); from the 26th it counts to next year. F = full screen, Esc = close, controls hide when idle, display kept awake where supported, reduced-motion shows a still scene. #countdown=finale previews the last 20 seconds. Hidden in the Hanukkah theme.",
     "verification": "npx jest tests/unit/countdown.test.js tests/architecture && npx playwright test tests/e2e/countdown.spec.js",
     "priority": 36,
     "passes": true
@@ -405,6 +405,24 @@
     "depends_on": [
       "sounds-in-key"
     ],
+    "passes": true
+  },
+  {
+    "id": "happy-birthday-jesus",
+    "category": "functional",
+    "description": "On Christmas Day the countdown greets with \"Happy birthday, Jesus!\" (title, the line under the clock, the button on the main page) and through the twelve days its title reads \"Happy birthday, Jesus\", in place of \"Merry Christmas\".",
+    "verification": "npx jest tests/unit/countdown.test.js && npx playwright test tests/e2e/countdown.spec.js -g \"finale|twelve\"",
+    "priority": 54,
+    "depends_on": [],
+    "passes": true
+  },
+  {
+    "id": "fire-no-stub",
+    "category": "functional",
+    "description": "Under the night scene's living watch fire the picture holds only the ring of stones and the logs: art/post.py paints the rendered flames out whole (every white-hot pixel round the fire, before the bloom) in the far layer and the shepherds' field patch, so no white-hot stub of the old flames stands beneath the drawn ones.",
+    "verification": "npx playwright test tests/e2e/countdown.spec.js -g \"white-hot|watch fire\"",
+    "priority": 55,
+    "depends_on": [],
     "passes": true
   }
 ]

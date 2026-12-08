@@ -705,3 +705,17 @@ Jesus’s birthday" (the eyebrow above it already says "Counting down to Christm
 "Merry Christmas!" on the day and in the twelve days is unchanged. .countdown-title gets text-wrap: balance so the
 longer line breaks "Let’s celebrate / Jesus’s birthday" instead of leaving "birthday" alone. Checked at 1920x1080,
 1280x720, 390x844 (two even lines) and 844x390 (one line); clear of the clock at every size.
+
+=== 2026-12-07 — Happy birthday, Jesus; the watch fire without a white stub ===
+PR #57 merged and live (title). Owner: change Merry Christmas to "Happy birthday, Jesus". countdown.js: the title on
+25 December and ChristmasCountdown.sleepsLine and the main page's button then say "Happy birthday, Jesus!"; the
+title through the twelve days "Happy birthday, Jesus". Tests updated.
+Owner, mid-change: "the campfire looks weird again... there shouldn't be a white hot tower under the flames". Cause:
+art/post.py painted out only the upper part of the render's flame cones (an ellipse, after the bloom), so their
+white-hot bases between the stones and a blurred grey disc stayed in countdown-land.webp and the shepherds' field
+patch under the living fire. post.py now has flames_out(): every pixel round the fire whose darkest channel is over
+200, widened 3 px, is painted from its surroundings on the raw render before the bloom (land, and any stage patch
+over the fire). Re-ran `python3 art/post.py countdown` on the 5 Dec renders: only countdown-land.webp (fire, plus
+WebP noise in dark foliage) and countdown-shepherds-field.webp changed; patch boxes unchanged. New e2e test reads
+both pictures round COUNTDOWN_LAND.fire for white-hot pixels: 32 in the old, 0 now. Looked at close-ups on dec1,
+dec7, dec24: the drawn flames sit on the stones, nothing under them.

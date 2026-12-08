@@ -44,7 +44,7 @@ test.describe('Countdown to Christmas', () => {
         expect(errors).toEqual([]);
     });
 
-    test('the finale link runs the last seconds and arrives at Merry Christmas', async ({ page }) => {
+    test('the finale link runs the last seconds and arrives at Happy birthday, Jesus', async ({ page }) => {
         // The still scene: this test is about the clock, and fast-forwarding 22 seconds of
         // drawn frames is too slow on a machine without a graphics card.
         await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -55,7 +55,7 @@ test.describe('Countdown to Christmas', () => {
         await expect(page.locator('#countdownScreen')).toHaveClass(/final-ten/);
         await expect(page.locator('#countdownBig')).toBeVisible();
         await page.clock.runFor(10000);
-        await expect(page.locator('#countdownTitle')).toHaveText('Merry Christmas!');
+        await expect(page.locator('#countdownTitle')).toHaveText('Happy birthday, Jesus!');
         await expect(page.locator('#countdownClock')).toBeHidden();
     });
 
@@ -325,7 +325,7 @@ test.describe('Countdown to Christmas', () => {
     test('the twelve days: after Christmas the clock gives way to the day of Christmas, and on Epiphany the wise men arrive', async ({ page }) => {
         await page.clock.install({ time: new Date(2026, 10, 28, 8, 17, 30) });
         await page.goto('/#countdown=dec27');
-        await expect(page.locator('#countdownTitle')).toHaveText('Merry Christmas');
+        await expect(page.locator('#countdownTitle')).toHaveText('Happy birthday, Jesus');
         await expect(page.locator('#countdownSleeps')).toHaveText('The third day of Christmas');
         await expect(page.locator('#countdownDate')).toHaveText('The wise men are 10 days away');
         await expect(page.locator('#countdownClock')).toBeHidden();
@@ -454,6 +454,38 @@ test.describe('Countdown to Christmas', () => {
             seen.add((await look()).mark);
         }
         expect(seen.size).toBeGreaterThan(2);
+    });
+
+    test('under the living fire the pictures hold only stones and logs: no white-hot stub of rendered flame', async ({ page }) => {
+        await page.goto('/');
+        // The far layer and the shepherds' patch round the fire are read as they are, pixel by
+        // pixel, about where the fire sits: nothing there is white-hot (every channel bright).
+        const hot = await page.evaluate(async () => {
+            const spots = [['assets/countdown-land.webp', [0, 0, 1, 1]], [COUNTDOWN_LAND.patches['shepherds-field'].src, COUNTDOWN_LAND.patches['shepherds-field'].box]];
+            const [fx, fy] = COUNTDOWN_LAND.fire;
+            const found = {};
+            for (const [src, [x0, y0, x1, y1]] of spots) {
+                const img = new Image();
+                img.src = src;
+                await img.decode();
+                const c = document.createElement('canvas');
+                c.width = img.naturalWidth;
+                c.height = img.naturalHeight;
+                const g = c.getContext('2d');
+                g.drawImage(img, 0, 0);
+                // The fire's place in this picture, and a box round it reaching from above the
+                // flames' old tips down past the stones (in pixels of the whole 2560-wide scene).
+                const sx = c.width / (x1 - x0), sy = c.height / (y1 - y0);
+                const cx = (fx - x0) * sx, cy = (fy - y0) * sy, px = sx / 2560;
+                const box = [cx - 22 * px, cy - 32 * px, 46 * px, 52 * px].map(Math.round);
+                const d = g.getImageData(...box).data;
+                let n = 0;
+                for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128 && Math.min(d[i], d[i + 1], d[i + 2]) > 215) n++;
+                found[src] = n;
+            }
+            return found;
+        });
+        for (const n of Object.values(hot)) expect(n).toBe(0);
     });
 
     test('the living shelter: its film is asked for with the story, and never when motion is unwelcome', async ({ page, browser }) => {
