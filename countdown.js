@@ -1523,7 +1523,10 @@ class CountdownScene {
     drawFire(ctx, t) {
         const { x, y } = this.at.fire;
         const u = this.at.dw * 0.0021;             // half the width of the fire: knee-high to the men beside it
-        paintFire(ctx, x, y + u * 1.25, u, this.drift ? t : 3, this.warm, this.sparks);   // a still scene shows one moment of it
+        // It burns on the logs in the ring of stones, which lie 2.9 of u below the fire's mark in
+        // the picture (once the rendered flames were painted out whole, a fire set any higher
+        // hung in the air).
+        paintFire(ctx, x, y + u * 2.9, u, this.drift ? t : 3, this.warm, this.sparks);   // a still scene shows one moment of it
     }
 
     // The oil lamps breathe very slightly, like real flames: the whole lit shelter with them,

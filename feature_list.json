@@ -435,5 +435,16 @@
       "happy-birthday-jesus"
     ],
     "passes": true
+  },
+  {
+    "id": "fire-on-the-ground",
+    "category": "functional",
+    "description": "The night scene's living watch fire stands on the logs in its ring of stones (its flames rise from 2.9 of u below the fire's mark, where the rendered flames stood), not in the air above them.",
+    "verification": "npx jest tests/unit/countdown.test.js -t \"ring of stones, not in the air\" && npx playwright test tests/e2e/countdown.spec.js -g \"watch fire|white-hot\"",
+    "priority": 57,
+    "depends_on": [
+      "fire-no-stub"
+    ],
+    "passes": true
   }
 ]

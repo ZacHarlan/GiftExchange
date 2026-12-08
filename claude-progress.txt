@@ -729,3 +729,11 @@ stands a little further from the clock). On Christmas Day "Happy birthday, Jesu
 the comma, not "Happy / birthday, Jesus!". New e2e test measures each line's ink (canvas, the title's font) against
 the box at five day/size pairs; fails without the padding. Checked dec7, dec25, dec28 at 1920x1080, 1440x900,
 390x844, 844x390, 360x640: no overflow, title clear of the clock / line below.
+
+=== 2026-12-07 — The watch fire on the ground ===
+PR #59 merged (title letters). Owner: "now the fire is hovering in mid air". Cause: CountdownScene.drawFire set the
+drawn fire's foot 1.25u below COUNTDOWN_LAND.fire (u = 0.0021 of the picture's width); the rendered flames' bases
+(on the logs) were 2.7u below it and the ring's front stones about 4u, so the drawn fire stood ~7 px (2560 scale)
+above the logs, a gap the white stub of rendered flame had filled until PR #58 painted it out. Foot now 2.9u.
+Unit test: drawFire's tongues start between 2.6u and 3.4u below the mark (fails on 1.25u). Looked at close-ups
+(DSF 2 and 4) on dec7 and dec24: the flames rise from the ring of stones with the ember glow on the ground.
