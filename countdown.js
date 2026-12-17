@@ -86,15 +86,15 @@ class ChristmasCountdown {
 
     // The Christmas story as it unfolds, for the date on `now`'s own calendar:
     //   verse      what is read under the picture today ({ text, ref }): from 1 to 25 December
-    //              a verse of that day's reading (READINGS). After Christmas: John 1:14, then
-    //              the Magi's journey, Matthew 2:1-11.
-    //   shepherds  'field' (keeping watch by their fire), 'road' (the morning of the 20th, the
-    //              day "they went with haste") or 'manger' (from that afternoon until
-    //              Christmas Day; then "the shepherds returned")
+    //              a verse of that day's reading (READINGS). After Christmas: the angels and
+    //              the shepherds (Luke 2), then the Magi's journey, Matthew 2:1-11.
+    //   shepherds  'field' (keeping watch by their fire, all through Advent), 'road' (from 11
+    //              on Christmas Eve night, when "they went with haste") or 'manger' (Christmas
+    //              Day; then "the shepherds returned")
     //   magi       null, or how near the caravan has come: 'far', 'mid', 'near' — and 'manger'
     //              on Epiphany, 6 January, when they kneel with their gifts
-    //   host       true on the days the angel and the heavenly host appear to the shepherds
-    //              (the 18th and 19th, Luke 2:8-14)
+    //   host       true while the angel and the heavenly host are over the shepherds' field:
+    //              Christmas Eve from 9 at night (Luke 2:8-14), the night Jesus is born
     //   star       0..1, how bright the star has grown (it grows through the last 30 days)
 //   doors      how many doors of the Advent calendar are open (null outside the season)
     //   season     see season()
@@ -125,9 +125,10 @@ class ChristmasCountdown {
         if (season.name !== 'advent') return story;
         const day = season.day;
         story.verse = ChristmasCountdown.VERSES[day];
-        story.shepherds = day <= 19 ? 'field' : day === 20 && now.getHours() < 12 ? 'road' : 'manger';
+        const hour = now.getHours();
+        story.shepherds = day === 24 && hour >= 23 ? 'road' : 'field';
         story.magi = day <= 11 ? 'far' : day <= 20 ? 'mid' : 'near';
-        story.host = day === 18 || day === 19;
+        story.host = day === 24 && hour >= 21;
         return story;
     }
 
@@ -161,18 +162,19 @@ class ChristmasCountdown {
     // Every verse on this screen is from the ESV (owner's wish, 2026-12-01), word for word; where
     // a verse is taken out of a longer speech, the quotation mark left hanging at its start or
     // end is not kept.
-    // 26 December (index 0) to Epiphany, 6 January (index 11).
+    // 26 December (index 0) to Epiphany, 6 January (index 11): the angels' news, the host and
+    // the shepherds at the manger (26-28), then the Magi's journey, Matthew 2:1-11.
     static get AFTER_VERSES() {
         const v = (ref, text) => ({ ref, text });
         return [
-            v('John 1:14', 'And the Word became flesh and dwelt among us, and we have seen his glory, glory as of the only Son from the Father, full of grace and truth.'),
+            v('Luke 2:10–11', 'And the angel said to them, “Fear not, for behold, I bring you good news of great joy that will be for all the people. For unto you is born this day in the city of David a Savior, who is Christ the Lord.'),
+            v('Luke 2:14', 'Glory to God in the highest, and on earth peace among those with whom he is pleased!'),
+            v('Luke 2:16', 'And they went with haste and found Mary and Joseph, and the baby lying in a manger.'),
             v('Matthew 2:1', 'Now after Jesus was born in Bethlehem of Judea in the days of Herod the king, behold, wise men from the east came to Jerusalem,'),
             v('Matthew 2:2', 'saying, “Where is he who has been born king of the Jews? For we saw his star when it rose and have come to worship him.”'),
-            v('Matthew 2:3', 'When Herod the king heard this, he was troubled, and all Jerusalem with him;'),
             v('Matthew 2:4', 'and assembling all the chief priests and scribes of the people, he inquired of them where the Christ was to be born.'),
             v('Matthew 2:5', 'They told him, “In Bethlehem of Judea, for so it is written by the prophet:'),
             v('Matthew 2:6', 'And you, O Bethlehem, in the land of Judah, are by no means least among the rulers of Judah; for from you shall come a ruler who will shepherd my people Israel.'),
-            v('Matthew 2:7', 'Then Herod summoned the wise men secretly and ascertained from them what time the star had appeared.'),
             v('Matthew 2:8', 'And he sent them to Bethlehem, saying, “Go and search diligently for the child, and when you have found him, bring me word, that I too may come and worship him.”'),
             v('Matthew 2:9', 'After listening to the king, they went on their way. And behold, the star that they had seen when it rose went before them until it came to rest over the place where the child was.'),
             v('Matthew 2:10', 'When they saw the star, they rejoiced exceedingly with great joy.'),
@@ -182,7 +184,10 @@ class ChristmasCountdown {
 
     // The 25 days of Advent (index 0 is unused): the day's reading and its theme, as the owner
     // set them out on 2026-12-01 (the promise of a Savior, preparing the way, the birth of
-    // Jesus, the gift of salvation), and one verse of that reading to show.
+    // Jesus, the gift of salvation), and one verse of that reading to show. Owner's rule,
+    // 2026-12-17: Jesus is born on Christmas Day and not a day before, so nothing that happens
+    // after the birth (the angels, the shepherds, the wise men) is read in Advent. The 17th to
+    // the 24th wait for him; the 25th is the birth; the shepherds and the Magi follow after.
     static get READINGS() {
         const r = (reading, theme, ref, text) => ({ reading, theme, ref, text });
         return [null,
@@ -202,15 +207,15 @@ class ChristmasCountdown {
             r('Matthew 1:18–25', 'Joseph trusts God’s plan', 'Matthew 1:21', 'She will bear a son, and you shall call his name Jesus, for he will save his people from their sins.'),
             r('Luke 1:67–79', 'Zechariah’s prophecy', 'Luke 1:78–79', 'because of the tender mercy of our God, whereby the sunrise shall visit us from on high to give light to those who sit in darkness and in the shadow of death, to guide our feet into the way of peace.'),
             r('Luke 2:1–5', 'The journey to Bethlehem', 'Luke 2:4', 'And Joseph also went up from Galilee, from the town of Nazareth, to Judea, to the city of David, which is called Bethlehem, because he was of the house and lineage of David,'),
-            r('Luke 2:6–7', 'Jesus is born', 'Luke 2:7', 'And she gave birth to her firstborn son and wrapped him in swaddling cloths and laid him in a manger, because there was no place for them in the inn.'),
-            r('Luke 2:8–12', 'Good news of great joy', 'Luke 2:10–11', 'And the angel said to them, “Fear not, for behold, I bring you good news of great joy that will be for all the people. For unto you is born this day in the city of David a Savior, who is Christ the Lord.'),
-            r('Luke 2:13–14', 'Glory to God in the highest', 'Luke 2:14', 'Glory to God in the highest, and on earth peace among those with whom he is pleased!'),
-            r('Luke 2:15–20', 'The shepherds visit Jesus', 'Luke 2:16', 'And they went with haste and found Mary and Joseph, and the baby lying in a manger.'),
-            r('Matthew 2:1–12', 'The wise men worship Jesus', 'Matthew 2:11', 'And going into the house, they saw the child with Mary his mother, and they fell down and worshiped him. Then, opening their treasures, they offered him gifts, gold and frankincense and myrrh.'),
+            r('Psalm 130:5–8', 'Waiting for the Lord', 'Psalm 130:5–6', 'I wait for the LORD, my soul waits, and in his word I hope; my soul waits for the Lord more than watchmen for the morning, more than watchmen for the morning.'),
+            r('Isaiah 52:7–10', 'Good news is on its way', 'Isaiah 52:7', 'How beautiful upon the mountains are the feet of him who brings good news, who publishes peace, who brings good news of happiness, who publishes salvation, who says to Zion, “Your God reigns.”'),
             r('John 1:1–5', 'Jesus is the eternal Word', 'John 1:5', 'The light shines in the darkness, and the darkness has not overcome it.'),
-            r('John 1:9–14', 'The Word became flesh', 'John 1:14', 'And the Word became flesh and dwelt among us, and we have seen his glory, glory as of the only Son from the Father, full of grace and truth.'),
+            r('Philippians 2:5–8', 'The King who made himself nothing', 'Philippians 2:7', 'but made himself nothing, taking the form of a servant, being born in the likeness of men.'),
+            r('Psalm 24:7–10', 'Make room for the King of glory', 'Psalm 24:7', 'Lift up your heads, O gates! And be lifted up, O ancient doors, that the King of glory may come in.'),
             r('Galatians 4:4–7', 'God sent His Son to redeem us', 'Galatians 4:4–5', 'But when the fullness of time had come, God sent forth his Son, born of woman, born under the law, to redeem those who were under the law, so that we might receive adoption as sons.'),
+            r('John 1:9–14', 'The true light was coming', 'John 1:9', 'The true light, which enlightens everyone, was coming into the world.'),
             r('John 3:16–17', 'God’s greatest gift', 'John 3:16', 'For God so loved the world, that he gave his only Son, that whoever believes in him should not perish but have eternal life.'),
+            r('Luke 2:1–20', 'Jesus is born', 'Luke 2:7', 'And she gave birth to her firstborn son and wrapped him in swaddling cloths and laid him in a manger, because there was no place for them in the inn.'),
         ];
     }
 
@@ -274,21 +279,13 @@ const ADVENT_FLAMES = {
     12: [[0.9777, 0.4163, 0.00163]],
     14: [[0.3318, 0.8185, 0.00215]],
     15: [[0.7282, 0.2471, 0.01156]],
-    17: [[0.7245, 0.9516, 0.00256]],
-    20: [[0.3353, 0.8434, 0.00192], [0.1562, 0.469, 0.00122]],
-    21: [[0.3353, 0.8434, 0.00192], [0.1562, 0.469, 0.00122]],
-    22: [[0.6331, 0.7083, 0.0012]],
-    23: [[0.3195, 0.9219, 0.00233], [0.829, 0.4356, 0.0014], [0.137, 0.5048, 0.0014]],
-    24: [[0.5589, 0.827, 0.0012], [0.555, 0.756, 0.0012]],
 };
 
-// A watch fire in a day's picture (the shepherds' on the 18th): [x, y, u], where it sits on the
+// A watch fire in a day's picture (none now: the shepherds' was on the old 18th): [x, y, u], where it sits on the
 // ground, as fractions of the picture's width and height, and half its width as a fraction of
 // the picture's width. The render leaves only the ring of stones and the logs; the page lights it
 // with paintFire, the night scene's own fire.
-const ADVENT_FIRES = {
-    18: [[0.3375, 0.8833, 0.013]],
-};
+const ADVENT_FIRES = {};
 
 // Further on Faith Through Time, for each day: [kind, slug, the words of the link]. `prophecy`
 // opens the promise and its fulfilment side by side (the Old Testament promise on its own day,
@@ -312,15 +309,15 @@ const ADVENT_DEEPER = {
     14: [['prophecy', 'born-of-a-virgin', 'Promise kept: born of a virgin'], ['person', 'joseph-of-nazareth', 'Joseph, on the timeline']],
     15: [['event', 'birth-of-john-the-baptist', 'The birth of John the Baptist, on the timeline']],
     16: [['prophecy', 'born-in-bethlehem', 'Promise kept: born in Bethlehem'], ['event', 'birth-of-jesus', 'The birth of Jesus, on the timeline']],
-    17: [['prophecy', 'born-in-bethlehem', 'Promise kept: born in Bethlehem'], ['event', 'birth-of-jesus', 'The birth of Jesus, on the timeline']],
-    18: [['event', 'birth-of-jesus', 'The birth of Jesus, on the timeline']],
-    19: [['event', 'birth-of-jesus', 'The birth of Jesus, on the timeline']],
-    20: [['event', 'birth-of-jesus', 'The birth of Jesus, on the timeline']],
-    21: [['prophecy', 'born-in-bethlehem', 'Promise kept: born in Bethlehem'], ['event', 'visit-of-the-magi-and-flight-into-egypt', 'The Magi and the flight into Egypt, on the timeline']],
-    22: [['event', 'john-written', 'When John wrote his Gospel, on the timeline']],
+    17: [['event', 'birth-of-jesus', 'What the watchmen waited for: the birth of Jesus, on the timeline']],
+    18: [['person', 'isaiah', 'Isaiah, on the timeline']],
+    19: [['event', 'john-written', 'When John wrote his Gospel, on the timeline']],
+    20: [['person', 'paul', 'Paul, who wrote it, on the timeline']],
+    21: [['person', 'david', 'David, whose psalm it is, on the timeline']],
+    22: [['event', 'galatians-written', 'When Paul wrote to the Galatians, on the timeline']],
     23: [['person', 'jesus', 'Jesus, on the timeline']],
-    24: [['event', 'galatians-written', 'When Paul wrote to the Galatians, on the timeline']],
-    25: [['event', 'birth-of-jesus', 'The birth of Jesus, on the timeline'], ['person', 'jesus', 'Jesus, on the timeline']],
+    24: [['event', 'john-written', 'When John wrote his Gospel, on the timeline']],
+    25: [['prophecy', 'born-in-bethlehem', 'Promise kept: born in Bethlehem'], ['event', 'birth-of-jesus', 'The birth of Jesus, on the timeline']],
 };
 
 // What is behind each door, 1-25 (index 0 is unused): the day's reading and theme (see
@@ -329,13 +326,15 @@ const ADVENT_DEEPER = {
 // over it so that one thing in the scene stirs; a day in NO_PICTURE_YET has none and shows
 // its words alone), the sound heard as the door opens and, from the 20th, a few bars of a
 // carol (both are effects of SoundService in script.js).
-const NO_PICTURE_YET = [];
+// 17-24: their old pictures showed the child, who is not born until the 25th (2026-12-17); new
+// ones are to come.
+const NO_PICTURE_YET = [17, 18, 19, 20, 21, 22, 23, 24];
 const ADVENT_DAYS = [null,
     ['wind'], ['sheep'], ['chime'], ['harp'], ['lullaby'],
     ['chime'], ['sheep'], ['wind'], ['chime'], ['harp'],
     ['harp'], ['knock'], ['harp'], ['chime'], ['lullaby'],
-    ['hooves'], ['lullaby'], ['harp'], ['glory'], ['footsteps', 'carol-manger'],
-    ['chime', 'carol-noel'], ['chime', 'carol-town'], ['lullaby', 'carol-child'], ['glory', 'carol-angels'], ['glory', 'carol-joy'],
+    ['hooves'], ['wind'], ['harp'], ['chime'], ['harp', 'carol-town'],
+    ['chime', 'carol-noel'], ['chime', 'carol-manger'], ['lullaby', 'carol-child'], ['glory', 'carol-angels'], ['glory', 'carol-joy'],
 ].map((entry, day) => entry && {
     day,
     title: ChristmasCountdown.READINGS[day].theme,

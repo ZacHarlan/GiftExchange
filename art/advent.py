@@ -1893,15 +1893,15 @@ def shoot(c):
             carpenter,   # 14 Matthew 1:18-25 Joseph and the angel's light
             named,    # 15 Luke 1:67-79     the tablet: "John is his name"
             journey,  # 16 Luke 2:1-5       small on the long road under the stars
-            born,     # 17 Luke 2:6-7       the family at the manger
-            day13,    # 18 Luke 2:8-12      the glory of the Lord over the shepherds
-            day18,    # 19 Luke 2:13-14     the heavenly host
-            day20,    # 20 Luke 2:15-20     the shepherds at the manger
-            wise_men, # 21 Matthew 2:1-12   the Magi at the manger
-            shining,  # 22 John 1:1-5       the lit shelter in the dark
-            flesh,    # 23 John 1:9-14      mother and child, close
-            fullness, # 24 Galatians 4:4-7  day breaking over Bethlehem
-            day25]    # 25 John 3:16-17     the Nativity under the Star
+            None,     # 17 Psalm 130:5-8   (to come: before the birth, 2026-12-17)
+            None,     # 18 Isaiah 52:7-10  (to come)
+            None,     # 19 John 1:1-5      (to come)
+            None,     # 20 Philippians 2:5-8 (to come)
+            None,     # 21 Psalm 24:7-10   (to come)
+            None,     # 22 Galatians 4:4-7 (to come)
+            None,     # 23 John 1:9-14     (to come)
+            None,     # 24 John 3:16-17    (to come)
+            day25]    # 25 Luke 2:1-20      the Nativity under the Star
     wanted = os.environ.get("ART_ADVENT", "all")
     wanted = list(range(1, 26)) if wanted == "all" else [int(n) for n in wanted.split(",") if n]
     wanted = [n for n in wanted if days[n]]
