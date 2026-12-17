@@ -70,21 +70,26 @@ test.describe('Countdown to Christmas', () => {
         await expect.poll(() => requested.map(r => r[0]).sort()).toEqual(['countdown-magi-near.webp', 'countdown-shepherds-road.webp']);
         expect(requested.every(r => r[1] === 200)).toBe(true);
 
-        // The patches are really painted: the shepherds' place on the road differs from the same place with them in the field.
+        // The patches are really painted: the shepherds' place on the road differs from the same place, the same night, an
+        // hour earlier, with them still in the field. (It is the dead of night, so the two are compared pixel by pixel: in
+        // the dark, lighter and darker pixels would cancel out in a sum.)
         const sample = () => page.evaluate(() => {
             const c = document.getElementById('countdownSky');
-            const d = c.getContext('2d').getImageData(Math.round(c.width * 0.3), Math.round(c.height * 0.64), 60, 60).data;
-            let sum = 0;
-            for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
-            return sum;
+            return Array.from(c.getContext('2d').getImageData(Math.round(c.width * 0.3), Math.round(c.height * 0.64), 60, 60).data);
         });
+        const apart = (a, b) => {
+            let sum = 0;
+            for (let i = 0; i < a.length; i += 4) sum += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+            return sum;
+        };
         await page.clock.runFor(1500);
         const road = await sample();
         await page.goto('about:blank');
-        await page.goto('/#countdown=dec5');
-        await expect(page.locator('#countdownVerse')).toContainText('Isaiah 9:6, ESV');
+        await page.clock.setSystemTime(new Date(2026, 10, 28, 22, 30, 0));
+        await page.goto('/#countdown=dec24');
+        await expect(page.locator('#countdownVerse')).toContainText('John 3:16, ESV');
         await page.clock.runFor(1500);
-        expect(Math.abs((await sample()) - road)).toBeGreaterThan(2000);
+        expect(apart(road, await sample())).toBeGreaterThan(8000);         // ~19000; two loads at 22:30 differ by ~2000 (fire, stars)
     });
 
     test('the music button is the page’s own music switch, and the link button copies a shareable address', async ({ page, context }) => {
@@ -260,19 +265,15 @@ test.describe('Countdown to Christmas', () => {
         await expect(day.locator('[data-part="title"]')).toHaveText('The promise of John the Baptist');
         await expect(day.locator('[data-part="art"]')).toHaveAttribute('src', 'assets/advent-09.webp');
         await expect(day.locator('[data-part="art"]')).toBeVisible();
-        // A day whose picture has a lamp: its flame is drawn alight over the wick; a day without has none
+        // The pictures are photographs: a lamp burns in the photograph itself, with no flame drawn over it
         await expect(day.locator('[data-part="flames"]')).toBeHidden();
         await doors.nth(2).click();                                           // 3 December: the scroll of Isaiah by lamplight
         await expect(day.locator('[data-part="title"]')).toHaveText('The promise of Immanuel');
-        const flames = day.locator('[data-part="flames"]');
-        await expect(flames).toBeVisible();
-        const painted = await flames.evaluate(c => {
-            const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-            let n = 0;
-            for (let i = 3; i < data.length; i += 4) if (data[i] > 60) n++;
-            return n;
-        });
-        expect(painted).toBeGreaterThan(20);
+        await expect(day.locator('[data-part="art"]')).toHaveAttribute('src', 'assets/advent-03.webp');
+        await expect(day.locator('[data-part="art"]')).toBeVisible();
+        await expect(day.locator('[data-part="flames"]')).toBeHidden();
+        await expect(day.locator('[data-part="alive"]')).toBeHidden();        // no second take to fade in
+        await expect(day).not.toHaveClass(/words-only/);
         await page.keyboard.press('Escape');                                  // shuts the door, not the screen
         await expect(day).toBeHidden();
         await expect(page.locator('#countdownScreen')).toBeVisible();
@@ -327,8 +328,11 @@ test.describe('Countdown to Christmas', () => {
         await expect(page.locator('#countdownSleeps')).toHaveText('The third day of Christmas');
         await expect(page.locator('#countdownDate')).toHaveText('The wise men are 10 days away');
         await expect(page.locator('#countdownClock')).toBeHidden();
-        await expect(page.locator('#countdownVerse')).toContainText('Matthew 2:1');
+        await expect(page.locator('#countdownVerse')).toContainText('Luke 2:14');    // the angels' news on 26-28 December, then the Magi
         await expect(page.locator('#countdownCalendar .cd-door.open')).toHaveCount(25);
+        await page.goto('about:blank');
+        await page.goto('/#countdown=dec29');
+        await expect(page.locator('#countdownVerse')).toContainText('Matthew 2:1');
 
         const magi = page.waitForResponse(r => /countdown-magi-manger\.webp/.test(r.url()));
         await page.goto('about:blank');
@@ -341,6 +345,7 @@ test.describe('Countdown to Christmas', () => {
 
     test('picture mode moves a small clock into the corner and leaves the scene the screen', async ({ page }) => {
         await page.setViewportSize({ width: 1600, height: 900 });
+        await page.clock.install({ time: new Date(2026, 10, 28, 8, 17, 30) });   // a fixed day: the big clock's width depends on the count
         await page.goto('/#countdown');
         const big = await page.locator('#countdownClock').boundingBox();
         await page.click('#countdownLayout');
