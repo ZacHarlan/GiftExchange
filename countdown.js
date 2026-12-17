@@ -268,18 +268,11 @@ class ChristmasCountdown {
 // --- The Advent calendar's days ---
 
 // Where a lamp burns in a day's picture: [x, y, size] of each flame, as fractions of the
-// picture's width, height and width (the wick's tip; half the flame's width). The renders
-// have no flame of their own there: art/advent.py leaves it out and notes the place in
-// art/build/advent.json.
-const ADVENT_FLAMES = {
-    2: [[0.4875, 0.8195, 0.0012]],
-    3: [[0.808, 0.3559, 0.00855]],
-    10: [[0.3324, 0.6903, 0.00214]],
-    11: [[0.4019, 0.5501, 0.00144]],
-    12: [[0.9777, 0.4163, 0.00163]],
-    14: [[0.3318, 0.8185, 0.00215]],
-    15: [[0.7282, 0.2471, 0.01156]],
-};
+// picture's width, height and width (the wick's tip; half the flame's width), drawn alive by
+// paintFlame. None now: the pictures are photographs (2026-12-17, made from
+// art/advent-photo-prompts.md) and their lamps burn in the photograph itself. A picture with
+// its flame left out would list it here.
+const ADVENT_FLAMES = {};
 
 // A watch fire in a day's picture (none now: the shepherds' was on the old 18th): [x, y, u], where it sits on the
 // ground, as fractions of the picture's width and height, and half its width as a fraction of
@@ -321,14 +314,15 @@ const ADVENT_DEEPER = {
 };
 
 // What is behind each door, 1-25 (index 0 is unused): the day's reading and theme (see
-// ChristmasCountdown.READINGS), its picture (assets/advent-NN.webp, rendered by
-// art/advent.py; `alive` is the same picture a moment later, which fades slowly in and out
-// over it so that one thing in the scene stirs; a day in NO_PICTURE_YET has none and shows
-// its words alone), the sound heard as the door opens and, from the 20th, a few bars of a
-// carol (both are effects of SoundService in script.js).
-// 17-24: their old pictures showed the child, who is not born until the 25th (2026-12-17); new
-// ones are to come.
-const NO_PICTURE_YET = [17, 18, 19, 20, 21, 22, 23, 24];
+// ChristmasCountdown.READINGS), its picture (assets/advent-NN.webp, a photograph made from the
+// day's prompt in art/advent-photo-prompts.md), the sound heard as the door opens and, from the
+// 20th, a few bars of a carol (both are effects of SoundService in script.js).
+// A day in ADVENT_BREATH also has assets/advent-NNb.webp, the same moment a breath later, which
+// fades slowly in and out over the picture so that one thing in the scene stirs (the photographs
+// have no second take yet). A day in NO_PICTURE_YET has no picture and shows its words alone,
+// never another day's picture.
+const ADVENT_BREATH = [];
+const NO_PICTURE_YET = [];
 const ADVENT_DAYS = [null,
     ['wind'], ['sheep'], ['chime'], ['harp'], ['lullaby'],
     ['chime'], ['sheep'], ['wind'], ['chime'], ['harp'],
@@ -344,7 +338,7 @@ const ADVENT_DAYS = [null,
     sound: entry[0],
     carol: entry[1] || null,
     art: NO_PICTURE_YET.includes(day) ? null : `assets/advent-${String(day).padStart(2, '0')}.webp`,
-    alive: NO_PICTURE_YET.includes(day) ? null : `assets/advent-${String(day).padStart(2, '0')}b.webp`,
+    alive: ADVENT_BREATH.includes(day) && !NO_PICTURE_YET.includes(day) ? `assets/advent-${String(day).padStart(2, '0')}b.webp` : null,
     flames: ADVENT_FLAMES[day] || [],
     fires: ADVENT_FIRES[day] || [],
 });

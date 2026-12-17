@@ -5,7 +5,7 @@ One change from his version: the calendar's pictures are **horizontal 16:9** (16
 
 Jesus is born on the 25th and not before: days 17–24 show the waiting (the watchman, the census, the crowded gate, no room in the guest room), never the child.
 
-Save each result as `assets/advent-NN.webp` (1600×900) and, for the slow fade, a second take of the same moment as `assets/advent-NNb.webp`; then take the day out of `NO_PICTURE_YET` in `countdown.js` and clear its `ADVENT_FLAMES` entry (a photo needs no drawn flame).
+Save each result as `assets/advent-NN.webp` (1600×900). All 25 are in (2026-12-17). For the slow fade, a second take of the same moment goes in as `assets/advent-NNb.webp`, with the day added to `ADVENT_BREATH` in `countdown.js`. A photo needs no drawn flame, so `ADVENT_FLAMES` stays empty.
 
 ## 1 December — God’s first promise of a Savior (Genesis 3:15)
 

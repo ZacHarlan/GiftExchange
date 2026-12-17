@@ -774,3 +774,16 @@ the grazing sheep crop the grass while the head is down (up to 5 deg, 6 tugs a l
 Old-vs-new side by side: the field's sheep visibly turn further; in the shelter the change is small (the lamb faces
 away, the resting ewe's head is seen end-on), the ewe's ear flick is the clearest. A render run was cut off once
 when the session ended; restarted detached (nohup) and it carried on from the frames on disk.
+
+=== 2026-12-17 — Advent calendar: photographs for all 25 days ===
+Owner dropped 25 photos (art/Advent-Images-Dec-01-25/, made from art/advent-photo-prompts.md, 1600x900 WebP) and asked
+to use them. Copied over assets/advent-01..25.webp (kept as dropped); removed the old renders' second takes
+(assets/advent-NNb.webp). countdown.js: NO_PICTURE_YET now empty (days 17-24 have pictures again; looked at all 25:
+none before the 25th shows the child), ADVENT_FLAMES empty (the photos' lamps burn in them), new ADVENT_BREATH (days
+with a second take; none). art/post.py advent refuses to write renders over the photos unless
+ART_ADVENT_REPLACE_PHOTOS=1. Unit tests place their own lamp for the flame painter.
+Also fixed three e2e tests left stale by the "born on Christmas Day" commit on this branch: the shepherds' road patch is
+now compared with the same night an hour earlier (pixel by pixel: ~19000 vs ~2000 noise), 27 Dec reads Luke 2:14 and
+29 Dec Matthew 2:1, picture mode pins its clock (the big clock narrowed once the count went to one digit).
+Looked at close up; two things may not pass the close-up bar (owner's call): 23 Dec glass-paned lanterns on iron wall
+brackets by the inn door; 16 Dec two travellers in round caps that read as modern beanies. (8 Dec's rake is wooden.)

@@ -806,11 +806,12 @@ describe('CountdownUI', () => {
             btn.click();
             const panel = document.getElementById('countdownDay');
             expect(panel.hidden).toBe(true);
-            doors()[16].click();                                           // the 17th: waiting for the Lord, words alone until its picture comes
+            doors()[16].click();                                           // the 17th: waiting for the Lord, the watchman on the wall
             expect(panel.hidden).toBe(false);
             expect(panel.querySelector('[data-part="title"]').textContent).toBe('Waiting for the Lord');
-            expect(panel.querySelector('[data-part="art"]').hasAttribute('src')).toBe(false);
-            expect(panel.classList.contains('words-only')).toBe(true);
+            expect(panel.querySelector('[data-part="art"]').getAttribute('src')).toBe('assets/advent-17.webp');
+            expect(panel.querySelector('[data-part="alive"]').hasAttribute('src')).toBe(false);   // the photographs have no second take
+            expect(panel.classList.contains('words-only')).toBe(false);
             document.getElementById('countdownDayClose').click();
             clock = new Date(2026, 11, 25, 20, 0, 0);                     // Christmas night: every door is open
             ui.tick(false);
@@ -820,7 +821,7 @@ describe('CountdownUI', () => {
             expect(panel.querySelector('[data-part="date"]').textContent).toBe('25 December');
             expect(panel.querySelector('[data-part="title"]').textContent).toBe('Jesus is born');
             expect(panel.querySelector('[data-part="art"]').getAttribute('src')).toBe('assets/advent-25.webp');
-            expect(panel.querySelector('[data-part="alive"]').getAttribute('src')).toBe('assets/advent-25b.webp');
+            expect(panel.querySelector('[data-part="alive"]').hasAttribute('src')).toBe(false);
             const phrases = [...panel.querySelectorAll('.cd-day-phrase')];
             expect(phrases.length).toBeGreaterThanOrEqual(3);
             expect(phrases[0].textContent).toBe('\u201CAnd she gave birth to her firstborn son and wrapped him in swaddling cloths and laid him in a manger, ');
@@ -922,13 +923,13 @@ describe('CountdownUI', () => {
                 expect(info.title.length).toBeGreaterThan(3);
                 expect(SoundService.EFFECTS[info.sound]).toBeInstanceOf(Function);
                 expect(info.reading).toBe(ChristmasCountdown.READINGS[day].reading);
-                // A day has its own picture, or none yet (never another day's): the file is there
-                if (info.art) {
-                    expect(info.art).toBe(`assets/advent-${String(day).padStart(2, '0')}.webp`);
-                    for (const file of [info.art, info.alive]) expect(fs.existsSync(path.join(__dirname, '../..', file))).toBe(true);
-                } else {
-                    expect(info.alive).toBeNull();
-                    expect(info.flames).toEqual([]);
+                // Every day has its own picture (never another day's), a photograph at the size the frame is made for
+                expect(info.art).toBe(`assets/advent-${String(day).padStart(2, '0')}.webp`);
+                const file = fs.readFileSync(path.join(__dirname, '../..', info.art));
+                expect(file.toString('ascii', 0, 4) + file.toString('ascii', 8, 12)).toBe('RIFFWEBP');
+                if (info.alive) {
+                    expect(info.alive).toBe(`assets/advent-${String(day).padStart(2, '0')}b.webp`);
+                    expect(fs.existsSync(path.join(__dirname, '../..', info.alive))).toBe(true);
                 }
                 expect(Boolean(info.carol)).toBe(day >= 20);
                 if (info.carol) expect(SoundService.EFFECTS[info.carol]).toBeInstanceOf(Function);
@@ -964,12 +965,14 @@ describe('CountdownUI', () => {
             Object.defineProperty(root, 'clientWidth', { value: 800 });       // the picture's box: the canvas has no size while hidden
             Object.defineProperty(root, 'clientHeight', { value: 450 });
             const door = new AdventDoor(root);
-            const lit = ADVENT_DAYS.findIndex(d => d && d.flames.length);
-            const dark = ADVENT_DAYS.findIndex(d => d && !d.flames.length);
+            // No picture has a flame left out now (the photographs' lamps burn in them, 2026-12-17): place one for the test
+            const lit = 3, dark = 4;
+            const kept = ADVENT_DAYS[lit].flames;
+            ADVENT_DAYS[lit].flames = [[0.808, 0.3559, 0.00855]];
+            try {
             door.day = dark;
             door.draw(1, false);
             expect(canvas.hidden).toBe(true);                               // no lamp in that picture
-            expect(lit).toBeGreaterThan(0);                                 // some day has one
             door.day = lit;
             const tips = still => {
                 calls.length = 0;
@@ -982,6 +985,9 @@ describe('CountdownUI', () => {
             const [fx] = ADVENT_DAYS[lit].flames[0];
             expect(held[0]).toBeCloseTo(fx * 800, 5);                       // upright over the wick
             expect(Math.abs(moving[0] - held[0])).toBeLessThan(0.02 * 800); // and never far from it
+            } finally {
+                ADVENT_DAYS[lit].flames = kept;
+            }
         });
 
         test('a watch fire in a day’s picture burns alive, where the picture has its logs', () => {

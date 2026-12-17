@@ -619,7 +619,12 @@ def decree_text():
 
 def advent_pictures(days=None):
     """assets/advent-NN.webp (and NNb, the same moment a breath later) from art/build."""
-    notes = json.load(open(os.path.join(BUILD, "advent.json"))) if exists("advent.json") else {}
+    # Since 2026-12-17 the calendar's pictures are photographs (art/advent-photo-prompts.md), not
+    # these renders: writing over them takes the owner's say-so, given as ART_ADVENT_REPLACE_PHOTOS=1.
+    if os.environ.get("ART_ADVENT_REPLACE_PHOTOS") != "1":
+        sys.exit("[post] advent: assets/advent-NN.webp are photographs now; not replacing them with renders "
+                 "(set ART_ADVENT_REPLACE_PHOTOS=1 to do it anyway).")
+    notes =json.load(open(os.path.join(BUILD, "advent.json"))) if exists("advent.json") else {}
     W, H = 1600, 900
     for day in range(1, 26):
         key = f"{day:02d}"
