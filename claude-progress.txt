@@ -787,3 +787,7 @@ now compared with the same night an hour earlier (pixel by pixel: ~19000 vs ~200
 29 Dec Matthew 2:1, picture mode pins its clock (the big clock narrowed once the count went to one digit).
 Looked at close up; two things may not pass the close-up bar (owner's call): 23 Dec glass-paned lanterns on iron wall
 brackets by the inn door; 16 Dec two travellers in round caps that read as modern beanies. (8 Dec's rake is wooden.)
+
+=== 2026-12-17 — Advent 24: a new photograph ===
+Owner replaced assets/advent-24.webp (1600x900): the innkeeper at his door pointing Joseph and Mary (pregnant, with the
+donkey) down to the stable below; no child. Copied into art/Advent-Images-Dec-01-25/ so the originals match. Stamped.
