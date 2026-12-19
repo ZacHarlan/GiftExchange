@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { SERVABLE, ASSET } = require('./serve.js');
+const { joinUnder } = require('./safe-path.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const SW = path.join(ROOT, 'sw.js');
@@ -31,7 +32,7 @@ function assets() {
     } catch (_) {
         names = fs.readdirSync(path.join(ROOT, 'assets')).map(f => `assets/${f}`);
     }
-    return names.filter(name => ASSET.test(name) && fs.existsSync(path.join(ROOT, name)));
+    return names.filter(name => ASSET.test(name) && fs.existsSync(joinUnder(ROOT, name)));
 }
 
 function files() {
@@ -39,7 +40,7 @@ function files() {
 }
 
 // read(name) gives a file's contents (the tests hand in a changed one).
-function fingerprint(read = name => fs.readFileSync(path.join(ROOT, name))) {
+function fingerprint(read = name => fs.readFileSync(joinUnder(ROOT, name))) {
     const all = crypto.createHash('sha256');
     files().forEach(name => {
         const one = crypto.createHash('sha256').update(read(name)).digest('hex');

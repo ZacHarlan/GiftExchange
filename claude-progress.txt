@@ -810,3 +810,20 @@ BLOCKED: Human activation required for .github/workflows/security-scan.yml
          (SECURITY_SENSITIVE_PATHS). Agents must not copy the file or add the trailer.
 
 2026-12-19 — Security scan workflow reviewed and activated by Zac Harlan.
+
+=== 2026-12-19 — Clear OSV-Scanner and Semgrep findings ===
+DONE   : Upgraded Jest to 30.5.2, jest-environment-jsdom to 30.5.2 and Playwright to 1.66.1.
+         npm overrides pin glob 14.0.9 and minimatch 11.0.19, the first releases that clear the
+         remaining lockfile advisories. OSV-Scanner on package-lock.json: 45 → 0, no ignores.
+         node_modules stays tracked (repo convention); the committed tree was updated to match
+         the lockfile. Semgrep source findings fixed: path-join checks via scripts/safe-path.js,
+         literal regexes, no global IFS in init.sh / quality-sweep.sh, countdown.html canonical
+         is a same-origin relative link, local preview stays HTTP on loopback and rejects a
+         foreign Host header. .github/workflows/ci.yml still uses mutable action tags
+         (lines 18–19); agents must not edit that file.
+TESTS  : npm test 420/420; e2e 63/63; guardrails 57/57; stale baseline clean; quality-sweep 0
+         after art/build placeholders. Gitleaks 0. OSV 0. Semgrep 2, both in ci.yml.
+NEXT   : Human pins actions/checkout and actions/setup-node in .github/workflows/ci.yml to
+         full commit SHAs (or accepts those two Semgrep warnings). Then merge this branch
+         into chore/activate-security-scan.
+BLOCKED: Agents must not edit .github/workflows/ci.yml.

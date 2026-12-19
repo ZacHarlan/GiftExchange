@@ -12,7 +12,8 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const { joinUnder } = require('../../scripts/safe-path.js');
+const read = f => fs.readFileSync(joinUnder(ROOT, f), 'utf8');
 
 // Split script.js into top-level class bodies. Classes start at column 0 with `class X`
 // and end at the first column-0 `}` after them.
@@ -40,15 +41,21 @@ function classBodies(src) {
     return out;
 }
 
-const count = (text, re) => (text.match(new RegExp(re.source, 'g')) || []).length;
+const count = (text, re) => (String(text).match(re) || []).length;
 
 const DOMAIN = ['Person', 'GiftExchangeService', 'BadSantaGame', 'ChristmasCountdown'];
 // App source files scanned by every rule (script.js must come first).
 const SOURCES = ['script.js', 'bad-santa.js', 'countdown.js', 'hanukkah.js', 'countdown-link.js'];
-const BROWSER_GLOBALS = /\b(document|window|localStorage|sessionStorage|navigator|alert|confirm|setTimeout|setInterval)\b/;
-const STORAGE = /\b(localStorage|sessionStorage)\b/;
-const THIRD_PARTY = /googletagmanager|google-analytics|\bdataLayer\b|\bgtag\b|createElement\(\s*['"`]script/;
-const NETWORK = /\b(fetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|import\s*\()/;
+const BROWSER_GLOBALS = /\b(document|window|localStorage|sessionStorage|navigator|alert|confirm|setTimeout|setInterval)\b/g;
+const STORAGE = /\b(localStorage|sessionStorage)\b/g;
+const THIRD_PARTY = /googletagmanager|google-analytics|\bdataLayer\b|\bgtag\b|createElement\(\s*['"`]script/g;
+const NETWORK = /\b(fetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|import\s*\()/g;
+const EXPORTED = {
+    Person: /\bPerson\b/,
+    GiftExchangeService: /\bGiftExchangeService\b/,
+    UIManager: /\bUIManager\b/,
+    AnimationService: /\bAnimationService\b/,
+};
 
 const RULES = [
     {
@@ -75,13 +82,13 @@ const RULES = [
         id: 'animation-independent-of-domain',
         why: 'AnimationService is purely visual. If it knows about people or assignments, theme changes start breaking matching.',
         fix: 'Have UIManager pass AnimationService only what it needs to draw (theme, callback).',
-        scan: bodies => ({ AnimationService: count(bodies.AnimationService || '', /\b(exchangeService|GiftExchangeService|Person|shuffleAndAssign)\b/) }),
+        scan: bodies => ({ AnimationService: count(bodies.AnimationService || '', /\b(exchangeService|GiftExchangeService|Person|shuffleAndAssign)\b/g) }),
     },
     {
         id: 'randomness-injected',
         why: 'Shuffling should take an injectable random source so tests can force exact assignments (Dependency Inversion).',
         fix: 'Accept a `random` function in the GiftExchangeService constructor (default Math.random) and use this.random().',
-        scan: bodies => Object.fromEntries(DOMAIN.map(c => [c, count(bodies[c] || '', /Math\.random/)])),
+        scan: bodies => Object.fromEntries(DOMAIN.map(c => [c, count(bodies[c] || '', /Math\.random/g)])),
     },
     {
         id: 'no-html-interpolation',
@@ -89,14 +96,14 @@ const RULES = [
         fix: 'Build elements with document.createElement and set .textContent for user data (or escape it first).',
         scan: bodies =>
             Object.fromEntries(
-                Object.keys(bodies).map(c => [c, count(bodies[c], /(innerHTML|outerHTML|insertAdjacentHTML)[^;]*?(=|\()\s*`[^`]*\$\{/)])
+                Object.keys(bodies).map(c => [c, count(bodies[c], /(innerHTML|outerHTML|insertAdjacentHTML)[^;]*?(=|\()\s*`[^`]*\$\{/g)])
             ),
     },
     {
         id: 'no-window-globals',
         why: 'Globals on window (for inline onclick=) couple HTML to JS and block a strict Content-Security-Policy.',
         fix: 'Attach listeners with addEventListener (event delegation on the list) instead of window.x = ... and onclick="...".',
-        scan: bodies => Object.fromEntries(Object.keys(bodies).map(c => [c, count(bodies[c], /\bwindow\.\w+\s*=[^=]/)])),
+        scan: bodies => Object.fromEntries(Object.keys(bodies).map(c => [c, count(bodies[c], /\bwindow\.\w+\s*=[^=]/g)])),
     },
     {
         id: 'index-html-local-scripts-only',
@@ -104,7 +111,7 @@ const RULES = [
         fix: 'Vendor the code into the repo, or remove it. Only Google Fonts stylesheets are allowed as external links.',
         scan: () => {
             const html = read('index.html');
-            const extScripts = count(html, /<script[^>]+src=["']https?:/);
+            const extScripts = count(html, /<script[^>]+src=["']https?:/g);
             const extLinks = (html.match(/<link[^>]+href=["']https?:\/\/[^"']+/g) || []).filter(
                 l => !/fonts\.(googleapis|gstatic)\.com/.test(l)
             ).length;
@@ -128,11 +135,11 @@ const RULES = [
         why: 'sw.js keeps a copy of the app\'s own files so it opens offline (owner request, 2026-11-28). A service worker sees every request the page makes, so it is held to one job: pass a same-origin GET to the network exactly as the browser made it, and keep the reply. It must never build a request of its own, name another host, read what a request carries, or message anyone.',
         fix: 'Keep sw.js to the single fetch(request) pass-through behind the same-origin GET guard. Anything else that needs the network is a privacy change: get explicit approval and update this rule first.',
         scan: () => {
-            if (!fs.existsSync(path.join(ROOT, 'sw.js'))) return { 'sw.js': 0 };
+            if (!fs.existsSync(joinUnder(ROOT, 'sw.js'))) return { 'sw.js': 0 };
             const text = read('sw.js').replace(/^\s*\/\/.*$/gm, '');
-            const passThrough = count(text, /\bfetch\(request\)/);
+            const passThrough = count(text, /\bfetch\(request\)/g);
             const otherCalls = count(text, NETWORK) - passThrough;
-            const reach = count(text, /https?:\/\/|importScripts|new Request\b|postMessage|\.headers\b|\.body\b|\.text\(|\.json\(/);
+            const reach = count(text, /https?:\/\/|importScripts|new Request\b|postMessage|\.headers\b|\.body\b|\.text\(|\.json\(/g);
             const guarded = /if \(request\.method !== 'GET' \|\| new URL\(request\.url\)\.origin !== self\.location\.origin\) return;/.test(text);
             return { 'sw.js': Math.max(0, otherCalls) + Math.max(0, passThrough - 1) + reach + (guarded ? 0 : 1) };
         },
@@ -143,14 +150,14 @@ const RULES = [
         fix: 'Keep Person, GiftExchangeService, UIManager and AnimationService in the module.exports block at the end of script.js.',
         scan: (bodies, src) => {
             const block = (/module\.exports\s*=\s*\{([^}]*)\}/.exec(src) || [, ''])[1];
-            const missing = ['Person', 'GiftExchangeService', 'UIManager', 'AnimationService'].filter(n => !new RegExp(`\\b${n}\\b`).test(block));
+            const missing = Object.keys(EXPORTED).filter(n => !EXPORTED[n].test(block));
             return { 'script.js': missing.length };
         },
     },
 ];
 
 function computeViolations() {
-    const files = Object.fromEntries(SOURCES.filter(f => fs.existsSync(path.join(ROOT, f))).map(f => [f, read(f)]));
+    const files = Object.fromEntries(SOURCES.filter(f => fs.existsSync(joinUnder(ROOT, f))).map(f => [f, read(f)]));
     const src = files['script.js'];
     const bodies = Object.assign({}, ...Object.values(files).map(classBodies));
     const result = {};
