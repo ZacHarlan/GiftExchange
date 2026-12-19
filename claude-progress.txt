@@ -808,3 +808,5 @@ NEXT   : Human reviews findings, then copies the proposal workflow into .github/
          SECURITY-REVIEW trailer. Do not merge until that review.
 BLOCKED: Human activation required for .github/workflows/security-scan.yml
          (SECURITY_SENSITIVE_PATHS). Agents must not copy the file or add the trailer.
+
+2026-12-19 — Security scan workflow reviewed and activated by Zac Harlan.
