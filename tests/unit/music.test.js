@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { SoundService, MusicService, MusicMenu, AnimationService, GiftExchangeService, UIManager } = require('../../script.js');
+const { joinUnder } = require('../../scripts/safe-path.js');
 
 // Fake <audio> element factory that records what the player asked for.
 function fakeAudio({ rejectPlay = false } = {}) {
@@ -149,7 +150,7 @@ describe('MusicService: picking the music', () => {
         expect(new Set(choices.map(c => c.src)).size).toBe(7);
         choices.forEach(c => {
             expect(c.src).toMatch(/^assets\/music-[a-z0-9-]+\.mp3$/);
-            expect(fs.existsSync(path.join(__dirname, '../..', c.src))).toBe(true);
+            expect(fs.existsSync(joinUnder(path.resolve(__dirname, '../..'), c.src))).toBe(true);
             expect(c.title.length).toBeGreaterThan(3);
             expect(c.note.length).toBeGreaterThan(3);
             expect(c.gain).toBeGreaterThan(0.5);

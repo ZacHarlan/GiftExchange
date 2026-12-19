@@ -4,7 +4,10 @@
 // The app itself has no backend; this exists so agents, init.sh and Playwright
 // have a real URL and health check instead of file:// paths.
 
-const http = require('http');
+// Local preview only: GitHub Pages serves the live site over HTTPS. This process
+// binds to loopback and speaks HTTP so init.sh, Playwright and a browser can open
+// http://localhost:8085 without a certificate.
+const http = require('node:http');
 const fs = require('fs');
 const path = require('path');
 
@@ -28,16 +31,28 @@ const SERVABLE = new Set(['index.html', 'countdown.html', 'script.js', 'bad-sant
 const ASSET = /^assets\/[a-z0-9-]+\.(webp|mp3|mp4|jpg|png)$/;
 
 function resolveRequest(urlPath) {
-    const clean = decodeURIComponent(urlPath.split('?')[0]);
+    const clean = decodeURIComponent(urlPath.split('?')[0]).replace(/\0/g, '');
     const name = clean === '/' ? 'index.html' : clean.replace(/^\/+/, '');
+    if (name.indexOf('..') !== -1) return null;
     if (!SERVABLE.has(name) && !ASSET.test(name)) return null;
-    return path.join(ROOT, name);
+    const file = path.resolve(ROOT, name);
+    if (file !== ROOT && file.indexOf(ROOT + path.sep) !== 0) return null;
+    return file;
+}
+
+function allowedHost(hostHeader) {
+    const host = String(hostHeader || '').replace(/\0/g, '').split(':')[0].toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1';
 }
 
 function createServer() {
     return http.createServer((req, res) => {
         if (req.method !== 'GET' && req.method !== 'HEAD') {
             res.writeHead(405).end();
+            return;
+        }
+        if (!allowedHost(req.headers.host)) {
+            res.writeHead(400, { 'Content-Type': 'text/plain' }).end('Bad host');
             return;
         }
         if (req.url === '/health') {
@@ -89,4 +104,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { createServer, resolveRequest, SERVABLE, ASSET };
+module.exports = { createServer, resolveRequest, allowedHost, SERVABLE, ASSET };

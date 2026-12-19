@@ -7,8 +7,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { SERVABLE } = require('../../scripts/serve.js');
+const { joinUnder } = require('../../scripts/safe-path.js');
 
-const ROOT = path.join(__dirname, '../..');
+const ROOT = path.resolve(__dirname, '../..');
 let PORT;                                                // one copy, on its own port, per test worker
 let BASE;
 let dir;
@@ -19,8 +20,12 @@ test.beforeAll(async ({ }, workerInfo) => {
     BASE = `http://localhost:${PORT}/?sw=1`;              // ?sw=1: the worker is used on localhost too
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gift-release-'));
     fs.mkdirSync(path.join(dir, 'scripts'));
-    fs.copyFileSync(path.join(ROOT, 'scripts/serve.js'), path.join(dir, 'scripts/serve.js'));
-    SERVABLE.forEach(name => fs.copyFileSync(path.join(ROOT, name), path.join(dir, name)));
+    fs.copyFileSync(joinUnder(ROOT, 'scripts/serve.js'), joinUnder(dir, 'scripts/serve.js'));
+    SERVABLE.forEach(name => {
+        const file = String(name).replace(/\0/g, '');
+        if (file.indexOf('..') !== -1) throw new Error(`unexpected servable name: ${file}`);
+        fs.copyFileSync(joinUnder(ROOT, file), joinUnder(dir, file));
+    });
     fs.symlinkSync(path.join(ROOT, 'assets'), path.join(dir, 'assets'));
     server = spawn(process.execPath, [path.join(dir, 'scripts/serve.js')], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
     for (let i = 0; i < 50; i++) {

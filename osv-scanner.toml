@@ -9,8 +9,8 @@
 # effectiveUntil = 2027-03-19
 # reason = "Dev-only dependency; tracked in issue N; upgrade planned."
 #
-# No ignores are recorded today. The lockfile currently reports known
-# advisories in Jest / Playwright transitive packages; those stay visible
-# until they are upgraded or given a dated ignore above.
+# No ignores are recorded today. Keep the lockfile free of known advisories
+# by upgrading packages (and overrides, when a parent has not moved yet)
+# rather than adding a waiver, unless no patched release exists.
 
 # Keep this file valid TOML even while the ignore list is empty.

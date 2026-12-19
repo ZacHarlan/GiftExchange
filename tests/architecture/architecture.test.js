@@ -78,11 +78,11 @@ module.exports = { Person };
         const fs = require('fs');
         const path = require('path');
         const rule = RULES.find(r => r.id === 'offline-worker-contained');
-        const file = path.join(__dirname, '../..', 'sw.js');
+        const file = path.resolve(__dirname, '../..', 'sw.js');
         const real = fs.readFileSync(file, 'utf8');
         const withWorker = (text, check) => {
             const spy = jest.spyOn(fs, 'readFileSync').mockImplementation((p, ...rest) =>
-                (path.resolve(String(p)) === file ? text : jest.requireActual('fs').readFileSync(p, ...rest)));
+                (String(p).replace(/\0/g, '') === file ? text : jest.requireActual('fs').readFileSync(p, ...rest)));
             try { check(); } finally { spy.mockRestore(); }
         };
 

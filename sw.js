@@ -11,7 +11,7 @@ const CACHE = 'gift-exchange-v1';
 // This release of the app's files: a hash of them all, written by scripts/release.js (npm run
 // stamp) and kept current by a test. Every release therefore changes this file, which is how an
 // open page learns that a new version is out (UpdateWatch in script.js shows a banner).
-const RELEASE = 'efb6ea67c5d8';
+const RELEASE = '2edda423738a';
 const SHELL = [
     './', 'style.css', 'script.js', 'bad-santa.js', 'countdown.js', 'hanukkah.js',
     'manifest.webmanifest', 'countdown.webmanifest',
