@@ -9,6 +9,7 @@ playwright-report/
 # Harness runtime artifacts
 .logs/
 .pids/
+.cache/
 
 # Local secrets — never commit (the app needs none)
 .env

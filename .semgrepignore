@@ -1,0 +1,7 @@
+# Semgrep skip list. Tests stay in scope; vendor and generated trees do not.
+node_modules/
+coverage/
+test-results/
+playwright-report/
+art/build/
+.git/

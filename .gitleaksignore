@@ -1,0 +1,3 @@
+# Fingerprints of Gitleaks findings that have been reviewed and accepted.
+# One fingerprint per line, as printed by Gitleaks.
+# CI reads this file from the base revision when it is present.

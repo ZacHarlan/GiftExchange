@@ -791,3 +791,20 @@ brackets by the inn door; 16 Dec two travellers in round caps that read as moder
 === 2026-12-17 — Advent 24: a new photograph ===
 Owner replaced assets/advent-24.webp (1600x900): the innkeeper at his door pointing Joseph and Mary (pregnant, with the
 donkey) down to the stable below; no child. Copied into art/Advent-Images-Dec-01-25/ so the originals match. Stamped.
+
+
+=== 2026-12-19 — Security scan proposal (Gitleaks, OSV-Scanner, Semgrep) ===
+DONE   : Prepared free OSS security scans for every PR, push to main, and workflow_dispatch.
+         Agents cannot edit .github/workflows/, so the workflow is docs/proposals/security-scan.yml
+         with activation steps in docs/proposals/security-scan.md. Supporting configs, pinned
+         installers (SHA-256 verified Gitleaks 8.30.1 and OSV-Scanner 2.8.0; Semgrep CLI 1.190.0),
+         reducers that publish no secret values, and tests/unit/security-scan.test.js.
+         Existing CI and GitHub Pages publishing unchanged. node_modules is tracked (6787 files)
+         and gitignored; OSV scans package-lock.json only.
+TESTS  : npm test 417/417; actionlint clean on the proposal workflow; quality-sweep after local
+         hook/art-build placeholders. Gitleaks: 0 leaks. OSV: 45 lockfile advisories in dev deps.
+         Semgrep p/default: 23 WARNING findings already present on main once tests are scanned.
+NEXT   : Human reviews findings, then copies the proposal workflow into .github/workflows with
+         SECURITY-REVIEW trailer. Do not merge until that review.
+BLOCKED: Human activation required for .github/workflows/security-scan.yml
+         (SECURITY_SENSITIVE_PATHS). Agents must not copy the file or add the trailer.

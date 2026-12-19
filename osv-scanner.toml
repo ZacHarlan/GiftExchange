@@ -1,0 +1,16 @@
+# OSV-Scanner configuration for GiftExchange.
+# Scans read this file from the repository root (package-lock.json lives here).
+#
+# To ignore a finding, add a dated, reasoned entry. After effectiveUntil the
+# ignore expires and the finding fails the scan again.
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# effectiveUntil = 2027-03-19
+# reason = "Dev-only dependency; tracked in issue N; upgrade planned."
+#
+# No ignores are recorded today. The lockfile currently reports known
+# advisories in Jest / Playwright transitive packages; those stay visible
+# until they are upgraded or given a dated ignore above.
+
+# Keep this file valid TOML even while the ignore list is empty.
