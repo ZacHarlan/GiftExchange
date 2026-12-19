@@ -4,7 +4,6 @@
 # Warnings ([warn]) are reported but don't fail the sweep.
 
 set -uo pipefail
-IFS=$'\n\t'
 # Sweep the repo root, wherever this script is called from.
 cd "$(git rev-parse --show-toplevel 2>/dev/null || dirname "$0")"
 

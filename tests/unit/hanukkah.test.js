@@ -89,9 +89,17 @@ describe('HanukkahCalendar', () => {
         expect(HanukkahCalendar.verse(at(2026, 11, 4, 18)).ref).toBe('Numbers 7:11');               // the first night: each prince on his day
         expect(HANUKKAH_VERSES[1].text).toMatch(/each prince on his day, for the dedication of the altar/);
         // nights two to seven: the verse that opens that day's offering, the day named as the night is
+        const nightVerse = {
+            second: /^On the second day .+, prince of .+ …$/,
+            third: /^On the third day .+, prince of .+ …$/,
+            fourth: /^On the fourth day .+, prince of .+ …$/,
+            fifth: /^On the fifth day .+, prince of .+ …$/,
+            sixth: /^On the sixth day .+, prince of .+ …$/,
+            seventh: /^On the seventh day .+, prince of .+ …$/,
+        };
         ['second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'].forEach((nth, i) => {
             expect(HANUKKAH_VERSES[i + 2].ref).toBe(`Numbers 7:${18 + i * 6}`);
-            expect(HANUKKAH_VERSES[i + 2].text).toMatch(new RegExp(`^On the ${nth} day .+, prince of .+ …$`));
+            expect(HANUKKAH_VERSES[i + 2].text).toMatch(nightVerse[nth]);
         });
         expect(HanukkahCalendar.verse(at(2026, 11, 11, 18)).ref).toBe('Numbers 8:2');               // the eighth night: when thou lightest the lamps
     });

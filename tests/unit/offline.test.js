@@ -4,7 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const ROOT = path.join(__dirname, '../..');
+const { joinUnder } = require('../../scripts/safe-path.js');
+
+const ROOT = path.resolve(__dirname, '../..');
 const ORIGIN = 'https://example.test';
 
 function worker({ online = true, missing = [] } = {}) {
@@ -128,7 +130,7 @@ describe('offline worker (sw.js)', () => {
 });
 
 describe('Add to Home Screen', () => {
-    const manifest = name => JSON.parse(fs.readFileSync(path.join(ROOT, name), 'utf8'));
+    const manifest = name => JSON.parse(fs.readFileSync(joinUnder(ROOT, name), 'utf8'));
 
     test.each([
         ['manifest.webmanifest', 'Holiday Gift Exchange', './'],
@@ -140,7 +142,7 @@ describe('Add to Home Screen', () => {
         expect(m.scope).toBe('./');
         expect(m.icons.map(i => i.sizes)).toEqual(['192x192', '512x512']);
         for (const icon of m.icons) {
-            const png = fs.readFileSync(path.join(ROOT, icon.src));
+            const png = fs.readFileSync(joinUnder(ROOT, icon.src));
             expect(png.subarray(1, 4).toString()).toBe('PNG');
             expect(png.readUInt32BE(16)).toBe(Number(icon.sizes.split('x')[0]));       // really that wide
         }

@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const release = require('../../scripts/release.js');
+const { joinUnder } = require('../../scripts/safe-path.js');
 
 test('sw.js carries the fingerprint of the files the site serves now (run `npm run stamp` if not)', () => {
     expect(release.stamped()).toMatch(/^[0-9a-f]{12}$/);
@@ -23,7 +24,7 @@ test('changing any served file changes the fingerprint', () => {
     const was = release.fingerprint();
     ['style.css', 'index.html', 'assets/hero.webp'].forEach(changed => {
         const read = name => {
-            const bytes = fs.readFileSync(path.join(__dirname, '../..', name));
+            const bytes = fs.readFileSync(joinUnder(path.resolve(__dirname, '../..'), name));
             return name === changed ? Buffer.concat([bytes, Buffer.from(' ')]) : bytes;
         };
         expect(release.fingerprint(read)).not.toBe(was);

@@ -11,10 +11,19 @@
 // art/post.py turn the screenshots into the web files.
 const path = require('path');
 const { chromium } = require('@playwright/test');
+const { joinUnder } = require('../scripts/safe-path.js');
 
 const port = process.env.PORT || 8085;
 const base = `http://localhost:${port}/`;
-const out = name => path.join(__dirname, 'build', name);
+const BUILD = path.join(__dirname, 'build');
+const SHOTS = new Set(['share.png', 'share-countdown.png', 'countdown-strip.png']);
+const out = name => {
+    const file = String(name).replace(/\0/g, '');
+    if (file.indexOf('..') !== -1 || !SHOTS.has(file)) {
+        throw new Error(`unexpected screenshot name: ${file}`);
+    }
+    return joinUnder(BUILD, file);
+};
 
 (async () => {
     const browser = await chromium.launch();

@@ -7,7 +7,6 @@
 # Idempotent: safe to run any number of times.
 
 set -euo pipefail
-IFS=$'\n\t'
 cd "$(dirname "$0")"
 
 PROJECT_NAME="Gift Exchange"
@@ -26,6 +25,7 @@ kill_port() {
   local port="$1" pids pid
   pids="$(lsof -ti tcp:"$port" -sTCP:LISTEN 2>/dev/null || true)"
   for pid in $pids; do
+    [[ "$pid" =~ ^[0-9]+$ ]] || continue
     # Only touch processes owned by the current user.
     if [[ "$(ps -o user= -p "$pid" 2>/dev/null | tr -d ' ')" == "$USER" ]]; then
       log "Stopping stale process on port $port (PID $pid)"

@@ -2,19 +2,25 @@
  * @jest-environment node
  */
 
-const http = require('http');
-const { createServer, resolveRequest } = require('../../scripts/serve.js');
+const net = require('net');
+const { createServer, resolveRequest, allowedHost } = require('../../scripts/serve.js');
 
-function get(port, urlPath, method = 'GET') {
+function rawGet(port, host) {
     return new Promise((resolve, reject) => {
-        const req = http.request({ host: '127.0.0.1', port, path: urlPath, method }, res => {
-            let body = '';
-            res.on('data', c => (body += c));
-            res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'], body }));
+        const sock = net.connect(port, '127.0.0.1', () => {
+            sock.write(`GET /health HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`);
         });
-        req.on('error', reject);
-        req.end();
+        let data = '';
+        sock.on('data', chunk => { data += chunk; });
+        sock.on('end', () => resolve(data));
+        sock.on('error', reject);
     });
+}
+
+async function get(port, urlPath, method = 'GET') {
+    const res = await fetch(`http://127.0.0.1:${port}${urlPath}`, { method, redirect: 'manual' });
+    const body = method === 'HEAD' ? '' : await res.text();
+    return { status: res.status, type: res.headers.get('content-type'), body };
 }
 
 describe('dev server (scripts/serve.js)', () => {
@@ -66,15 +72,20 @@ describe('dev server (scripts/serve.js)', () => {
     });
 
     test('answers a request for part of a file, as a film or music player makes', async () => {
-        const part = (range, method = 'GET') => new Promise((resolve, reject) => {
-            const req = http.request({ host: '127.0.0.1', port, path: '/assets/music-christmas.mp3', method, headers: range ? { Range: range } : {} }, res => {
-                let size = 0;
-                res.on('data', c => (size += c.length));
-                res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, size }));
-            });
-            req.on('error', reject);
-            req.end();
-        });
+        const part = async (range, method = 'GET') => {
+            const headers = range ? { Range: range } : {};
+            const res = await fetch(`http://127.0.0.1:${port}/assets/music-christmas.mp3`, { method, headers });
+            const size = method === 'HEAD' ? 0 : (await res.arrayBuffer()).byteLength;
+            return {
+                status: res.status,
+                headers: {
+                    'accept-ranges': res.headers.get('accept-ranges'),
+                    'content-length': res.headers.get('content-length'),
+                    'content-range': res.headers.get('content-range'),
+                },
+                size,
+            };
+        };
         const whole = await part(null, 'HEAD');
         expect(whole.status).toBe(200);
         expect(whole.headers['accept-ranges']).toBe('bytes');
@@ -132,8 +143,18 @@ describe('dev server (scripts/serve.js)', () => {
         expect((await get(port, '/', 'POST')).status).toBe(405);
     });
 
+    test('accepts only the local preview Host names', async () => {
+        expect(allowedHost('localhost:8085')).toBe(true);
+        expect(allowedHost('127.0.0.1:8085')).toBe(true);
+        expect(allowedHost('evil.example')).toBe(false);
+        expect(allowedHost('')).toBe(false);
+        expect(await rawGet(port, 'evil.example')).toMatch(/^HTTP\/1\.1 400 /);
+        expect(await rawGet(port, `127.0.0.1:${port}`)).toMatch(/^HTTP\/1\.1 200 /);
+    });
+
     test('resolveRequest ignores query strings and rejects unknown files', () => {
         expect(resolveRequest('/index.html?x=1')).toMatch(/index\.html$/);
         expect(resolveRequest('/secret.txt')).toBeNull();
+        expect(resolveRequest('/../package.json')).toBeNull();
     });
 });
