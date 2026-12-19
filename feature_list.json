@@ -475,5 +475,27 @@
     "priority": 60,
     "depends_on": [],
     "passes": true
+  },
+  {
+    "id": "security-scan-proposal",
+    "category": "quality",
+    "description": "Gitleaks, OSV-Scanner and Semgrep are implemented as a proposal workflow (docs/proposals/security-scan.yml) with pinned, checksum-verified tooling, reduced public findings, and tests. Agents cannot activate .github/workflows themselves.",
+    "verification": "npx jest tests/unit/security-scan.test.js && test -f docs/proposals/security-scan.yml && test ! -f .github/workflows/security-scan.yml",
+    "priority": 42,
+    "depends_on": [
+      "ci-workflow-active"
+    ],
+    "passes": true
+  },
+  {
+    "id": "security-scan-active",
+    "category": "quality",
+    "description": "HUMAN ACTION: copy docs/proposals/security-scan.yml to .github/workflows/security-scan.yml with a SECURITY-REVIEW trailer after reviewing pre-existing OSV and Semgrep findings. See docs/proposals/security-scan.md.",
+    "verification": "test -f .github/workflows/security-scan.yml",
+    "priority": 43,
+    "depends_on": [
+      "security-scan-proposal"
+    ],
+    "passes": false
   }
 ]

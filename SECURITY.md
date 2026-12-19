@@ -18,6 +18,13 @@ rather than a public issue.
 - Names and wishlists are inserted as HTML (`innerHTML`), so pasted markup can run script in that visitor's own
   browser. Tracked as `fix-html-injection` in `feature_list.json` and by the `no-html-interpolation` rule.
 
+## Automated scanning
+
+Gitleaks, OSV-Scanner and Semgrep are prepared in
+[docs/proposals/security-scan.md](docs/proposals/security-scan.md). The workflow
+stays a proposal until a human copies it into the live GitHub Actions workflows
+directory with a `SECURITY-REVIEW` trailer. Agents must not make that copy themselves.
+
 ## If a secret was committed
 
 The project needs no secrets. If one appears anyway:

@@ -1,0 +1,15 @@
+# Gitleaks configuration for GiftExchange.
+# CI reads this file from the base revision of a pull request or push so a
+# change cannot weaken the scan that is judging it.
+title = "GiftExchange"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated test reports. Application code, lockfiles and history stay in scope."
+paths = [
+  '''^coverage/''',
+  '''^test-results/''',
+  '''^playwright-report/''',
+]
